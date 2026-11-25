@@ -8,6 +8,10 @@
 - 독립적인 도구 호출은 한 번에 묶는다.
 - 응답은 결과 위주로 짧게 쓴다. 요약표·장황한 설명·선택지 나열은 생략한다.
 
+## 작업 원칙: 항상 커밋
+
+- 모든 요청의 작업이 끝나면 묻지 않고 git 커밋까지 한다 (저장소 루트는 이 파일이 있는 폴더).
+
 웹 버전(Sites v20)의 **산문 방어전**을 Unity C#으로 이식한 프로젝트. 실제 Unity 프로젝트 루트는 `CheonmyeongrokUnity/` 하위 폴더다 (이 파일 기준 한 단계 아래). git 저장소가 아니다.
 
 - 에디터: `ProjectSettings/ProjectVersion.txt`는 `6000.6.10f1`, README는 `6000.0.62f1`이라고 적혀 있어 서로 다르다. 버전을 언급할 때 둘 다 확인할 것.
@@ -22,7 +26,7 @@
 | `Assets/Scripts/Sanctuary.cs` | **MonoBehaviour 하나로 된 표현 계층.** IMGUI 그리기, 입력, 고정 틱 루프, 저장을 맡는다. |
 | `Assets/Editor/OriginalGame.cs` | 메뉴 `Cheonmyeongrok → Open Original Practice / Reference`로 `OriginalWeb/*.html`을 브라우저에서 연다. |
 | `Assets/Resources/DefenseData.json` | 모든 밸런스 수치. `OriginalWeb/defense-data.json`과 **바이트 단위로 같다** (둘 다 고칠 것). |
-| `Assets/Resources/Art/` | `battlefield.png`, `units/{id}-cub|-adult`, `divine/{id}`, `enemies/{type}`. `Resources.Load("Art/...")`로 경로 문자열 로드. |
+| `Assets/Resources/Art/` | `battlefield.png`, `units/{id}-cub|-adult`, `divine/{id}`, `enemies/{type}`, `animals/animal-{0..11}`(명식판 지지 카드용 금빛 동물, 원본 webp를 png로 변환). `Resources.Load("Art/...")`로 경로 문자열 로드. |
 | `Assets/Resources/Cheonmyeongrok.otf` | UI 폰트 (Noto, `Noto-LICENSE.txt`). |
 | `Assets/Scenes/Sanctuary.unity` | **빈 씬.** `Sanctuary.Bootstrap()`(`RuntimeInitializeOnLoadMethod`)이 런타임에 GameObject를 만든다. 씬에 오브젝트를 배치하지 말 것. |
 | `OriginalWeb/` | 원본 웹 게임(참조용). `defense-engine.js`가 C# 로직의 기준 구현. 연습실·족보(`jokbo*`)는 이식하지 않았다. |
