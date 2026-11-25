@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(**/OriginalWeb/jokbo-data.js)",
+      "Read(**/OriginalWeb/*.zip)",
+      "Read(**/OriginalWeb/*.xlsx)",
+      "Read(**/OriginalWeb/assets/**)",
+      "Read(**/CheonmyeongrokUnity/Library/**)"
+    ]
+  }
+}
