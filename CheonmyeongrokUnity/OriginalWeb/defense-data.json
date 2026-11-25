@@ -1,0 +1,72 @@
+{
+  "version": 3,
+  "waves": 20,
+  "gateHp": 100,
+  "rerolls": 2,
+  "tick": 0.1,
+  "adultAttack": 1.95,
+  "adultHealth": 1.8,
+  "positions": [
+    {"x": 0.095,"y": 0.355,"lane": 0},
+    {"x": 0.24,"y": 0.365,"lane": 0},
+    {"x": 0.385,"y": 0.375,"lane": 0},
+    {"x": 0.145,"y": 0.465,"lane": 0},
+    {"x": 0.29,"y": 0.475,"lane": 0},
+    {"x": 0.435,"y": 0.485,"lane": 0},
+    {"x": 0.095,"y": 0.76,"lane": 1},
+    {"x": 0.24,"y": 0.77,"lane": 1},
+    {"x": 0.385,"y": 0.78,"lane": 1},
+    {"x": 0.145,"y": 0.87,"lane": 1},
+    {"x": 0.29,"y": 0.88,"lane": 1},
+    {"x": 0.435,"y": 0.89,"lane": 1},
+    {"x": 0.085,"y": 0.255,"lane": 0},
+    {"x": 0.168,"y": 0.255,"lane": 0},
+    {"x": 0.251,"y": 0.255,"lane": 0},
+    {"x": 0.334,"y": 0.255,"lane": 0},
+    {"x": 0.417,"y": 0.255,"lane": 0},
+    {"x": 0.085,"y": 0.66,"lane": 1},
+    {"x": 0.168,"y": 0.66,"lane": 1},
+    {"x": 0.251,"y": 0.66,"lane": 1},
+    {"x": 0.334,"y": 0.66,"lane": 1},
+    {"x": 0.417,"y": 0.66,"lane": 1}
+  ],
+  "animals": [
+    {"id": "rat","name": "별매듭","role": "속공","hp": 69,"attack": 8,"period": 0.65,"trait": "별무늬 보자기의 매듭을 꼭 매고, 누구보다 먼저 전장에 나선다.","skill": {"name": "별물방울","mark": "drop","desc": "별빛 물방울로 적의 이동을 잠시 늦춘다.","slow": 0.3}},
+    {"id": "ox","name": "종울림","role": "수비","hp": 136,"attack": 14,"period": 1.35,"trait": "붉은 끈에 매단 놋방울이 울리면 동료들 앞에 굳건히 선다.","skill": {"name": "바위뿔","mark": "boulder","desc": "돌뿔로 적을 밀어내고 받는 피해를 줄인다.","push": 0.017,"guard": 0.16}},
+    {"id": "tiger","name": "솔범","role": "강타","hp": 93,"attack": 19,"period": 1.35,"trait": "이마에 돋은 푸른 잎을 세우고, 앞발 한 번으로 적을 몰아낸다.","skill": {"name": "솔잎 발톱","mark": "claw","desc": "초록 솔잎 세 줄기로 옆의 적까지 벤다.","splash": 0.32}},
+    {"id": "rabbit","name": "꽃귀","role": "속공","hp": 72,"attack": 8,"period": 0.6,"trait": "귀에 꽂은 매화가 한 번 흔들리는 사이 두 번째 타격이 날아간다.","skill": {"name": "매화잎 쌍타","mark": "petal","desc": "두 장의 꽃잎을 날려 네 번째 공격을 강하게 맞힌다.","double": true,"crit": 0.35}},
+    {"id": "dragon","name": "여의운","role": "강타","hp": 98,"attack": 22,"period": 1.55,"trait": "금빛 구름 갈기를 두르고 여의주의 기운을 한곳에 모아 쏜다.","skill": {"name": "낙석 여의주","mark": "ridge","desc": "돌구슬을 터뜨려 주변의 적에게 파편 피해를 준다.","splash": 0.38}},
+    {"id": "snake","name": "불씨","role": "속공","hp": 74,"attack": 9,"period": 0.7,"trait": "머리 위 불씨가 흔들릴 때마다 재빠른 불꽃을 날린다.","skill": {"name": "불씨 송곳니","mark": "ember","desc": "불붙은 송곳니가 맞은 자리에 화상을 남긴다.","burn": 0.18}},
+    {"id": "horse","name": "노을갈기","role": "돌격","hp": 99,"attack": 14,"period": 1.1,"trait": "불꽃처럼 땋은 갈기를 휘날리며 산길을 내달린다.","skill": {"name": "화염 갈기","mark": "flame","desc": "길게 뻗는 화염이 적과 그 옆의 적을 태운다.","burn": 0.12,"splash": 0.2}},
+    {"id": "goat","name": "해마루","role": "수비","hp": 121,"attack": 12,"period": 1.1,"trait": "햇살을 머금은 뿔과 짜임새 고운 망토로 아군을 지킨다.","skill": {"name": "돌산 메아리","mark": "crag","desc": "암석의 파동을 보내고 단단한 바위 기운으로 몸을 지킨다.","guard": 0.23}},
+    {"id": "monkey","name": "반달손","role": "속공","hp": 77,"attack": 9,"period": 0.68,"trait": "반달 앞머리 아래로 씩 웃으며 붉은 매듭을 고쳐 맨다.","skill": {"name": "금빛 반월","mark": "crescent","desc": "황금 반월날이 네 번째 공격마다 강하게 적중한다.","crit": 0.65}},
+    {"id": "rooster","name": "새벽쇠","role": "강타","hp": 82,"attack": 17,"period": 1.2,"trait": "가슴의 해 메달을 내밀고, 은빛 꼬리를 펴 새벽을 알린다.","skill": {"name": "해깃 칼날","mark": "blade","desc": "금빛 깃날이 뒤쪽 적까지 꿰뚫는다.","pierce": 0.4}},
+    {"id": "dog","name": "산결","role": "수비","hp": 117,"attack": 13,"period": 1.1,"trait": "청록 목수건과 산등성이 무늬가 길 잃은 동료들의 이정표다.","skill": {"name": "산등성이 강타","mark": "quake","desc": "땅을 울려 적을 뒤로 밀고 돌파를 늦춘다.","push": 0.026}},
+    {"id": "pig","name": "물도담","role": "수비","hp": 131,"attack": 14,"period": 1.28,"trait": "파도무늬 목도리를 두르고 묵직한 발굽으로 길목을 지킨다.","skill": {"name": "물결 돌진","mark": "wave","desc": "푸른 물결을 일으켜 적의 발을 늦추고 옆 적까지 휩쓴다.","slow": 0.21,"splash": 0.23}}
+  ],
+  "enemies": {"wisp": {"name": "먹불이", "hp": 41, "attack": 14, "period": 1.1, "speed": 0.135, "breach": 3, "bounty": 29}, "imp": {"name": "탈깨비", "hp": 59, "attack": 22, "period": 1.25, "speed": 0.1125, "breach": 4, "bounty": 36}, "boar": {"name": "돌엄니", "hp": 81, "attack": 30, "period": 1.55, "speed": 0.159, "breach": 6, "bounty": 45}, "warden": {"name": "산문귀", "hp": 189, "attack": 33, "period": 1.25, "speed": 0.1005, "breach": 18, "bounty": 130}},
+  "chapters": [
+    {"name": "청솔 고개","boss": "솔그늘 문지기"},
+    {"name": "붉은 안개길","boss": "적무 장군"},
+    {"name": "달그늘 협곡","boss": "월식 파수꾼"},
+    {"name": "천명 산문","boss": "태고의 산문귀"}
+  ],
+  "quests": [
+    {"id": "wood","name": "녹림의 벗","goal": "목 동물 2종 수집","members": [2,3],"bonus": 2,"repair": 3},
+    {"id": "fire","name": "불꽃의 벗","goal": "화 동물 2종 수집","members": [5,6],"bonus": 2,"repair": 3},
+    {"id": "earth","name": "산맥의 벗","goal": "토 동물 4종 수집","members": [1,4,7,10],"bonus": 3,"repair": 5},
+    {"id": "metal","name": "금빛의 벗","goal": "금 동물 2종 수집","members": [8,9],"bonus": 2,"repair": 3},
+    {"id": "water","name": "물결의 벗","goal": "수 동물 2종 수집","members": [0,11],"bonus": 2,"repair": 3},
+    {"id": "elements","name": "오행의 부름","goal": "다섯 속성 소환","elements": true,"bonus": 5,"repair": 8},
+    {"id": "all","name": "십이지 완성","goal": "모든 동물 12종 수집","members": [0,1,2,3,4,5,6,7,8,9,10,11],"bonus": 8,"repair": 15}
+  ],
+  "economy": {"startingGold": 100, "firstPaid": 100, "step": 50, "legacyBounty": 25},
+  "formation": [0,8,2,6,4,10,1,3,9,7,5,11],
+  "divine": [
+    {"id": "azure-dragon","name": "청룡","hp": 650,"attack": 130,"period": 1.2,"skill": {"name": "푸른 숲의 용오름","mark": "claw","desc": "나뭇잎 폭풍이 세 적을 연달아 벤다.","splash": 0.82}},
+    {"id": "vermilion-bird","name": "주작","hp": 570,"attack": 143,"period": 1.15,"skill": {"name": "홍련의 불바다","mark": "flame","desc": "거대한 불길이 적진에 화상과 폭발을 남긴다.","burn": 0.32,"splash": 0.68}},
+    {"id": "earth-dragon","name": "황룡","hp": 880,"attack": 160,"period": 1.55,"skill": {"name": "황룡의 지진","mark": "quake","desc": "대지를 흔들어 적들을 밀치고 광역 피해를 준다.","push": 0.045,"splash": 0.78,"guard": 0.28}},
+    {"id": "white-tiger","name": "백호","hp": 720,"attack": 136,"period": 1.12,"skill": {"name": "백금의 파쇄","mark": "blade","desc": "황금빛 발톱으로 적진을 꿰뚫고 치명타를 가한다.","pierce": 0.85,"crit": 0.85}},
+    {"id": "black-tortoise","name": "현무","hp": 910,"attack": 139,"period": 1.32,"skill": {"name": "현무의 격랑","mark": "wave","desc": "거센 파도가 적들을 휩쓸어 이동을 늦춘다.","slow": 0.45,"splash": 0.76,"guard": 0.2}}
+  ]
+}

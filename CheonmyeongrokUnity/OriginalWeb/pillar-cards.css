@@ -1,0 +1,237 @@
+/* The illustrated faces of the original summoning board, shared with the defense board. */
+/* Match the fine strokes of the reference on systems with the Noto CJK family. */
+@font-face {
+  font-family: "Pillar Myeongjo";
+  src: local("Noto Serif CJK KR Regular"), local("NotoSerifCJKkr-Regular");
+  font-style: normal;
+  font-weight: 400 700;
+  size-adjust: 98%;
+  ascent-override: 106%;
+  descent-override: 34%;
+}
+
+.glyph-cell {
+  position: relative;
+  min-width: 0;
+  container: pillar-cell / inline-size;
+  --card-serif: "Chronicle Serif", "Noto Serif CJK KR", "Nanum Myeongjo", "AppleMyungjo", "Batang", serif;
+  --card-sans: "Noto Sans CJK KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+}
+
+.glyph-cell .card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid #6b604d;
+  border-radius: 5px;
+  background: #151c25;
+  transition: box-shadow .15s, border-color .15s;
+}
+.glyph-cell .card::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px solid rgba(224, 205, 159, .2);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.glyph-cell .card.linked { border-color: #a6a174; }
+.glyph-cell .card.selected {
+  border-color: #e3c18a;
+  box-shadow: 0 0 0 1px #d7b477, 0 0 13px #d9b47730;
+}
+.glyph-cell .card:not(:disabled):hover { filter: brightness(1.1); border-color: #dbbe88; }
+
+.glyph-cell .half {
+  position: relative;
+  display: block;
+  isolation: isolate;
+  width: 100%;
+  overflow: hidden;
+  --tone: color-mix(in srgb, var(--e) 32%, #101826);
+  --letter-ink: color-mix(in srgb, var(--e) 42%, #fff8e9);
+  --face-light: color-mix(in srgb, var(--e) 57%, #52616a);
+  --face-dark: color-mix(in srgb, var(--e) 30%, #202a35);
+  background: linear-gradient(125deg, var(--face-light), var(--face-dark));
+}
+.glyph-cell .half[data-element="木"] { --e: #27834e; }
+.glyph-cell .half[data-element="火"] { --e: #b33f35; }
+.glyph-cell .half[data-element="土"] { --e: #a47a32; }
+.glyph-cell .half[data-element="金"] { --e: #657180; }
+.glyph-cell .half[data-element="水"] { --e: #2863a6; }
+.glyph-cell .half.yin {
+  --letter-ink: color-mix(in srgb, var(--e) 68%, #e1e5ee);
+  --face-light: color-mix(in srgb, var(--e) 26%, #1b2130);
+  --face-dark: color-mix(in srgb, var(--e) 12%, #0b111c);
+}
+.glyph-cell .upper { height: 97px; }
+.glyph-cell .lower { height: 103px; }
+.glyph-cell .half::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  box-sizing: content-box;
+  width: 100px;
+  height: 100px;
+  top: -72px;
+  right: -54px;
+  transform: rotate(45deg);
+  border: 1px solid color-mix(in srgb, var(--e) 48%, transparent);
+  box-shadow: 0 0 0 4px var(--tone), 0 0 0 5px color-mix(in srgb, var(--e) 45%, transparent),
+              0 0 0 9px var(--tone), 0 0 0 10px color-mix(in srgb, var(--e) 33%, transparent);
+}
+.glyph-cell .upper::after {
+  content: "";
+  position: absolute;
+  right: 9px;
+  bottom: 25px;
+  width: 50px;
+  height: 23px;
+  background: repeating-radial-gradient(ellipse at 56% 115%, transparent 0 4px, color-mix(in srgb, var(--e) 38%, transparent) 4.4px 5.1px, transparent 5.5px 8.4px);
+  opacity: .85;
+  mask-image: linear-gradient(0deg, #000, transparent);
+}
+.glyph-cell .glyph {
+  position: absolute;
+  top: 9px;
+  left: 15px;
+  font: 650 47px/1.14 "Chronicle Serif", "Pillar Myeongjo", var(--card-serif);
+  color: var(--letter-ink);
+  -webkit-text-stroke: .4px var(--letter-ink);
+  text-shadow: 0 2px 6px #050a0e66;
+}
+.glyph-cell .lower .glyph { top: 8px; font-size: 46px; }
+.glyph-cell .reading {
+  position: absolute;
+  left: 17px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  color: #e0ded9;
+  font: 400 13px/1.55 var(--card-sans);
+}
+.glyph-cell .lower .reading { bottom: 14px; gap: 5px; font-weight: 500; }
+.glyph-cell .reading i { width: 3px; height: 3px; border-radius: 50%; background: #8f9499; }
+.glyph-cell .half-tag {
+  position: absolute;
+  z-index: 1;
+  top: 9px;
+  right: 10px;
+  font: 12px/1.4 var(--card-serif);
+  letter-spacing: .08em;
+}
+.glyph-cell .element-stamp {
+  padding: 2px;
+  border: 1px solid color-mix(in srgb, var(--e) 65%, #697079);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--e) 55%, #121722);
+  color: #fff;
+  font: 500 12px/1 var(--card-serif);
+  white-space: nowrap;
+}
+.glyph-cell .zodiac-art {
+  position: absolute;
+  right: 4px;
+  bottom: 21px;
+  width: 64%;
+  height: 83%;
+  max-height: calc(100% - 23px);
+  object-fit: contain;
+  object-position: right bottom;
+  opacity: .94;
+  filter: drop-shadow(0 2px 3px #070a0f);
+  pointer-events: none;
+}
+.glyph-cell .cell-roll {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #dfded0;
+}
+.glyph-cell .cell-roll svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.85;
+  filter: drop-shadow(0 1px 2px #10141b);
+}
+.glyph-cell .cell-roll:enabled:is(:hover,:focus-visible) { background: #bfa77d22; color: #f4dfb8; }
+.glyph-cell .cell-roll:disabled { opacity: .4; }
+
+/* Keep the same anchors on narrower screens, where four columns share the available width. */
+@container pillar-cell (max-width: 145px) {
+  .glyph-cell .upper { height: max(44px, 57cqi); }
+  .glyph-cell .lower { height: max(48px, 61cqi); }
+  .glyph-cell .glyph { top: 5cqi; left: 8.8cqi; font-size: max(22px, 27.5cqi); }
+  .glyph-cell .lower .glyph { top: 4.7cqi; font-size: max(21px, 27cqi); }
+  .glyph-cell .reading { left: 9cqi; bottom: 7cqi; font-size: max(10px, 7.6cqi); }
+  .glyph-cell .lower .reading { bottom: 7.8cqi; gap: min(4px, 2cqi); }
+  .glyph-cell .reading i { width: 2px; height: 2px; }
+  .glyph-cell .zodiac-art { right: 2.3cqi; bottom: 12.5cqi; max-height: calc(100% - 14cqi); }
+  .glyph-cell .half-tag { top: 4cqi; right: 5cqi; line-height: 1; }
+  .glyph-cell .element-stamp { font-size: max(8px, 7cqi); padding: 1px; }
+  .glyph-cell .half::before { transform: scale(.65) rotate(45deg); top: -63px; right: -50px; }
+  .glyph-cell .upper::after { right: 5cqi; bottom: 14.5cqi; width: 29cqi; height: 13.5cqi; }
+  .glyph-cell .cell-roll { width: max(20px, 17.5cqi); height: max(20px, 17.5cqi); right: 1px; bottom: 1px; }
+  .glyph-cell .cell-roll svg { width: max(10px, 8.2cqi); height: max(10px, 8.2cqi); }
+}
+
+@container pillar-cell (max-width: 85px) {
+  .glyph-cell .lower { height: max(52px, 61cqi); }
+  .glyph-cell .glyph { top: 3px; left: 5px; font-size: clamp(18px, 30cqi, 23px); }
+  .glyph-cell .lower .glyph { top: 3px; font-size: clamp(19px, 29cqi, 23px); }
+  .glyph-cell .reading { left: 5px; bottom: 4px; line-height: 1.1; }
+  .glyph-cell .lower .reading { left: 4px; top: calc(3px + clamp(19px, 29cqi, 23px) * 1.14); bottom: auto; gap: 1px; }
+  .glyph-cell .zodiac-art { right: 2px; bottom: 14px; width: 52%; height: 62%; }
+  .glyph-cell .cell-roll { right: 0; bottom: 0; }
+}
+
+.glyph-cell .stem-inscription {
+  position: absolute; top: 9px; left: 15px;
+  display: inline-grid; justify-items: center; gap: 1px;
+}
+.glyph-cell .stem-inscription > .glyph,
+.glyph-cell .stem-inscription > .reading { position: static; }
+.branch-row {
+  position: relative; display: grid; grid-column: 1 / span 4;
+  grid-template-columns: repeat(4,minmax(0,1fr)); column-gap: inherit;
+}
+.branch-bond { position: absolute; inset: 0; z-index: 3; pointer-events: none; --bond: #85f1d9; color: var(--bond); }
+.branch-bond.season { --bond: #ffd184; }
+.branch-bond svg { position: absolute; width: 100%; height: 100%; overflow: visible; }
+.branch-bond path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.bond-shadow { stroke: #152322; stroke-width: 4.5; }
+.bond-line { stroke: var(--bond); stroke-width: 2; }
+.season .bond-line { stroke-dasharray: 5 3; }
+.bond-light { stroke: #fffeec; stroke-width: 2; stroke-dasharray: 2 32; animation: bond-flow 2.6s linear infinite; }
+.bond-pin {
+  position: absolute; width: 10px; height: 9px; transform: translate(-50%,-50%);
+  background: var(--bond); filter: drop-shadow(0 1px 1px #122323);
+  clip-path: polygon(50% 0,100% 100%,0 100%);
+}
+.season .bond-pin { width: 9px; height: 9px; clip-path: polygon(50% 0,100% 50%,50% 100%,0 50%); }
+@keyframes bond-flow { to { stroke-dashoffset: -68; } }
+.reduce-motion .bond-light { animation: none; }
+@media (prefers-reduced-motion: reduce) { .bond-light { animation: none; } }
+@container pillar-cell (max-width: 145px) {
+  .glyph-cell .stem-inscription { top: 5cqi; left: 8.8cqi; gap: 0; }
+}
+@container pillar-cell (max-width: 85px) {
+  .glyph-cell .stem-inscription { top: 3px; left: 5px; }
+}
