@@ -149,7 +149,7 @@ namespace Cheonmyeongrok
         void DrawAlly(Vector2 point, int species, int count, float hp)
         {
             var unit = data.UnitAt(species);
-            string path = species < 12 ? "units/" + unit.id + (run.adults[species] > 0 ? "-adult" : "-cub") : "divine/" + unit.id;
+            string path = species < 12 ? (run.adults[species] > 0 ? "adults/" + unit.id : "units/" + unit.id + "-cub") : "divine/" + unit.id;
             Color color = GUI.color;
             if (hp <= 0) GUI.color = new Color(1, 1, 1, .35f);
             Paint(new Rect(point.x - 38, point.y - 47, 76, 76), path);
@@ -366,7 +366,7 @@ namespace Cheonmyeongrok
             {
                 var unit = data.UnitAt(species);
                 int y = species * 78;
-                Paint(new Rect(9, y + 4, 64, 64), species < 12 ? "units/" + unit.id + "-adult" : "divine/" + unit.id);
+                Paint(new Rect(9, y + 4, 64, 64), species < 12 ? "adults/" + unit.id : "divine/" + unit.id);
                 Label(new Rect(84, y + 5, 730, 28), (species < 12 ? AnimalNames[species] + " · " : "") + unit.name + "   /   " + unit.skill.name, 18, Gold);
                 Label(new Rect(84, y + 34, 730, 26), unit.skill.desc, 15, Paper);
             }
