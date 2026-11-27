@@ -2,6 +2,9 @@
 
 - 날짜: 2026-11-28
 - 작업한 도구: Codex
-- 한 일: 사용자가 추가로 제시한 동물·괴물·적 그림 전체를 분석해 AGENTS.md의 캐릭터 화풍 규칙을 확장했다. 시점, 실루엣, 선과 채색, 표정, 색상·장비 변형, 투명 배경 기준을 명시했다.
-- 다음 할 일: 새 캐릭터 그림을 만들 때 이 화풍을 적용한다. Unity에서 새 명식판(DrawBoard)의 컴파일과 표시를 확인한다.
-- 알려진 문제: 명식판 수정분을 Unity에서 확인하지 못했다. 폰트에 ☯ ↻ ⇄ 글리프가 없을 수 있다. 에디터 버전 표기가 README(6000.0.62f1)와 ProjectVersion(6000.6.10f1)에서 다르다.
+- 한 일: 사용자가 제시한 십이지 성체 시트를 참고해 배경 투명 PNG 12장을 `CheonmyeongrokUnity/Assets/Resources/Art/adults/`에 추가했다.
+  - `rat.png` 쥐, `ox.png` 소, `tiger.png` 호랑이, `rabbit.png` 토끼
+  - `dragon.png` 용, `snake.png` 뱀, `horse.png` 말, `goat.png` 양
+  - `monkey.png` 원숭이, `rooster.png` 닭, `dog.png` 개, `pig.png` 돼지
+- 다음 할 일: Claude가 기존 `Art/units/*-adult.png` 사용 부분을 검토하고 필요하면 새 `Art/adults/<동물>` 경로로 연결한다. Unity에서 임포트와 표시를 확인한다.
+- 알려진 문제: 생성 이미지이므로 원본 시트의 픽셀 그대로 분리한 결과는 아니다. Unity Editor에서 컴파일·화면은 확인하지 못했다.
