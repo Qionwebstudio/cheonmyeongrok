@@ -36,8 +36,8 @@
    ├─ Assets/Scripts/DefenseRun.cs   게임 규칙 (순수 C#, UnityEngine 미참조)
    ├─ Assets/Scripts/Sanctuary.cs    IMGUI 화면, 입력, 고정 틱, 저장
    ├─ Assets/Editor/OriginalGame.cs  메뉴: 원본 웹 열기
-   ├─ Assets/Resources/DefenseData.json  밸런스 데이터 (OriginalWeb/defense-data.json과 동일하게 유지)
-   ├─ Assets/Resources/Art/  그림 (battlefield.png, units/, divine/, enemies/, animals/)
+   ├─ Assets/Resources/DefenseData.json  밸런스 데이터 (기획 리셋 후 원본과 다름)
+   ├─ Assets/Resources/Art/  그림 (battlefield.png, units/, adults/, divine/, enemies/, animals/, seasonal/, spirits/)
    ├─ Assets/Scenes/Sanctuary.unity  빈 씬 (오브젝트는 런타임에 생성)
    └─ OriginalWeb/           원본 웹 게임 (참조용)
 ```
@@ -90,5 +90,5 @@
 
 ## 핵심 원칙
 - 규칙은 `DefenseRun`에만 넣는다. `Sanctuary`는 그 메서드를 호출하고 상태를 그리기만 한다.
-- 난수는 `Func<int,int> draw`로 주입한다. 반올림은 `floor(x + .5)`를 쓴다. 원본 JS와 결과가 같아야 한다.
+- 난수는 `Func<int,int> draw`로 주입한다. 반올림은 `floor(x + .5)`를 쓴다.
 - `DefenseRun`의 public 필드가 저장 포맷이다. 필드를 바꾸면 기존 저장과의 호환성을 확인한다.
