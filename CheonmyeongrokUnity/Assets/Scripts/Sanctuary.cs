@@ -9,7 +9,9 @@ namespace Cheonmyeongrok
     {
         const string SaveKey = "Cheonmyeongrok.Unity.Defense.v2";
         const float Width = 1360, Height = 800;
-        const float UnitSize = 44;
+        // 동물 크기: 새끼는 그대로, 성체부터 크게. 삼합·방합 유닛은 3단계.
+        static readonly float[] BasicSizes = { 44, 60, 66, 74 };
+        static readonly float[] SpecialSizes = { 56, 66, 74 };
         static readonly string[] Pillars = { "연주", "월주", "일주", "시주" };
         static readonly string[] Chapters = { "청솔 고개", "붉은 안개길", "달그늘 협곡", "천명 산문" };
         static readonly string[] PhaseNames = { "명식", "정비", "전투 중", "방어 성공", "원정 승리", "산문 함락" };
@@ -19,6 +21,8 @@ namespace Cheonmyeongrok
         static readonly Color Paper = new Color32(243, 232, 206, 255);
         static readonly Color Warn = new Color32(232, 110, 92, 255);
         static readonly Color Panel = new Color32(27, 44, 44, 255);
+        static readonly Color TrioTone = new Color32(190, 150, 255, 255);
+        static readonly Color SeasonTone = new Color32(110, 220, 196, 255);
         // 목 초록, 화 빨강, 토 은색, 금 금색, 수 파랑
         static readonly Color[] Tones = { new Color32(70,140,95,255), new Color32(176,84,68,255), new Color32(160,166,174,255), new Color32(196,160,72,255), new Color32(66,111,160,255) };
 
@@ -51,6 +55,8 @@ namespace Cheonmyeongrok
             if (run?.hand == null || run.hand.Length != 4 || run.beasts == null || run.wards == null || run.wards.Length != 2)
                 run = New(data, Draw);
             run.EnsurePlaced(data, Draw);
+            // 예전 저장의 사신·계절 동물 등급(0–3)을 3단계 범위로 맞춘다.
+            foreach (var b in run.beasts) b.tier = Mathf.Min(b.tier, MaxTier(b.species));
             Application.targetFrameRate = 60;
         }
 
@@ -99,9 +105,9 @@ namespace Cheonmyeongrok
             if (Click(new Rect(1188, 24, 152, 35), "새 원정")) { confirmReset = !confirmReset; codex = false; }
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && !codex && !confirmReset;
-            DrawField(new Rect(20, 74, 840, 706));
-            float boardBottom = DrawBoard(new Rect(880, 74, 460, 0));
-            DrawStatus(new Rect(880, boardBottom + 10, 460, 780 - boardBottom - 10));
+            DrawField(new Rect(16, 74, 894, 710));
+            float boardBottom = DrawBoard(new Rect(924, 74, 420, 0));
+            DrawStatus(new Rect(924, boardBottom + 8, 420, 784 - boardBottom - 8));
             GUI.enabled = enabled;
             if (codex) DrawCodex();
             if (confirmReset) DrawReset();
@@ -118,10 +124,12 @@ namespace Cheonmyeongrok
             Label(new Rect(17, 10, 460, 42), $"라운드 {run.wave} / {data.waves}   ·   {PhaseNames[(int)run.phase]}", 25, Gold);
             Label(new Rect(17, 53, area.width - 34, 30),
                 $"성문 {run.gate} / {data.gateHp}      처치 {run.defeated} / {run.EncounterCount(data)}      누수 {run.leaks}", 17, Paper);
-            string flag = run.BountyRound(data) ? $"현상금 · {LaneNames[run.bossLane]}" : run.wave % 5 == 0 ? "수문장 출현" : "";
-            Label(new Rect(area.width - 220, 12, 205, 33), flag, 17, Gold, TextAnchor.MiddleRight);
-            float divider = (float)(data.laneBottom[0] + data.laneTop[1]) / 2 * area.height;
-            Block(new Rect(1, divider, area.width - 2, 2), new Color(.92f, .79f, .51f, .45f));
+            var flags = new List<string>();
+            if (run.BossRound(data)) flags.Add("보스 출현");
+            if (run.challenge || run.bounty == Bounty.Waiting || run.bounty == Bounty.Active) flags.Add($"현상금 난도 {run.difficulty}");
+            Label(new Rect(area.width - 300, 12, 285, 33), string.Join("  ·  ", flags), 17, Gold, TextAnchor.MiddleRight);
+            float divider = (float)data.LaneCenter(Center) * area.height;
+            Block(new Rect(1, divider - 1, area.width - 2, 2), new Color(.92f, .79f, .51f, .45f));
             for (int lane = 0; lane < 2; lane++)
             {
                 int count = run.LaneCount(lane);
@@ -133,28 +141,47 @@ namespace Cheonmyeongrok
             if (live)
             {
                 dragging = -1;
-                foreach (var ally in run.allies.OrderBy(a => a.y))
-                    DrawUnit(new Vector2((float)ally.x * area.width, (float)ally.y * area.height), ally.species, ally.tier,
-                        (float)(ally.hp / ally.maxHp), false, true);
+                foreach (var ally in run.allies.OrderBy(a => a.y)) DrawAlly(ally, area);
                 foreach (var enemy in run.enemies)
                 {
                     float x = (float)enemy.x * area.width;
                     float y = (float)data.LaneCenter(enemy.lane) * area.height;
-                    var box = new Rect(x - 36, y - 39, 72, 72);
+                    float size = enemy.lane == Center ? 104 : 72;
+                    var box = new Rect(x - size / 2, y - size * .55f, size, size);
                     if (!Paint(box, "enemies/" + enemy.type)) Placeholder(box, enemy.type == "bounty" ? "賞" : "鬼", new Color32(120, 60, 60, 255));
-                    Meter(new Rect(x - 21, y + 29, 42, 5), (float)(enemy.hp / enemy.maxHp), enemy.type == "bounty" ? Gold : new Color(.91f, .34f, .28f));
+                    float bar = size * .6f;
+                    Meter(new Rect(x - bar / 2, box.yMax + 2, bar, enemy.lane == Center ? 7 : 5), (float)(enemy.hp / enemy.maxHp),
+                        enemy.type == "bounty" ? Gold : new Color(.91f, .34f, .28f));
                 }
             }
             else DrawRoster(area);
             GUI.EndGroup();
         }
 
-        // 정비 단계: 동물을 끌어 다른 동물 위에 놓으면 끈 쪽이 제물이 되어 합쳐진다. 짧게 누르면 선택만 한다.
+        // 전투 중 아군: 근거리는 앞으로 찌르듯 움직이고, 원거리는 투사체를 날린다.
+        void DrawAlly(Ally ally, Rect area)
+        {
+            var point = new Vector2((float)ally.x * area.width, (float)ally.y * area.height);
+            float t = (float)(ally.strike / .25);
+            bool melee = ally.range < .15;
+            if (melee && t > 0) point.x += 7 * t * (ally.tx >= ally.x ? 1 : -1);
+            DrawUnit(point, ally.species, ally.tier, (float)(ally.hp / ally.maxHp), false, true);
+            if (!melee && t > 0 && ally.hp > 0)
+            {
+                var to = new Vector2((float)ally.tx * area.width, (float)ally.ty * area.height);
+                var p = Vector2.Lerp(point, to, 1 - t);
+                var tone = Color.Lerp(Tones[data.ElementOf(ally.species)], Color.white, .35f);
+                Fill(new Rect(p.x - 5, p.y - 5, 10, 10), tone, 5);
+                Outline(new Rect(p.x - 5, p.y - 5, 10, 10), Ink, 1.5f, 5);
+            }
+        }
+
+        // 명식·정비 단계: 동물을 끌어 진영 안 빈 곳에 놓으면 옮기고, 합칠 수 있는 동물 위에 놓으면 끈 쪽이 제물이 된다.
         void DrawRoster(Rect area)
         {
             var e = Event.current;
-            bool arrange = run.phase == Phase.Arrange && GUI.enabled;
-            if (!arrange) dragging = -1;
+            bool editable = run.Editable && GUI.enabled;
+            if (!editable) dragging = -1;
             else if (e.type == EventType.MouseDown && e.button == 0)
             {
                 int id = UnderMouse(e.mousePosition, area, -1);
@@ -164,24 +191,22 @@ namespace Cheonmyeongrok
             else if (e.type == EventType.MouseUp && dragging >= 0)
             {
                 if ((e.mousePosition - dragFrom).magnitude < 6) { selected = selected == dragging ? -1 : dragging; notice = ""; }
-                else
-                {
-                    int target = UnderMouse(e.mousePosition, area, dragging);
-                    if (target >= 0) Merge(target, dragging);
-                }
+                else Drop(dragging, e.mousePosition, area);
                 dragging = -1;
                 e.Use();
             }
 
-            if (arrange)
+            if (editable)
             {
-                // 소환 구간 표시
+                // 옮길 수 있는 범위 표시
                 for (int lane = 0; lane < 2; lane++)
-                    Block(new Rect((float)data.zoneLeft * area.width, (float)data.laneTop[lane] * area.height,
-                        (float)(data.zoneRight - data.zoneLeft) * area.width, (float)(data.laneBottom[lane] - data.laneTop[lane]) * area.height),
-                        new Color(1, 1, 1, .04f));
+                    Block(new Rect((float)data.moveLeft * area.width, (float)data.laneTop[lane] * area.height,
+                        (float)(data.moveRight - data.moveLeft) * area.width, (float)(data.laneBottom[lane] - data.laneTop[lane]) * area.height),
+                        new Color(1, 1, 1, .035f));
             }
-            int hover = dragging >= 0 ? UnderMouse(e.mousePosition, area, dragging) : -1;
+            var held = run.Find(dragging);
+            int hover = held != null ? UnderMouse(e.mousePosition, area, dragging) : -1;
+            bool hoverOk = hover >= 0 && run.CanFeed(run.Find(hover), held);
             foreach (var b in run.beasts.OrderBy(b => b.y))
             {
                 var point = At(b, area);
@@ -193,36 +218,42 @@ namespace Cheonmyeongrok
                     GUI.color = old;
                     continue;
                 }
-                DrawUnit(point, b.species, b.tier, 1, b.id == selected || b.id == hover, false);
-                if (arrange && b.tier < 3)
-                    Meter(new Rect(point.x - 16, point.y + 19, 32, 4), b.xp / (float)data.xpNeed[b.tier], new Color(.55f, .75f, .95f));
+                DrawUnit(point, b.species, b.tier, 1, b.id == selected || b.id == hover && hoverOk, false);
+                int need = run.XpNeed(b, data);
+                if (editable && need > 0)
+                    Meter(new Rect(point.x - 16, point.y + Size(b.species, b.tier) * .42f + 2, 32, 4), b.xp / (float)need, new Color(.55f, .75f, .95f));
             }
-            var held = run.Find(dragging);
-            if (held != null) DrawUnit(e.mousePosition, held.species, held.tier, 1, true, false);
+            if (held != null) DrawUnit(e.mousePosition, held.species, held.tier, 1, hoverOk, false);
         }
 
-        void Merge(int targetId, int fodderId)
+        void Drop(int id, Vector2 mouse, Rect area)
         {
-            var target = run.Find(targetId);
-            var fodder = run.Find(fodderId);
-            int before = target.tier;
-            if (run.Feed(targetId, fodderId, data))
+            int targetId = UnderMouse(mouse, area, id);
+            if (targetId >= 0)
             {
+                var target = run.Find(targetId);
+                var fodder = run.Find(id);
+                // 합칠 수 없는 조합(기본 동물 ↔ 삼합·방합 유닛 등)은 아무 일도 일어나지 않는다.
+                if (!run.CanFeed(target, fodder)) return;
+                int before = target.tier;
+                if (!run.Feed(targetId, id, data)) return;
                 Save();
-                if (selected == fodderId) selected = -1;
+                if (selected == id) selected = -1;
                 Notify($"{Name(fodder.species)}을(를) {Name(target.species)}에게 합쳤습니다."
-                    + (target.tier > before ? $"  {TierNames[target.tier]}로 승급!" : ""), false);
+                    + (target.tier > before ? $"  {TierName(target.species, target.tier)}(으)로 승급!" : ""), false);
+                return;
             }
-            else Notify("제물은 영수가 아닌 기본 동물(십이지)만 가능하고, 영수는 더 키울 수 없습니다.", true);
+            if (run.Move(id, mouse.x / area.width, mouse.y / area.height, data)) Save();
         }
 
         static Vector2 At(Beast b, Rect area) => new Vector2((float)b.x * area.width, (float)b.y * area.height);
-        static Rect UnitBox(Vector2 p) => new Rect(p.x - UnitSize / 2, p.y - UnitSize * .6f, UnitSize, UnitSize);
+        static float Size(int species, int tier) => IsSpecial(species) ? SpecialSizes[Mathf.Min(tier, 2)] : BasicSizes[tier];
+        static Rect UnitBox(Vector2 p, float size) => new Rect(p.x - size / 2, p.y - size * .58f, size, size);
 
         int UnderMouse(Vector2 mouse, Rect area, int except)
         {
             foreach (var b in run.beasts.OrderByDescending(b => b.y))
-                if (b.id != except && UnitBox(At(b, area)).Contains(mouse)) return b.id;
+                if (b.id != except && UnitBox(At(b, area), Size(b.species, b.tier)).Contains(mouse)) return b.id;
             return -1;
         }
 
@@ -238,13 +269,15 @@ namespace Cheonmyeongrok
         void DrawUnit(Vector2 point, int species, int tier, float hp, bool highlight, bool live)
         {
             Color color = GUI.color;
-            if (hp <= 0) GUI.color = new Color(1, 1, 1, .35f);
-            var box = UnitBox(point);
+            if (hp <= 0) GUI.color = new Color(color.r, color.g, color.b, color.a * .35f);
+            float size = Size(species, tier);
+            var box = UnitBox(point, size);
             if (highlight) Outline(new Rect(box.x - 2, box.y - 2, box.width + 4, box.height + 4), Gold, 2, 6);
             if (!Paint(box, ArtPath(species, tier))) Placeholder(box, Name(species).Substring(0, 1), Tones[data.ElementOf(species)]);
             GUI.color = color;
-            if (tier > 0) Label(new Rect(point.x + 6, box.y - 6, 36, 14), TierNames[tier], 10, tier >= 2 ? Gold : Paper);
-            if (live) Meter(new Rect(point.x - 16, point.y + 19, 32, 4), hp, new Color(.40f, .82f, .48f));
+            if (tier > 0 || IsSpecial(species))
+                Label(new Rect(point.x + size * .12f, box.y - 6, 44, 14), TierName(species, tier), 10, tier >= 2 ? Gold : Paper);
+            if (live) Meter(new Rect(point.x - 16, box.yMax + 2, 32, 4), hp, new Color(.40f, .82f, .48f));
         }
 
         void Placeholder(Rect box, string glyph, Color tone)
@@ -284,50 +317,62 @@ namespace Cheonmyeongrok
             Label(new Rect(22, 17, 24, 29), "命", 15, Gold, TextAnchor.MiddleCenter);
             Label(new Rect(58, 10, 260, 42), "사주 명식", 30, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
             Label(new Rect(400, 10, 385, 42), run.FreeRoll(data) ? $"↻  무료 리롤 {data.rerolls - run.rolls} / {data.rerolls}" : $"↻  다음 리롤 정수 {data.rerollEssence}",
-                20, Paper, TextAnchor.MiddleRight, FontStyle.Bold);
+                21, Paper, TextAnchor.MiddleRight, FontStyle.Bold);
 
+            int special = run.Combo(out var pillars);
+            Color comboTone = special >= 0 && special < 16 ? TrioTone : SeasonTone;
             int resonance = 0, yang = 0;
             var marks = new System.Text.StringBuilder();
             for (int i = 0; i < run.hand.Length; i++)
             {
                 int card = run.hand[i], stem = Stem(card), branch = Branch(card);
-                bool lit = Resonates(card);
+                bool lit = Resonates(card), joined = pillars.Contains(i);
                 if (lit) resonance++;
                 if (branch % 2 == 0) yang++;
                 marks.Append(lit ? '◆' : '◇');
                 float x = 20 + i * 181, cx = x + 85.5f;
                 bool focus = new Rect(x, 140, 171, 210).Contains(Event.current.mousePosition);
 
-                Label(new Rect(cx - 60, 66, 120, 34), Pillars[i], 26, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(cx - 60, 66, 120, 34), Pillars[i], 27, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
                 // 음양 전환 버튼 (무료)
                 GUI.enabled = on && prepare;
-                var pill = new Rect(cx - 34, 102, 68, 30);
+                var pill = new Rect(cx - 36, 102, 72, 31);
                 bool yin = stem % 2 == 1;
                 Fill(pill, yin ? new Color32(36, 50, 56, 255) : new Color32(122, 101, 62, 255), 15);
                 Outline(pill, Hover(pill) ? Gold : new Color(1, 1, 1, .22f), Hover(pill) ? 2 : 1, 15);
-                Label(pill, yin ? "☯ 음" : "☯ 양", 17, GUI.enabled ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(pill, yin ? "☯ 음" : "☯ 양", 18, GUI.enabled ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 if (Hit(pill) && run.Flip(i)) Save();
 
                 GUI.enabled = on && afford;
                 var top = new Rect(x, 140, 171, 98);
                 Tile(top, StemElement(card), stem % 2 == 0, focus);
                 Glyph(top, Stems[stem], StemNames[stem].ToString(), StemElement(card), stem % 2 == 0);
-                if (Icon(new Rect(top.xMax - 32, top.yMax - 32, 30, 30), "↻", 20)) Reroll(i, Part.Stem);
+                if (lit) Glow(top, Gold);
+                if (Icon(new Rect(top.xMax - 32, top.yMax - 32, 30, 30), "↻", 21)) Reroll(i, Part.Stem);
 
                 var bottom = new Rect(x, 246, 171, 104);
                 Tile(bottom, BranchElements[branch], branch % 2 == 0, focus);
                 Paint(new Rect(bottom.x + 80, bottom.y + 5, 88, 94), "animals/animal-" + branch);
                 Glyph(bottom, Branches[branch], BranchNames[branch] + " · " + AnimalNames[branch], BranchElements[branch], branch % 2 == 0);
-                if (Icon(new Rect(bottom.xMax - 32, bottom.yMax - 32, 30, 30), "↻", 20)) Reroll(i, Part.Branch);
+                if (joined) Glow(new Rect(bottom.x - 5, bottom.y - 5, bottom.width + 10, bottom.height + 10), comboTone);
+                if (lit) Glow(bottom, Gold);
+                if (Icon(new Rect(bottom.xMax - 32, bottom.yMax - 32, 30, 30), "↻", 21)) Reroll(i, Part.Branch);
                 if (lit)
                 {
-                    var tag = new Rect(cx - 36, bottom.y - 11, 72, 22);
-                    Fill(tag, Ink, 11);
-                    Outline(tag, Gold, 1, 11);
-                    Label(tag, "✦ 공명", 14, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    var tag = new Rect(cx - 40, bottom.y - 13, 80, 26);
+                    Fill(tag, Ink, 13);
+                    Outline(tag, Gold, 1.5f, 13);
+                    Label(tag, "✦ 공명", 16, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+                }
+                if (joined)
+                {
+                    var tag = new Rect(cx - 40, bottom.yMax - 13, 80, 26);
+                    Fill(tag, Ink, 13);
+                    Outline(tag, comboTone, 1.5f, 13);
+                    Label(tag, special < 16 ? "◎ 삼합" : "◎ 방합", 16, comboTone, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
                 // 기둥 리롤 (행 리롤 버튼과 같은 형태)
-                if (Icon(new Rect(cx - 18, 354, 36, 36), "⇅", 20)) Reroll(i, Part.All);
+                if (Icon(new Rect(cx - 18, 360, 36, 32), "⇅", 21)) Reroll(i, Part.All);
                 GUI.enabled = on;
             }
 
@@ -335,24 +380,24 @@ namespace Cheonmyeongrok
             var all = new Rect(745, 76, 46, 50);
             Fill(all, new Color32(48, 54, 38, 255), 5);
             Outline(all, Hover(all) ? Gold : new Color(.92f, .79f, .51f, .45f), 1, 5);
-            Label(new Rect(all.x, all.y + 3, all.width, 24), "↻", 20, Gold, TextAnchor.MiddleCenter);
+            Label(new Rect(all.x, all.y + 3, all.width, 24), "↻", 21, Gold, TextAnchor.MiddleCenter);
             Label(new Rect(all.x, all.y + 26, all.width, 20), "전체", 14, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             if (Hit(all)) Reroll(-1, Part.All);
-            if (Icon(new Rect(750, 171, 36, 36), "⇄", 20)) Reroll(-1, Part.Stem);
-            if (Icon(new Rect(750, 280, 36, 36), "⇄", 20)) Reroll(-1, Part.Branch);
+            if (Icon(new Rect(750, 171, 36, 36), "⇄", 21)) Reroll(-1, Part.Stem);
+            if (Icon(new Rect(750, 280, 36, 36), "⇄", 21)) Reroll(-1, Part.Branch);
             GUI.enabled = on;
 
-            Block(new Rect(18, 394, 769, 1), Line);
-            Label(new Rect(22, 396, 300, 34), "◈  공명 기둥", 18, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(400, 396, 385, 34), $"<color=#E9C982>{marks}</color>  {resonance} / {run.hand.Length}", 18, Cream, TextAnchor.MiddleRight, FontStyle.Bold);
-            Block(new Rect(18, 432, 769, 1), Line);
-            int special = run.Combo(out var pillars);
+            Block(new Rect(18, 396, 769, 1), Line);
+            Label(new Rect(22, 398, 300, 34), "◈  공명 기둥", 19, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(400, 398, 385, 34), $"<color=#E9C982>{marks}</color>  {resonance} / {run.hand.Length}", 19, Cream, TextAnchor.MiddleRight, FontStyle.Bold);
+            Block(new Rect(18, 434, 769, 1), Line);
+            string tone = special < 16 ? "#BE96FF" : "#6EDCC4";
             string plan = special >= 0
-                ? $"<color=#E9C982><b>{ComboName(special)} → {data.UnitAt(special).name} {TierNames[pillars.Count(p => Resonates(run.hand[p]))]}</b></color>  + 일반 1마리"
+                ? $"<color={tone}><b>{ComboName(special)} → {data.UnitAt(special).name} {TierName(special, run.ComboTier(pillars))}</b></color>  + 일반 1마리"
                 : $"<color=#F3E8CE><b>양 {yang}마리</b></color>   <color=#F3E8CE><b>음 {run.hand.Length - yang}마리</b></color>";
-            Label(new Rect(0, 438, BoardWidth, 40), "소환 예정   " + plan, 19, Muted, TextAnchor.MiddleCenter);
+            Label(new Rect(0, 439, BoardWidth, 42), "소환 예정   " + plan, 20, Muted, TextAnchor.MiddleCenter);
 
-            var go = new Rect(20, 488, 765, 52);
+            var go = new Rect(20, 488, 765, 54);
             if (prepare && Wide(go, "✧ 명식 확정 · 소환", true))
             {
                 selected = -1; notice = ""; run.Summon(data, Draw); Save();
@@ -374,18 +419,25 @@ namespace Cheonmyeongrok
             }
             if (run.phase == Phase.Fight)
             {
-                if (Wide(new Rect(20, 488, 377, 52), paused ? "재개" : "일시정지", false)) paused = !paused;
-                if (Wide(new Rect(408, 488, 377, 52), $"{speed}배속", false)) speed = speed % 3 + 1;
+                if (Wide(new Rect(20, 488, 377, 54), paused ? "재개" : "일시정지", false)) paused = !paused;
+                if (Wide(new Rect(408, 488, 377, 54), $"{speed}배속", false)) speed = speed % 3 + 1;
             }
             if (run.phase == Phase.Won || run.phase == Phase.Lost)
                 Label(go, PhaseNames[(int)run.phase], 30, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             GUI.matrix = screen;
 
-            var info = new Rect(area.x, area.y + BoardHeight * s + 8, area.width, 36);
+            var info = new Rect(area.x, area.y + BoardHeight * s + 8, area.width, 34);
             Fill(info, Panel, 6);
-            Label(new Rect(info.x + 14, info.y, info.width - 28, info.height),
-                $"정수 {run.essence}  ·  리롤 {run.rolls}회  ·  수집 버프 +{run.buff}%  ·  보유 {run.beasts.Count}", 15, Paper);
+            Label(new Rect(info.x + 12, info.y, info.width - 24, info.height),
+                $"정수 {run.essence}  ·  리롤 {run.rolls}회  ·  수집 버프 +{run.buff}%  ·  보유 {run.beasts.Count}", 14, Paper);
             return info.yMax;
+        }
+
+        // 굵은 테두리와 바깥 번짐으로 칸을 강조한다.
+        static void Glow(Rect r, Color c)
+        {
+            Outline(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), new Color(c.r, c.g, c.b, .35f), 3, 9);
+            Outline(r, c, 3, 6);
         }
 
         void Reroll(int column, Part part) { if (run.Roll(column, part, data, Draw)) Save(); }
@@ -405,8 +457,8 @@ namespace Cheonmyeongrok
 
         void Glyph(Rect r, char symbol, string caption, int element, bool yang)
         {
-            Label(new Rect(r.x + 10, r.y + 4, 72, 62), symbol.ToString(), 48, Color.Lerp(Tones[element], Color.white, yang ? .72f : .38f), TextAnchor.MiddleCenter);
-            Label(new Rect(r.x + 2, r.yMax - 34, 110, 28), caption, 16, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(r.x + 10, r.y + 4, 72, 62), symbol.ToString(), 50, Color.Lerp(Tones[element], Color.white, yang ? .72f : .38f), TextAnchor.MiddleCenter);
+            Label(new Rect(r.x + 4, r.yMax - 34, 110, 28), caption, 17, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
             var badge = new Rect(r.xMax - 32, r.y + 6, 24, 24);
             Fill(badge, new Color(0, 0, 0, .35f), 3);
             Outline(badge, new Color(1, 1, 1, .35f), 1, 3);
@@ -426,7 +478,7 @@ namespace Cheonmyeongrok
             if (!GUI.enabled) fill = new Color32(70, 72, 66, 255);
             Fill(r, fill, 6, Shade);
             Outline(r, primary ? (Color)new Color32(176, 140, 80, 255) : over ? Gold : Line, 1, 6);
-            Label(r, caption, 26, primary ? (Color)new Color32(42, 33, 20, 255) : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(r, caption, 27, primary ? (Color)new Color32(42, 33, 20, 255) : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             return Hit(r);
         }
 
@@ -463,27 +515,27 @@ namespace Cheonmyeongrok
         void DrawStatus(Rect r)
         {
             Fill(r, Panel, 6);
-            float x = r.x + 16, w = r.width - 32;
+            float x = r.x + 14, w = r.width - 28;
             string message;
             bool warn = false;
             if (notice != "") { message = notice; warn = noticeWarn; }
-            else if (run.phase == Phase.Arrange)
+            else if (run.Editable && run.Find(selected) is Beast b)
             {
-                var b = run.Find(selected);
-                message = b == null
-                    ? "동물을 끌어 다른 동물 위에 놓으면 합쳐집니다. 끌고 간 쪽이 제물이 됩니다."
-                    : $"{Name(b.species)} · {TierNames[b.tier]}" + (b.tier < 3 ? $" · XP {b.xp}/{data.xpNeed[b.tier]}" : "") + $" · {LaneNames[b.lane]}";
+                int need = run.XpNeed(b, data);
+                var unit = data.UnitAt(b.species);
+                message = $"{Name(b.species)} · {TierName(b.species, b.tier)} · {unit.role}" + (need > 0 ? $" · XP {b.xp}/{need}" : "") + $" · {LaneNames[b.lane]}";
             }
+            else if (run.phase == Phase.Arrange) message = "동물을 끌어 진영 안 원하는 곳으로 옮기세요. 합칠 수 있는 동물 위에 놓으면 끌고 간 쪽이 제물이 됩니다.";
             else if (run.phase == Phase.Prepare) message = "명식을 다듬은 뒤 확정하면 네 기둥의 동물이 모두 소환됩니다. 음양 전환은 무료입니다.";
             else
             {
                 message = string.Join("  ·  ", run.log);
                 if (run.bounty == Bounty.Active) message = $"현상금 보스 남은 시간 {data.bounty.limit - run.bossTicks * data.tick:0.0}초  ·  " + message;
             }
-            Label(new Rect(x, r.y + 8, w, 64), message, 15, warn ? Warn : Gold, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            Label(new Rect(x, r.y + 8, w, 62), message, 15, warn ? Warn : Gold, TextAnchor.UpperLeft, FontStyle.Normal, true);
 
-            float y = r.y + 80;
-            if (run.phase == Phase.Arrange)
+            float y = r.y + 76;
+            if (run.Editable)
             {
                 bool on = GUI.enabled;
                 GUI.enabled = on && run.CanFuse(data);
@@ -492,20 +544,20 @@ namespace Cheonmyeongrok
                     Save(); Notify("토 도깨비를 합성했습니다.", false);
                 }
                 GUI.enabled = on;
-                y += 44;
-                if (run.BountyRound(data))
+                y += 42;
+                if (run.BountyAvailable(data))
                 {
-                    if (Click(new Rect(x, y, 170, 34), run.challenge ? "현상금 도전 <b>켜짐</b>" : "현상금 도전 꺼짐")) { run.SetChallenge(!run.challenge, run.difficulty, data); Save(); }
-                    if (Click(new Rect(x + 180, y, 38, 34), "−")) { run.SetChallenge(run.challenge, run.difficulty - 1, data); Save(); }
-                    Label(new Rect(x + 220, y, 80, 34), $"난도 {run.difficulty}", 15, Paper, TextAnchor.MiddleCenter);
-                    if (Click(new Rect(x + 302, y, 38, 34), "+")) { run.SetChallenge(run.challenge, run.difficulty + 1, data); Save(); }
+                    if (Click(new Rect(x, y, 176, 34), run.challenge ? "현상금 도전 <b>켜짐</b>" : "현상금 도전 꺼짐")) { run.SetChallenge(!run.challenge, run.difficulty, data); Save(); }
+                    if (Click(new Rect(x + 186, y, 38, 34), "−")) { run.SetChallenge(run.challenge, run.difficulty - 1, data); Save(); }
+                    Label(new Rect(x + 226, y, 80, 34), $"난도 {run.difficulty}", 15, Paper, TextAnchor.MiddleCenter);
+                    if (Click(new Rect(x + 308, y, 38, 34), "+")) { run.SetChallenge(run.challenge, run.difficulty + 1, data); Save(); }
                 }
                 else
                 {
-                    int next = (run.wave / data.bounty.interval + 1) * data.bounty.interval;
-                    Label(new Rect(x, y, w, 34), $"다음 현상금 도전: {next}라운드", 14, Muted);
+                    int next = Mathf.Max(data.bounty.start, run.nextBounty);
+                    Label(new Rect(x, y, w, 34), $"현상금 도전: {next}라운드부터 가능", 14, Muted);
                 }
-                y += 44;
+                y += 42;
             }
 
             var parts = new List<string>();
@@ -532,7 +584,7 @@ namespace Cheonmyeongrok
                 int y = i * 78;
                 var box = new Rect(9, y + 4, 64, 64);
                 if (!Paint(box, ArtPath(species, 1))) Placeholder(box, unit.name.Substring(0, 1), Tones[data.ElementOf(species)]);
-                string head = species < 12 ? AnimalNames[species] + " · " + unit.name : unit.name + " · " + unit.role;
+                string head = (species < 12 ? AnimalNames[species] + " · " + unit.name : unit.name) + " · " + unit.role;
                 Label(new Rect(84, y + 5, 730, 28), $"{head}   /   {"목화토금수"[data.ElementOf(species)]}   /   {unit.skill.name}", 18, Gold);
                 Label(new Rect(84, y + 34, 730, 26), unit.skill.desc, 15, Paper);
             }

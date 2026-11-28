@@ -2,7 +2,14 @@
 
 - 날짜: 2026-11-28
 - 작업한 도구: Claude
-- 한 일: 왕관 시트 첫 줄 둘째 칸의 다섯 봉우리 금관을 `CheonmyeongrokUnity/Assets/Resources/Art/kings/five-point-crown.png`로 단독 제작했다. 같은 왕관을 12마리 머리에 적용한 4×3 합본으로 `kings/zodiac-kings-sheet.png`를 교체했다.
-- 다음 할 일 (Claude): 왕 등급 이미지를 Unity 사용 경로에 연결한다. 개별 왕 스프라이트가 필요하면 합본을 분리한다.
-- 다음 할 일 (Codex): 기존 요청의 seasonal/deer, swallow, squirrel, fox.png, spirits/dokkaebi.png, enemies/bounty.png를 만든다.
-- 알려진 문제: 생성형 편집 결과라 원본과 픽셀 단위로 완전히 같지는 않다. Unity Editor에서 임포트와 화면은 확인하지 못했다.
+- 한 일
+  - 명식판: 공명은 금색, 삼합·방합 지지 칸은 보라·청록 테두리로 강조
+  - 현상금 보스: 4라운드부터 원할 때 도전, 쓰면 3라운드 동안 쓸 수 없음. 음양 구분선으로 나오고 모든 동물이 공격. 난도별 체력은 시뮬레이션으로 보정(850/980/1200/1750/5300)
+  - 10라운드 보스: 구분선으로 등장
+  - 전투: 근거리·원거리 구분, 적이 가까이 오면 접근해서 공격
+  - 정비: 진영 안 드래그 이동. 삼합·방합 유닛은 1–3단계이고 서로만 합침
+  - 화면: 성체 이상 크기 확대, 속도 약 15% 감소, 전장 확대·명식판 축소
+- 검증: Unity 6000.6.10f1 batchmode로 컴파일했고 오류는 없었다. 임시 자동 플레이 6판은 28–37라운드에서 패배했고 영수는 1–2마리였다. 화면은 직접 보지 않았다.
+- 다음 할 일 (Claude): Codex가 만든 왕관 그림(Art/kings/five-point-crown.png, zodiac-kings-sheet.png)을 왕 등급 표시에 연결한다. Editor에서 드래그·접근 전투 연출을 확인한다.
+- 다음 할 일 (Codex): seasonal/deer, swallow, squirrel, fox.png, spirits/dokkaebi.png, enemies/bounty.png를 만든다.
+- 알려진 문제: 동물끼리 겹칠 수 있다. 정수 업그레이드는 아직 정하지 않았다.

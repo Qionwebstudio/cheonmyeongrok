@@ -6,17 +6,18 @@ namespace Cheonmyeongrok
 {
     [Serializable] public sealed class DefenseData
     {
-        public int waves, gateHp, rerolls, rerollEssence, laneLimit, fuseEssence;
-        public double tick, zoneLeft, zoneRight;
-        public double[] tierAttack, tierHealth, laneTop, laneBottom;
-        public int[] xpNeed, fodderXp, synergy;
+        public int waves, gateHp, rerolls, rerollEssence, laneLimit, fuseEssence, bossEvery;
+        public double tick, zoneLeft, zoneRight, moveLeft, moveRight, sight, walkSpeed;
+        public double[] tierAttack, tierHealth, specialAttack, specialHealth, laneTop, laneBottom;
+        public int[] xpNeed, fodderXp, specialXpNeed, specialFodderXp, synergy;
         public Unit[] animals, divine, seasonal, spirits;
         public EnemyTypes enemies;
         public Quest[] quests;
         public BountyRule bounty;
 
-        public double LaneCenter(int lane) => (laneTop[lane] + laneBottom[lane]) / 2;
-        [Serializable] public sealed class Unit { public string id, name, role; public int hp, attack, element; public double period; public Skill skill; }
+        // 진영 0(양)·1(음)의 가운데, 2는 음양 구분선(보스 길)
+        public double LaneCenter(int lane) => lane >= 2 ? (laneBottom[0] + laneTop[1]) / 2 : (laneTop[lane] + laneBottom[lane]) / 2;
+        [Serializable] public sealed class Unit { public string id, name, role; public int hp, attack, element; public double period, range; public Skill skill; }
         [Serializable] public sealed class Skill
         {
             public string name, desc;
@@ -26,7 +27,7 @@ namespace Cheonmyeongrok
         [Serializable] public sealed class EnemyType { public string name; public int hp, attack, breach; public double period, speed; }
         [Serializable] public sealed class EnemyTypes { public EnemyType wisp, imp, boar, warden, bounty; }
         [Serializable] public sealed class Quest { public string id, name; public int[] members; public bool elements; public int bonus, repair; }
-        [Serializable] public sealed class BountyRule { public int interval, hp; public double clearTime, limit; public double[] scale; public int[] reward; }
+        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, reward; }
 
         // 종 번호: 0–11 십이지, 12–15 사신, 16–19 계절 동물, 20– 영물
         public Unit UnitAt(int species) => species < 12 ? animals[species] : species < 16 ? divine[species - 12]
@@ -51,17 +52,18 @@ namespace Cheonmyeongrok
         public static readonly int[][] Seasons = { new[] { 2, 3, 4 }, new[] { 5, 6, 7 }, new[] { 8, 9, 10 }, new[] { 11, 0, 1 } };
         // 토 영물 도깨비 = 왕 개 + 성체 소 + 성체 원숭이 + 정수
         public const int Dokkaebi = 20, Dog = 10, Ox = 1, Monkey = 8;
+        public const int Center = 2;
         static readonly int[] LanePattern = { 0, 1, 1, 0, 0 };
         // 같은 오행의 반대 음양 지지: 子↔亥, 丑↔辰, 寅↔卯, 巳↔午, 未↔戌, 申↔酉
         static readonly int[] OppositeBranch = { 11, 4, 3, 2, 1, 6, 5, 10, 9, 8, 7, 0 };
 
         public enum Phase { Prepare, Arrange, Fight, Clear, Won, Lost }
         public enum Part { Stem, Branch, All }
-        public enum Bounty { None, Waiting, Active, Killed, Escaped, Missed }
+        public enum Bounty { None, Waiting, Active, Killed, Escaped }
 
         public Phase phase;
         public Bounty bounty;
-        public int wave = 1, gate, essence, rolls, buff, tickCount, spawned, defeated, leaks, nextId, bossLane, bossTicks, difficulty = 1;
+        public int wave = 1, gate, essence, rolls, buff, tickCount, spawned, defeated, leaks, nextId, bossTicks, difficulty = 1, nextBounty;
         public bool challenge;
         public int[] hand;
         public int[] seen = new int[12], wards = new int[2];
@@ -72,14 +74,14 @@ namespace Cheonmyeongrok
         public List<Ally> allies = new List<Ally>();
         public List<Enemy> enemies = new List<Enemy>();
 
-        // 보유 동물. x, y는 전장 비율 좌표이며 소환할 때 진영의 소환 구간 안에서 무작위로 정한다.
+        // 보유 동물. x, y는 전장 비율 좌표(정비 때의 자리)다.
         [Serializable] public sealed class Beast { public int id, species, tier, xp, lane; public double x, y; }
 
-        // 전투 중 개체. 전투를 시작할 때 보유 동물로부터 만든다.
+        // 전투 중 개체. 전투를 시작할 때 보유 동물로부터 만든다. strike·tx·ty는 공격 연출용.
         [Serializable] public sealed class Ally
         {
             public int lane, species, tier, casts, cycle;
-            public double x, y, hp, maxHp, attack, period, cooldown;
+            public double x, y, hp, maxHp, attack, period, cooldown, range, strike, tx, ty;
         }
 
         [Serializable] public sealed class Enemy
@@ -93,17 +95,24 @@ namespace Cheonmyeongrok
         public static int Branch(int card) => card % 12;
         public static int StemElement(int card) => Stem(card) / 2;
         public static bool Resonates(int card) => StemElement(card) == BranchElements[Branch(card)];
+        // 삼합·방합 유닛(사신·계절 동물)은 3단계, 나머지는 4등급
+        public static bool IsSpecial(int species) => species >= 12 && species < 20;
+        public static int MaxTier(int species) => IsSpecial(species) ? 2 : 3;
+        public static string TierName(int species, int tier) => IsSpecial(species) ? (tier + 1) + "단계" : TierNames[tier];
         static int Round(double value) => (int)Math.Floor(value + .5);
+        static double Clamp(double v, double lo, double hi) => v < lo ? lo : v > hi ? hi : v;
         static double Effect(double value, int tier) => value * (1 + .5 * tier);
         static int[] Deal(Func<int, int> draw) => Enumerable.Range(0, 4).Select(_ => draw(60)).ToArray();
 
-        public static DefenseRun New(DefenseData data, Func<int, int> draw) => new DefenseRun { gate = data.gateHp, hand = Deal(draw) };
+        public static DefenseRun New(DefenseData data, Func<int, int> draw) =>
+            new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start };
 
         public double Level(DefenseData data) => 1 + (wave - 1) * 19.0 / Math.Max(1, data.waves - 1);
-        public int EncounterCount(DefenseData data) => 3 + (int)Math.Ceiling(Level(data) * .43) + (wave % 5 == 0 ? 1 : 0);
-        public bool BountyRound(DefenseData data) => wave % data.bounty.interval == 0;
+        public bool BossRound(DefenseData data) => wave % data.bossEvery == 0;
+        public int EncounterCount(DefenseData data) => 3 + (int)Math.Ceiling(Level(data) * .43) + (BossRound(data) ? 1 : 0);
         public int LaneCount(int lane) => beasts.Count(b => b.lane == lane);
         public Beast Find(int id) => beasts.FirstOrDefault(b => b.id == id);
+        public bool Editable => phase == Phase.Prepare || phase == Phase.Arrange;
 
         // ── 명식과 리롤 ──
         public bool FreeRoll(DefenseData data) => rolls < data.rerolls;
@@ -160,6 +169,9 @@ namespace Cheonmyeongrok
             return string.Concat(group.Select(b => Branches[b])) + (special < 16 ? " 삼합" : " 방합");
         }
 
+        // 합 소환 단계: 참여 기둥 공명 0–1개 1단계, 2개 2단계, 3개 3단계
+        public int ComboTier(int[] pillars) => Math.Max(0, pillars.Count(p => Resonates(hand[p])) - 1);
+
         // ── 소환 ──
         public void Summon(DefenseData data, Func<int, int> draw)
         {
@@ -174,11 +186,11 @@ namespace Cheonmyeongrok
             int special = Combo(out var pillars);
             if (special >= 0)
             {
-                // 합 소환: 참여한 세 기둥이 특수 유닛 1마리가 된다. 등급은 공명 수, 진영은 다수 음양(임시).
-                int tier = pillars.Count(p => Resonates(hand[p]));
+                // 합 소환: 참여한 세 기둥이 특수 유닛 1마리가 된다. 진영은 다수 음양(임시).
+                int tier = ComboTier(pillars);
                 int yang = pillars.Count(p => Branch(hand[p]) % 2 == 0);
                 Add(special, tier, yang >= 2 ? 0 : 1);
-                log.Add($"{ComboName(special)} → {data.UnitAt(special).name} {TierNames[tier]}");
+                log.Add($"{ComboName(special)} → {data.UnitAt(special).name} {TierName(special, tier)}");
             }
             for (int i = 0; i < hand.Length; i++)
             {
@@ -224,31 +236,56 @@ namespace Cheonmyeongrok
             foreach (var beast in beasts.Where(b => b.x <= 0)) Place(beast, data, draw);
         }
 
-        // ── 정비: 육성, 합성, 현상금 도전 ──
-        // 제물은 기본 동물(0–11)만, 영수는 제물로 쓸 수 없다. 같은 종 제물은 성체 이상 구간에서 +1 XP.
+        // ── 정비: 이동, 육성, 합성, 현상금 도전 ──
+        // 진영 안 원하는 자리로 옮긴다. 가로는 moveLeft–moveRight, 세로는 자기 진영 범위로 제한한다.
+        public bool Move(int id, double x, double y, DefenseData data)
+        {
+            var beast = Find(id);
+            if (!Editable || beast == null) return false;
+            beast.x = Clamp(x, data.moveLeft, data.moveRight);
+            beast.y = Clamp(y, data.laneTop[beast.lane], data.laneBottom[beast.lane]);
+            return true;
+        }
+
+        // 기본 동물 계열(십이지·영물)은 십이지 제물만, 삼합·방합 유닛은 삼합·방합 제물만 받는다.
+        public bool CanFeed(Beast target, Beast fodder)
+        {
+            if (target == null || fodder == null || target == fodder) return false;
+            bool special = IsSpecial(target.species);
+            if (special != IsSpecial(fodder.species)) return false;
+            if (!special && (fodder.species >= 12 || fodder.tier >= 3)) return false;
+            return target.tier < MaxTier(target.species);
+        }
+
         public bool Feed(int targetId, int fodderId, DefenseData data)
         {
             var target = Find(targetId);
             var fodder = Find(fodderId);
-            if (phase != Phase.Arrange || target == null || fodder == null || target == fodder) return false;
-            if (fodder.species >= 12 || fodder.tier >= 3 || target.tier >= 3) return false;
-            int gain = data.fodderXp[fodder.tier] + (fodder.species == target.species && target.tier >= 1 ? 1 : 0);
+            if (!Editable || !CanFeed(target, fodder)) return false;
+            bool special = IsSpecial(target.species);
+            int gain = special ? data.specialFodderXp[fodder.tier]
+                : data.fodderXp[fodder.tier] + (fodder.species == target.species && target.tier >= 1 ? 1 : 0);
+            var need = special ? data.specialXpNeed : data.xpNeed;
+            int max = MaxTier(target.species);
             beasts.Remove(fodder);
             target.xp += gain;
-            while (target.tier < 3 && target.xp >= data.xpNeed[target.tier])
+            while (target.tier < max && target.xp >= need[target.tier])
             {
-                target.xp -= data.xpNeed[target.tier];
+                target.xp -= need[target.tier];
                 target.tier++;
             }
-            if (target.tier >= 3) target.xp = 0;
+            if (target.tier >= max) target.xp = 0;
             return true;
         }
 
-        public bool CanFuse(DefenseData data) => phase == Phase.Arrange && essence >= data.fuseEssence &&
+        public int XpNeed(Beast beast, DefenseData data) => beast.tier >= MaxTier(beast.species) ? 0
+            : (IsSpecial(beast.species) ? data.specialXpNeed : data.xpNeed)[beast.tier];
+
+        public bool CanFuse(DefenseData data) => Editable && essence >= data.fuseEssence &&
             beasts.Any(b => b.species == Dog && b.tier >= 2) && beasts.Any(b => b.species == Ox && b.tier >= 1) &&
             beasts.Any(b => b.species == Monkey && b.tier >= 1);
 
-        // 가장 낮은 등급의 재료를 쓴다. 왕 개가 도깨비로 바뀌고 등급과 진영을 물려받는다.
+        // 가장 낮은 등급의 재료를 쓴다. 왕 개가 도깨비로 바뀌고 등급과 자리를 물려받는다.
         public bool Fuse(DefenseData data)
         {
             if (!CanFuse(data)) return false;
@@ -262,11 +299,14 @@ namespace Cheonmyeongrok
             return true;
         }
 
+        // 현상금 보스: start 라운드부터 원할 때 도전하고, 도전하면 cooldown 라운드 동안 다시 못 한다.
+        public bool BountyAvailable(DefenseData data) => wave >= data.bounty.start && wave >= nextBounty;
+
         public void SetChallenge(bool on, int level, DefenseData data)
         {
-            if (phase != Phase.Arrange || !BountyRound(data)) return;
+            if (!Editable || !BountyAvailable(data)) return;
             challenge = on;
-            difficulty = Math.Max(1, Math.Min(data.bounty.scale.Length, level));
+            difficulty = Math.Max(1, Math.Min(data.bounty.hp.Length, level));
         }
 
         // 같은 오행의 서로 다른 기본 동물 종 수
@@ -295,25 +335,31 @@ namespace Cheonmyeongrok
                 if (skill.ward > 0) wards[b.lane] += skill.ward + b.tier;
             }
             allies.Clear();
-            var rank = new int[2];
+            int order = 0;
             foreach (var b in beasts)
             {
                 var unit = data.UnitAt(b.species);
-                int hp = Round(unit.hp * data.tierHealth[b.tier]);
+                bool special = IsSpecial(b.species);
+                int hp = Round(unit.hp * (special ? data.specialHealth : data.tierHealth)[b.tier]);
                 int synergy = b.species < 12 ? SynergyBonus(BranchElements[b.species], data) : 0;
-                int r = rank[b.lane]++;
                 allies.Add(new Ally
                 {
-                    x = b.x, y = b.y, lane = b.lane, species = b.species, tier = b.tier, hp = hp, maxHp = hp,
-                    attack = Round(unit.attack * data.tierAttack[b.tier] * (1 + (buff + synergy) / 100d)),
+                    x = b.x, y = b.y, lane = b.lane, species = b.species, tier = b.tier, hp = hp, maxHp = hp, range = unit.range,
+                    attack = Round(unit.attack * (special ? data.specialAttack : data.tierAttack)[b.tier] * (1 + (buff + synergy) / 100d)),
                     period = unit.period / (1 + haste[b.lane]), cycle = Math.Max(2, 4 - quicken[b.lane]),
-                    cooldown = .12 + r % 4 * .05
+                    cooldown = .12 + order++ % 4 * .05
                 });
             }
             enemies.Clear();
             log.Clear();
             tickCount = spawned = defeated = leaks = bossTicks = 0;
-            bounty = challenge && BountyRound(data) ? Bounty.Waiting : Bounty.None;
+            bounty = Bounty.None;
+            if (challenge && BountyAvailable(data))
+            {
+                bounty = Bounty.Waiting;
+                nextBounty = wave + data.bounty.cooldown + 1;
+            }
+            challenge = false;
             phase = Phase.Fight;
             return true;
         }
@@ -327,20 +373,17 @@ namespace Cheonmyeongrok
             while (spawned < total && Round(spawned * Math.Max(.65, 1.12 - level * .016) * 10) <= tickCount)
             {
                 int i = spawned++;
-                bool boss = wave % 5 == 0 && i == total - 1;
+                // 정규 보스는 세 번째로 나와 음양 구분선을 따라 온다.
+                bool boss = BossRound(data) && i == 2;
                 string type = boss ? "warden" : wave >= 3 && (i + wave) % 4 == 0 ? "boar" : (i + wave) % 3 == 0 ? "imp" : "wisp";
                 var card = data.EnemyAt(type);
                 int hp = Round(card.hp * (1 + (level - 1) * .258) * (boss ? 1 + level * .037 : 1) * (1 + (level - 1) * .22));
                 enemies.Add(new Enemy { type = type, hp = hp, maxHp = hp, x = 1.035, cooldown = .35,
-                    lane = boss ? (wave / 5 - 1) % 2 : LanePattern[i % 5] ^ ((wave - 1) / 2 % 2),
+                    lane = boss ? Center : LanePattern[i % 5] ^ ((wave - 1) / 2 % 2),
                     attack = Round(card.attack * (1 + (level - 1) * .215) * (boss ? 1.24 : 1) * (1 + (level - 1) * .19)) });
             }
             foreach (var ally in allies)
-            {
-                if (ally.hp <= 0) continue;
-                ally.cooldown -= dt;
-                if (ally.cooldown <= 0) Cast(ally, data);
-            }
+                if (ally.hp > 0) Act(ally, data, dt);
             for (int i = 0; i < enemies.Count;)
             {
                 var enemy = enemies[i];
@@ -361,20 +404,22 @@ namespace Cheonmyeongrok
                 }
                 if (enemy.type == "bounty")
                 {
-                    // 현상금 보스는 공격하지 않고 전장 가운데에 멈춘다.
-                    enemy.x = Math.Max(.62, enemy.x - card.speed * dt);
+                    // 현상금 보스는 공격하지 않고 구분선을 따라 와서 멈춘다.
+                    enemy.x = Math.Max(data.bounty.stop, enemy.x - card.speed * dt);
                     i++;
                     continue;
                 }
-                var defender = allies.Where(a => a.hp > 0 && a.lane == enemy.lane && a.x <= enemy.x + .01)
+                bool center = enemy.lane == Center;
+                var defender = allies.Where(a => a.hp > 0 && (center || a.lane == enemy.lane) && a.x <= enemy.x + .01)
                     .OrderByDescending(a => a.x).FirstOrDefault();
                 double stop = defender == null ? .02 : defender.x + .05;
-                double speed = card.speed * (1 + Math.Min(level, 18) * .010) * (enemy.slowLeft > 0 ? 1 - enemy.slow : 1) * (1 - chill[enemy.lane]);
+                double cold = center ? 0 : chill[enemy.lane];
+                double speed = card.speed * (1 + Math.Min(level, 18) * .010) * (enemy.slowLeft > 0 ? 1 - enemy.slow : 1) * (1 - cold);
                 if (enemy.slowLeft > 0) { enemy.slowLeft -= dt; if (enemy.slowLeft <= 0) enemy.slow = 0; }
                 if (enemy.x > stop + .004) enemy.x = Math.Max(stop, enemy.x - speed * dt);
                 else if (defender == null)
                 {
-                    if (wards[enemy.lane] > 0)
+                    if (!center && wards[enemy.lane] > 0)
                     {
                         wards[enemy.lane]--;
                         enemy.x = .6;
@@ -409,40 +454,65 @@ namespace Cheonmyeongrok
             bool cleared = spawned == total && enemies.Count == 0;
             if (cleared && bounty == Bounty.Waiting)
             {
-                if (tickCount * dt <= data.bounty.clearTime + 1e-9 && leaks == 0)
-                {
-                    int hp = Round(data.bounty.hp * (1 + (level - 1) * .258) * (1 + (level - 1) * .22) * data.bounty.scale[difficulty - 1]);
-                    enemies.Add(new Enemy { type = "bounty", lane = bossLane, hp = hp, maxHp = hp, x = .9 });
-                    bounty = Bounty.Active;
-                    bossTicks = 0;
-                    log.Add($"현상금 보스 출현 · {data.bounty.limit:0}초 안에 처치");
-                    return;
-                }
-                bounty = Bounty.Missed;
-                log.Add("현상금 보스 미출현 (시간 초과 또는 누수)");
+                // 라운드 적을 모두 잡으면 현상금 보스가 구분선으로 나온다. 체력은 난도별 고정값이다.
+                int hp = data.bounty.hp[difficulty - 1];
+                enemies.Add(new Enemy { type = "bounty", lane = Center, hp = hp, maxHp = hp, x = data.bounty.x });
+                bounty = Bounty.Active;
+                bossTicks = 0;
+                log.Add($"현상금 보스 출현 · {data.bounty.limit:0}초 안에 처치");
+                return;
             }
             if (cleared && bounty != Bounty.Active) phase = wave == data.waves ? Phase.Won : Phase.Clear;
         }
 
-        void Cast(Ally ally, DefenseData data)
+        // 아군 행동: 시야 안에 적이 들어오면 사거리까지 걸어가 공격한다. 구분선의 적은 양 진영 모두 노린다.
+        void Act(Ally ally, DefenseData data, double dt)
         {
-            var targets = enemies.Where(e => e.lane == ally.lane && e.hp > 0 && e.x < .95).OrderBy(e => e.x).ToArray();
-            if (targets.Length == 0) return;
             var unit = data.UnitAt(ally.species);
-            var skill = unit.skill;
-            ally.cooldown = ally.period;
+            ally.strike = Math.Max(0, ally.strike - dt);
+            ally.cooldown -= dt;
+            var foes = enemies.Where(e => e.hp > 0 && e.x < .95 && (e.lane == ally.lane || e.lane == Center)).ToArray();
+            if (foes.Length == 0) return;
             if (unit.attack == 0)
             {
-                // 계절 동물은 직접 피해를 주지 않는다. 제비는 일반 적을 앞쪽 적 뒤로 모은다.
-                if (skill.gather <= 0) return;
-                var group = targets.Where(e => e.type != "bounty" && e.type != "warden").ToArray();
+                // 계절 동물은 자리를 지키며 직접 피해를 주지 않는다. 제비는 일반 적을 앞쪽 적 뒤로 모은다.
+                if (ally.cooldown > 0 || unit.skill.gather <= 0) return;
+                var group = foes.Where(e => e.lane == ally.lane && e.type != "bounty" && e.type != "warden").OrderBy(e => e.x).ToArray();
                 if (group.Length < 2) return;
-                double lead = group[0].x + .05, pull = Math.Min(.9, Effect(skill.gather, ally.tier));
+                ally.cooldown = ally.period;
+                double lead = group[0].x + .05, pull = Math.Min(.9, Effect(unit.skill.gather, ally.tier));
                 foreach (var foe in group.Where(e => e.x > lead)) foe.x -= (foe.x - lead) * pull;
                 return;
             }
-            var target = targets[0];
+            var near = foes.OrderBy(e => Math.Abs(e.x - ally.x)).First();
+            double gap = Math.Abs(near.x - ally.x);
+            if (gap > data.sight) return;
+            if (gap > ally.range)
+            {
+                double step = data.walkSpeed * dt;
+                ally.x = near.x > ally.x ? Math.Min(near.x - .05, ally.x + step) : Math.Max(near.x + .05, ally.x - step);
+                ally.x = Clamp(ally.x, .02, .9);
+            }
+            if (near.lane == Center && ally.range < .15)
+            {
+                // 근거리 동물은 구분선의 적에게 다가가도록 진영 가장자리 쪽으로 붙는다.
+                double edge = ally.lane == 0 ? data.laneBottom[0] : data.laneTop[1];
+                ally.y += Clamp(edge - ally.y, -data.walkSpeed * dt, data.walkSpeed * dt);
+            }
+            if (ally.cooldown > 0) return;
+            var target = foes.Where(e => Math.Abs(e.x - ally.x) <= ally.range + .01).OrderBy(e => Math.Abs(e.x - ally.x)).FirstOrDefault();
+            if (target == null) return;
+            Cast(ally, target, foes, data);
+        }
+
+        void Cast(Ally ally, Enemy target, Enemy[] foes, DefenseData data)
+        {
+            var skill = data.UnitAt(ally.species).skill;
+            ally.cooldown = ally.period;
             ally.casts++;
+            ally.strike = .25;
+            ally.tx = target.x;
+            ally.ty = data.LaneCenter(target.lane);
             int damage = Round(ally.attack * (ally.casts % ally.cycle == 0 ? 1 + skill.crit : 1));
             target.hp = Math.Max(0, target.hp - damage);
             if (skill.slow > 0) { target.slow = Math.Max(target.slow, skill.slow); target.slowLeft = 1.5; }
@@ -450,7 +520,7 @@ namespace Cheonmyeongrok
             if (skill.burn > 0) { target.burn = Math.Max(target.burn, damage * skill.burn); target.burnLeft = 1.6; }
             double spread = skill.pierce > 0 ? skill.pierce : skill.splash;
             if (spread <= 0) return;
-            foreach (var foe in targets.Skip(1).Where(e => skill.pierce > 0 ? e.x >= target.x - .01 : Math.Abs(e.x - target.x) < .24)
+            foreach (var foe in foes.Where(e => e != target && (skill.pierce > 0 ? e.x >= target.x - .01 : Math.Abs(e.x - target.x) < .24))
                          .OrderBy(e => Math.Abs(e.x - target.x)).Take(ally.species >= 12 ? 2 : 1))
                 foe.hp = Math.Max(0, foe.hp - Math.Max(1, Round(damage * spread)));
         }
@@ -465,7 +535,6 @@ namespace Cheonmyeongrok
             log.Clear();
             challenge = false;
             bounty = Bounty.None;
-            if (BountyRound(data)) bossLane = draw(2);
         }
     }
 }
