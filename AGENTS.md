@@ -37,7 +37,8 @@
    ├─ Assets/Scripts/Sanctuary.cs    IMGUI 화면, 입력, 고정 틱, 저장
    ├─ Assets/Editor/OriginalGame.cs  메뉴: 원본 웹 열기
    ├─ Assets/Resources/DefenseData.json  밸런스 데이터 (기획 리셋 후 원본과 다름)
-   ├─ Assets/Resources/Art/  그림 (battlefield.png, units/, adults/, divine/, enemies/, animals/, seasonal/, spirits/)
+   ├─ Assets/Resources/Art/  그림 (backgrounds/, cubs/, adults/, kings/, divine/, enemies/, animals/, seasonal/, spirits/, units/ 예전 그림)
+   ArtConcepts/              시안 (빌드에 안 들어감)
    ├─ Assets/Scenes/Sanctuary.unity  빈 씬 (오브젝트는 런타임에 생성)
    └─ OriginalWeb/           원본 웹 게임 (참조용)
 ```

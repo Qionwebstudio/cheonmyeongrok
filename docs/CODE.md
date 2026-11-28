@@ -21,7 +21,7 @@
 - `Awake`: JSON을 로드하고 `PlayerPrefs`에서 런을 복원한다. 복원값이 비정상이면 새 런을 만든다.
 - `Update`: `unscaledDeltaTime × 배속(1~3)`을 누적해 `data.tick`마다 `run.Tick`을 호출한다.
 - `OnGUI`: 1360×800 가상 캔버스. 왼쪽 전장 894×710, 오른쪽 열(폭 420)에 명식판·정수 줄·상태판.
-  - `DrawField`: 전장, 성문, 진영별 마리 수, 전투 중 아군(`DrawAlly`)·적. 명식·정비 단계는 `DrawRoster`가 그리며, 드래그 앤 드롭을 `Drop`이 처리한다(빈 곳이면 `Move`, 합칠 수 있으면 `Feed`, 아니면 무시).
+  - `DrawField`: 전장 배경(`backgrounds/crystal-cave`, 없으면 `battlefield`), 성문, 진영별 마리 수, 전투 중 아군(`DrawAlly`)·적. 명식·정비 단계는 `DrawRoster`가 그리며, 드래그 앤 드롭을 `Drop`이 처리한다(빈 곳이면 `Move`, 합칠 수 있으면 `Feed`, 아니면 무시).
   - 윤곽 테두리(`Silhouette`, `TierColor`): 그림 알파를 128px로 줄여 6px 부풀린 흰 실루엣을 처음 쓸 때 한 번 만들어 캐시하고, 테두리 색으로 칠해 그림 뒤에 깐다. 렌더 타깃을 쓰므로 Repaint 중에는 만들지 않는다. 끌고 있거나 마우스를 올린 동물은 등급 색, 합칠 대상·선택은 금색. 새끼 흰색, 성체 연두, 왕 파랑, 영수 보라 / 삼합·방합 1단계 연노랑, 2단계 노랑, 3단계 노랑+보라
   - 동물 크기: `BasicSizes`(새끼 40, 성체 58, 왕 78, 영수 92), `SpecialSizes`(56/74/90)
   - 그림 경로(`ArtPath`): 새끼 `cubs/<id>`(없으면 `units/<id>-cub`), 성체 `adults/<id>`, 왕·영수 `kings/<id>`(없으면 성체 그림). `Load`가 텍스처를 캐시한다. `cubs/`·`adults/`·`kings/` 그림은 왼쪽을 보고 그려져 있어 `Paint`가 비율을 유지한 채 좌우를 뒤집어 그린다(`FacesLeft`).

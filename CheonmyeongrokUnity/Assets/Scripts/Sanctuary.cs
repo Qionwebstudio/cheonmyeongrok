@@ -119,7 +119,8 @@ namespace Cheonmyeongrok
         {
             GUI.BeginGroup(area);
             var r = new Rect(0, 0, area.width, area.height);
-            Paint(r, "battlefield", ScaleMode.ScaleAndCrop);
+            // 전장 배경: 새 세계 시안 5번 수정 동굴(없으면 예전 배경)
+            if (!Paint(r, "backgrounds/crystal-cave", ScaleMode.ScaleAndCrop)) Paint(r, "battlefield", ScaleMode.ScaleAndCrop);
             Block(r, new Color(0, .04f, .06f, .12f));
             Block(new Rect(0, 0, area.width, 92), new Color(.03f, .07f, .08f, .92f));
             Label(new Rect(17, 10, 460, 42), $"라운드 {run.wave} / {data.waves}   ·   {PhaseNames[(int)run.phase]}", 25, Gold);

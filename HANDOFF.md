@@ -2,14 +2,8 @@
 
 - 날짜: 2026-11-28
 - 작업한 도구: Claude
-- 한 일
-  - 정수 오행 업그레이드: 업그레이드 칸 3번째 줄에 목화토금수 5칸. 첫 비용 정수 2, 할 때마다 +1. 한 번당 그 오행 동물 공격·체력 +10%.
-  - 능력치 창 아래 줄에 음양·오행 표시.
-  - 직전 작업: 합성 확인 창, 신수 업그레이드.
-- 검증: Unity 내장 dotnet으로 화면·규칙 코드를 컴파일했고 오류는 0개였다. 시뮬레이션은 정상이었다. Unity 화면은 확인하지 못했다.
-- Codex 시안 대기(사용자 선택 필요), 모두 `ArtConcepts/Battle/`:
-  - backgrounds-01-04·05-08·09-12.png: 전통풍 12개
-  - new-worlds-01-04·05-08·09-12.png: 새 세계 12개(구분선 없음)
-- 다음 할 일 (Codex): 남은 그림 seasonal 4종, spirits/dokkaebi, enemies/bounty(긴 변 512px 이하).
-- 다음 할 일 (Claude): 화면 가로 고정, 미사용 시트 Resources 밖으로 이동, 밸런스 조정.
-- 알려진 문제: Android 빌드 모듈 미설치, 패키지 이름 미정.
+- 한 일: 사용자가 전장 배경으로 '새 세계 5번 수정 동굴'을 골랐다. `ArtConcepts/Battle/new-worlds-05-08.png` 왼쪽 위 칸을 잘라(812×444, 테두리 제외) `Art/backgrounds/crystal-cave.png`로 연결했다. 직전 작업: 정수 오행 업그레이드, 능력치 창 음양·오행.
+- 검증: Unity 내장 dotnet으로 컴파일 검사를 했다. Unity 화면은 확인하지 못했다.
+- 다음 할 일 (Codex): 수정 동굴을 단독 고해상도 배경으로 다시 그린다. 저장 경로는 `Art/backgrounds/crystal-cave.png`(덮어쓰기)이고, 1600×1270 정도(전장 비율 약 1.26:1)로 만든다. 지금 그림은 가로로 긴 시안이라 전장에서 양옆이 잘리고 확대돼 조금 흐릴 수 있다. 가운데 바닥은 비워 두고 위쪽은 양진, 아래쪽은 음진으로 쓰인다. 남은 그림: seasonal 4종, spirits/dokkaebi, enemies/bounty.
+- 다음 할 일 (Claude): 화면 가로 고정, 미사용 그림(battlefield.png, kings 시트 3장) Resources 밖 이동, 밸런스 조정.
+- 알려진 문제: 예전 `Art/battlefield.png`는 대체용으로 남아 빌드에 포함된다. Android 빌드 모듈 미설치.
