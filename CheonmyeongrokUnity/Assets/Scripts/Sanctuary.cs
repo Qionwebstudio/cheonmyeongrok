@@ -324,7 +324,8 @@ namespace Cheonmyeongrok
         Rect StatsPanel(Rect area)
         {
             int rows = Mathf.Max(1, run.allies.Count);
-            float height = Mathf.Min(area.height - 70, 76 + rows * 34);
+            // 전장 높이의 절반 정도까지만, 나머지는 목록을 끌어서 본다.
+            float height = Mathf.Min((area.height - 70) * .5f, 76 + rows * 34);
             return new Rect(area.xMax - 318, area.y + 56, 308, height);
         }
 
@@ -367,34 +368,69 @@ namespace Cheonmyeongrok
             }
             double top = System.Math.Max(1, run.allies.Max(a => statsView == 1 ? a.dealt : statsView == 2 ? a.taken : System.Math.Max(a.dealt, a.taken)));
             var order = statsView == 2 ? run.allies.OrderByDescending(a => a.taken) : run.allies.OrderByDescending(a => a.dealt);
-            float y = panel.y + 70;
+
+            // 목록 영역: 마우스 휠이나 위아래로 끌어서(터치 포함) 넘긴다.
+            var list = new Rect(panel.x + 4, panel.y + 66, panel.width - 8, panel.height - 70);
+            const float rowHeight = 34;
+            float content = run.allies.Count * rowHeight + 4, maxScroll = Mathf.Max(0, content - list.height);
+            var e = Event.current;
+            if (list.Contains(e.mousePosition))
+            {
+                if (e.type == EventType.ScrollWheel) { statsScroll += e.delta.y * 24; e.Use(); }
+                else if (e.type == EventType.MouseDown && e.button == 0) { statsDragging = true; statsDragY = e.mousePosition.y; e.Use(); }
+            }
+            if (statsDragging)
+            {
+                if (e.type == EventType.MouseDrag) { statsScroll -= e.mousePosition.y - statsDragY; statsDragY = e.mousePosition.y; e.Use(); }
+                else if (e.type == EventType.MouseUp) { statsDragging = false; e.Use(); }
+            }
+            statsScroll = Mathf.Clamp(statsScroll, 0, maxScroll);
+
+            GUI.BeginClip(list);
+            clipDepth++;
+            float y = 4 - statsScroll, barX = 40, barW = list.width - 40 - 64;
             foreach (var ally in order)
             {
-                if (y + 32 > panel.yMax) break;
-                var icon = new Rect(panel.x + 10, y, 30, 30);
-                string path = ArtPath(ally.species, ally.tier);
-                var texture = Load(path);
-                if (texture != null) DrawTexture(Fit(icon, texture), texture, FacesLeft(path), ally.hp > 0 ? Color.white : new Color(1, 1, 1, .4f));
-                else Placeholder(icon, Name(ally.species).Substring(0, 1), Tones[data.ElementOf(ally.species)]);
-                Label(new Rect(panel.x + 44, y - 2, 120, 16), $"{Name(ally.species)} <color=#{ColorUtility.ToHtmlStringRGB(TierColor(ally.species, ally.tier))}>Lv{ally.level}</color>", 11, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-                float barX = panel.x + 44, barW = panel.width - 44 - 62;
-                if (statsView == 0)
+                if (y > list.height) break;
+                if (y + rowHeight > 0)
                 {
-                    StatBar(new Rect(barX, y + 15, barW, 6), (float)(ally.dealt / top), DealtColor);
-                    StatBar(new Rect(barX, y + 23, barW, 6), (float)(ally.taken / top), TakenColor);
-                    Label(new Rect(panel.xMax - 60, y + 9, 52, 13), $"{ally.dealt:N0}", 10, new Color32(240, 160, 130, 255), TextAnchor.MiddleRight);
-                    Label(new Rect(panel.xMax - 60, y + 19, 52, 13), $"{ally.taken:N0}", 10, new Color32(150, 190, 240, 255), TextAnchor.MiddleRight);
+                    var icon = new Rect(6, y, 30, 30);
+                    string path = ArtPath(ally.species, ally.tier);
+                    var texture = Load(path);
+                    if (texture != null) DrawTexture(Fit(icon, texture), texture, FacesLeft(path), ally.hp > 0 ? Color.white : new Color(1, 1, 1, .4f));
+                    else Placeholder(icon, Name(ally.species).Substring(0, 1), Tones[data.ElementOf(ally.species)]);
+                    Label(new Rect(barX, y - 2, 120, 16), $"{Name(ally.species)} <color=#{ColorUtility.ToHtmlStringRGB(TierColor(ally.species, ally.tier))}>Lv{ally.level}</color>", 11, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    if (statsView == 0)
+                    {
+                        StatBar(new Rect(barX, y + 15, barW, 6), (float)(ally.dealt / top), DealtColor);
+                        StatBar(new Rect(barX, y + 23, barW, 6), (float)(ally.taken / top), TakenColor);
+                        Label(new Rect(list.width - 62, y + 9, 52, 13), $"{ally.dealt:N0}", 10, new Color32(240, 160, 130, 255), TextAnchor.MiddleRight);
+                        Label(new Rect(list.width - 62, y + 19, 52, 13), $"{ally.taken:N0}", 10, new Color32(150, 190, 240, 255), TextAnchor.MiddleRight);
+                    }
+                    else
+                    {
+                        double value = statsView == 1 ? ally.dealt : ally.taken;
+                        StatBar(new Rect(barX, y + 15, barW, 12), (float)(value / top), statsView == 1 ? DealtColor : TakenColor);
+                        Label(new Rect(list.width - 62, y + 13, 52, 16), $"{value:N0}", 11,
+                            statsView == 1 ? (Color)new Color32(240, 160, 130, 255) : new Color32(150, 190, 240, 255), TextAnchor.MiddleRight, FontStyle.Bold);
+                    }
                 }
-                else
-                {
-                    double value = statsView == 1 ? ally.dealt : ally.taken;
-                    StatBar(new Rect(barX, y + 15, barW, 12), (float)(value / top), statsView == 1 ? DealtColor : TakenColor);
-                    Label(new Rect(panel.xMax - 60, y + 13, 52, 16), $"{value:N0}", 11,
-                        statsView == 1 ? (Color)new Color32(240, 160, 130, 255) : new Color32(150, 190, 240, 255), TextAnchor.MiddleRight, FontStyle.Bold);
-                }
-                y += 34;
+                y += rowHeight;
+            }
+            clipDepth--;
+            GUI.EndClip();
+            // 넘길 내용이 있으면 오른쪽에 얇은 위치 표시
+            if (maxScroll > 0)
+            {
+                float thumb = Mathf.Max(24, list.height * list.height / content);
+                float top2 = list.y + (list.height - thumb) * (statsScroll / maxScroll);
+                Fill(new Rect(list.xMax - 4, list.y, 3, list.height), new Color(1, 1, 1, .06f), 1.5f);
+                Fill(new Rect(list.xMax - 4, top2, 3, thumb), new Color(.92f, .79f, .51f, .6f), 1.5f);
             }
         }
+
+        float statsScroll, statsDragY;
+        bool statsDragging;
 
         int statsView;   // 0 전체, 1 준 피해, 2 받은 피해
         static readonly Color DealtColor = new Color32(240, 128, 96, 255);
