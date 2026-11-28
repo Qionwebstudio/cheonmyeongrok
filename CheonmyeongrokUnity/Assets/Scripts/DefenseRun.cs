@@ -19,8 +19,9 @@ namespace Cheonmyeongrok
 
         // 레벨 성장: stageStart[i] 레벨에 i단계로 진화, xpPerLevel[i]는 그 단계에서 한 레벨에 필요한 경험치, perLevel은 단계 안 레벨당 능력치 증가율
         [Serializable] public sealed class Growth { public int[] stageStart, xpPerLevel; public int maxLevel; public double perLevel; }
-        // 소울 업그레이드: 단계(새끼·성체·왕·영수)별 첫 비용 cost, 한 번 할 때마다 비용 × growth, 한 번당 공격·체력 +attack%·+health%
-        [Serializable] public sealed class UpgradeRule { public int[] cost; public double growth; public int attack, health; }
+        // 소울 업그레이드: 단계(새끼·성체·왕·영수)별 첫 비용 cost, 신수(삼합·방합) 1–3단계 첫 비용 specialCost,
+        // 한 번 할 때마다 비용 × growth, 한 번당 공격·체력 +attack%·+health%
+        [Serializable] public sealed class UpgradeRule { public int[] cost, specialCost; public double growth; public int attack, health; }
 
         // 진영 0(양)·1(음)의 가운데, 2는 음양 구분선(보스 길)
         public double LaneCenter(int lane) => lane >= 2 ? (laneBottom[0] + laneTop[1]) / 2 : (laneTop[lane] + laneBottom[lane]) / 2;
@@ -73,7 +74,7 @@ namespace Cheonmyeongrok
         public int wave = 1, gate, essence, soul, rolls, buff, tickCount, spawned, defeated, leaks, nextId, bossTicks, difficulty = 1, nextBounty;
         public bool challenge;
         public int[] hand;
-        public int[] seen = new int[12], wards = new int[2], upgrades = new int[4];
+        public int[] seen = new int[12], wards = new int[2], upgrades = new int[4], specialUpgrades = new int[3];
         public double[] chill = new double[2];
         public List<string> claimed = new List<string>();
         public List<string> log = new List<string>();
@@ -310,6 +311,7 @@ namespace Cheonmyeongrok
         public void Migrate(DefenseData data)
         {
             if (upgrades == null || upgrades.Length != 4) upgrades = new int[4];
+            if (specialUpgrades == null || specialUpgrades.Length != 3) specialUpgrades = new int[3];
             foreach (var beast in beasts.Where(b => b.level <= 0))
             {
                 var growth = GrowthOf(beast.species, data);
@@ -334,7 +336,7 @@ namespace Cheonmyeongrok
             var growth = GrowthOf(beast.species, data);
             bool special = IsSpecial(beast.species);
             double level = 1 + growth.perLevel * (beast.level - growth.stageStart[beast.tier]);
-            int upgraded = special ? 0 : upgrades[beast.tier];
+            int upgraded = (special ? specialUpgrades : upgrades)[beast.tier];
             int synergy = beast.species < 12 ? SynergyBonus(BranchElements[beast.species], data) : 0;
             health = Round(unit.hp * (special ? data.specialHealth : data.tierHealth)[beast.tier] * level
                            * (1 + upgraded * data.upgrade.health / 100d));
@@ -343,17 +345,19 @@ namespace Cheonmyeongrok
             guard = unit.skill.guard;
         }
 
-        // ── 소울 업그레이드: 단계(새끼·성체·왕·영수)별로 공격·체력을 올린다. 할 때마다 비용이 늘어난다. ──
-        public int UpgradeCost(int stage, DefenseData data) =>
-            Round(data.upgrade.cost[stage] * Math.Pow(data.upgrade.growth, upgrades[stage]));
+        // ── 소울 업그레이드: 기본 동물은 새끼·성체·왕·영수, 신수(삼합·방합)는 1–3단계별로 공격·체력을 올린다. 할 때마다 비용이 늘어난다. ──
+        public int UpgradeCost(int stage, bool special, DefenseData data) =>
+            Round((special ? data.upgrade.specialCost : data.upgrade.cost)[stage]
+                  * Math.Pow(data.upgrade.growth, (special ? specialUpgrades : upgrades)[stage]));
 
-        public bool Upgrade(int stage, DefenseData data)
+        public bool Upgrade(int stage, bool special, DefenseData data)
         {
-            if (!Editable || stage < 0 || stage >= upgrades.Length) return false;
-            int cost = UpgradeCost(stage, data);
+            var levels = special ? specialUpgrades : upgrades;
+            if (!Editable || stage < 0 || stage >= levels.Length) return false;
+            int cost = UpgradeCost(stage, special, data);
             if (soul < cost) return false;
             soul -= cost;
-            upgrades[stage]++;
+            levels[stage]++;
             return true;
         }
 

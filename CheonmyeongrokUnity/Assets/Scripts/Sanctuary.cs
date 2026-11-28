@@ -32,7 +32,7 @@ namespace Cheonmyeongrok
         GUIStyle text, button;
         double elapsed;
         int speed = 1;
-        int selected = -1, dragging = -1;
+        int selected = -1, dragging = -1, pendingTarget = -1, pendingFodder = -1;
         Vector2 dragFrom;
         bool paused, codex, confirmReset, noticeWarn;
         string notice = "";
@@ -107,7 +107,7 @@ namespace Cheonmyeongrok
             GUI.enabled = enabled && !codex && !confirmReset;
             DrawField(new Rect(16, 74, 894, 710));
             float boardBottom = DrawBoard(new Rect(924, 74, 420, 0));
-            float upgradeBottom = DrawUpgrades(new Rect(924, boardBottom + 8, 420, 92));
+            float upgradeBottom = DrawUpgrades(new Rect(924, boardBottom + 8, 420, 124));
             DrawStatus(new Rect(924, upgradeBottom + 8, 420, 784 - upgradeBottom - 8));
             GUI.enabled = enabled;
             if (codex) DrawCodex();
@@ -189,7 +189,20 @@ namespace Cheonmyeongrok
         {
             var e = Event.current;
             bool editable = run.Editable && GUI.enabled;
+            // 합성 확인 창이 떠 있으면 다른 조작은 막고, 창 밖을 누르면 취소한다.
+            var pendingOn = run.Find(pendingTarget);
+            if (pendingOn == null || run.Find(pendingFodder) == null || !run.Editable) pendingTarget = pendingFodder = -1;
+            bool confirming = pendingTarget >= 0;
+            var confirmRect = confirming ? ConfirmRect(pendingOn, area) : new Rect();
             if (!editable) dragging = -1;
+            else if (confirming)
+            {
+                dragging = -1;
+                // 전장 안에서 창 밖을 누를 때만 취소한다(오른쪽 패널 버튼 클릭은 그대로 통과).
+                if (e.type == EventType.MouseDown && !confirmRect.Contains(e.mousePosition)
+                    && new Rect(0, 0, area.width, area.height).Contains(e.mousePosition))
+                { pendingTarget = pendingFodder = -1; confirming = false; e.Use(); }
+            }
             else if (e.type == EventType.MouseDown && e.button == 0)
             {
                 int id = UnderMouse(e.mousePosition, area, -1);
@@ -216,7 +229,7 @@ namespace Cheonmyeongrok
             int hover = held != null ? UnderMouse(e.mousePosition, area, dragging) : -1;
             bool hoverOk = hover >= 0 && run.CanFeed(run.Find(hover), held, data);
             // 끌고 있지 않을 때 마우스를 올린 동물 (터치 화면에는 없는 보조 표시)
-            int pointed = held == null && GUI.enabled ? UnderMouse(e.mousePosition, area, -1) : -1;
+            int pointed = held == null && !confirming && GUI.enabled ? UnderMouse(e.mousePosition, area, -1) : -1;
             foreach (var b in run.beasts.OrderBy(b => b.y))
             {
                 var point = At(b, area);
@@ -228,8 +241,9 @@ namespace Cheonmyeongrok
                     GUI.color = old;
                     continue;
                 }
-                // 테두리 우선순위: 합칠 대상(금색) > 마우스 올림(등급 색) > 선택됨(금색)
-                Color frame = b.id == hover && hoverOk ? Gold : b.id == pointed ? TierColor(b.species, b.tier) : b.id == selected ? Gold : Color.clear;
+                // 테두리 우선순위: 합성 대기(받는 쪽 금색, 제물 등급 색) > 합칠 대상(금색) > 마우스 올림(등급 색) > 선택됨(금색)
+                Color frame = b.id == pendingTarget ? Gold : b.id == pendingFodder ? TierColor(b.species, b.tier)
+                    : b.id == hover && hoverOk ? Gold : b.id == pointed ? TierColor(b.species, b.tier) : b.id == selected ? Gold : Color.clear;
                 DrawUnit(point, b.species, b.tier, b.level, 1, frame, false);
                 int need = run.XpNeed(b, data);
                 if (editable && need > 0)
@@ -239,6 +253,21 @@ namespace Cheonmyeongrok
             {
                 // 끌고 있는 동물은 등급 색 테두리로 표시한다.
                 DrawUnit(e.mousePosition, held.species, held.tier, held.level, 1, TierColor(held.species, held.tier), false);
+            }
+            // 합성 확인 창: 위 '합성', 아래 '취소'
+            if (confirming)
+            {
+                Fill(confirmRect, new Color(.05f, .08f, .09f, .96f), 7);
+                Outline(confirmRect, Gold, 1.5f, 7);
+                int target = pendingTarget, fodder = pendingFodder;
+                if (Click(new Rect(confirmRect.x + 5, confirmRect.y + 5, confirmRect.width - 10, 40), "<b>합성</b>"))
+                {
+                    pendingTarget = pendingFodder = -1;
+                    Merge(target, fodder);
+                }
+                else if (Click(new Rect(confirmRect.x + 5, confirmRect.y + 50, confirmRect.width - 10, 40), "취소"))
+                    pendingTarget = pendingFodder = -1;
+                return;
             }
             // 능력치 정보: 마우스를 올린 동물, 없으면 눌러서 선택한 동물(터치 화면용)
             var info = run.Find(pointed >= 0 ? pointed : held == null ? selected : -1);
@@ -258,17 +287,36 @@ namespace Cheonmyeongrok
                 var target = run.Find(targetId);
                 var fodder = run.Find(id);
                 // 합칠 수 없는 조합(기본 동물 ↔ 삼합·방합 유닛 등)은 아무 일도 일어나지 않는다.
-                if (!run.CanFeed(target, fodder, data)) return;
-                int beforeTier = target.tier, beforeLevel = target.level;
-                if (!run.Feed(targetId, id, data)) return;
-                Save();
-                if (selected == id) selected = -1;
-                Notify($"{Name(fodder.species)}을(를) {Name(target.species)}에게 합쳤습니다."
-                    + (target.level > beforeLevel ? $"  Lv {beforeLevel} → {target.level}" : "")
-                    + (target.tier > beforeTier ? $"  {TierName(target.species, target.tier)}(으)로 진화!" : ""), false);
+                // 합칠 수 있으면 바로 합치지 않고 '합성 / 취소' 창을 띄운다.
+                if (run.CanFeed(target, fodder, data)) { pendingTarget = targetId; pendingFodder = id; }
                 return;
             }
             if (run.Move(id, mouse.x / area.width, mouse.y / area.height, data)) Save();
+        }
+
+        void Merge(int targetId, int fodderId)
+        {
+            var target = run.Find(targetId);
+            var fodder = run.Find(fodderId);
+            if (target == null || fodder == null) return;
+            int beforeTier = target.tier, beforeLevel = target.level;
+            if (!run.Feed(targetId, fodderId, data)) return;
+            Save();
+            if (selected == fodderId) selected = -1;
+            Notify($"{Name(fodder.species)}을(를) {Name(target.species)}에게 합쳤습니다."
+                + (target.level > beforeLevel ? $"  Lv {beforeLevel} → {target.level}" : "")
+                + (target.tier > beforeTier ? $"  {TierName(target.species, target.tier)}(으)로 진화!" : ""), false);
+        }
+
+        // 합성 확인 창 위치: 합쳐질 동물 옆(화면 끝이면 반대쪽)
+        Rect ConfirmRect(Beast target, Rect area)
+        {
+            const float w = 84, h = 95;
+            var point = At(target, area);
+            float size = Size(target.species, target.tier);
+            float x = point.x + size / 2 + 8;
+            if (x + w > area.width - 4) x = point.x - size / 2 - 8 - w;
+            return new Rect(x, Mathf.Clamp(point.y - h / 2, 96, area.height - h - 4), w, h);
         }
 
         static Vector2 At(Beast b, Rect area) => new Vector2((float)b.x * area.width, (float)b.y * area.height);
@@ -603,30 +651,38 @@ namespace Cheonmyeongrok
             Label(new Rect(r.x + 12, r.y + 2, 200, 24), "업그레이드", 14, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
             Label(new Rect(r.xMax - 212, r.y + 2, 200, 24),
                 $"단계당 공격·체력 +{data.upgrade.attack}%   <color=#B9A7F2>소울 {run.soul}</color>", 12, Muted, TextAnchor.MiddleRight);
-            bool on = GUI.enabled;
-            float gap = 6, w = (r.width - 24 - gap * 3) / 4;
+            float gap = 6, w = (r.width - 24 - gap * 3) / 4, rowHeight = (r.height - 28 - 8 - gap) / 2;
+            // 윗줄: 십이지 새끼·성체·왕·영수 / 아랫줄: 신수(삼합·방합) 1·2·3단계
             for (int stage = 0; stage < 4; stage++)
+                UpgradeCell(new Rect(r.x + 12 + stage * (w + gap), r.y + 28, w, rowHeight), stage, false);
+            for (int stage = 0; stage < 3; stage++)
+                UpgradeCell(new Rect(r.x + 12 + stage * (w + gap), r.y + 28 + rowHeight + gap, w, rowHeight), stage, true);
+            var label = new Rect(r.x + 12 + 3 * (w + gap), r.y + 28 + rowHeight + gap, w, rowHeight);
+            Label(label, "← 신수\n(삼합·방합)", 11, Muted, TextAnchor.MiddleCenter);
+            return r.yMax;
+        }
+
+        void UpgradeCell(Rect cell, int stage, bool special)
+        {
+            bool on = GUI.enabled;
+            int cost = run.UpgradeCost(stage, special, data);
+            int done = (special ? run.specialUpgrades : run.upgrades)[stage];
+            string name = special ? $"신수 {stage + 1}단계" : TierNames[stage];
+            bool ready = run.Editable && run.soul >= cost;
+            GUI.enabled = on && ready;
+            Color tone = special ? SpecialTierColors[stage] : BasicTierColors[stage];
+            Fill(cell, Hover(cell) ? new Color32(44, 64, 62, 255) : new Color32(20, 32, 34, 255), 5);
+            Outline(cell, ready ? tone : new Color(tone.r, tone.g, tone.b, .3f), ready ? 1.5f : 1, 5);
+            Label(new Rect(cell.x, cell.y + 1, cell.width, cell.height / 2), $"{name} +{done}", 12, ready ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(cell.x, cell.y + cell.height / 2 - 1, cell.width, cell.height / 2), $"▲ 소울 {cost}", 11,
+                ready ? Paper : new Color(1, 1, 1, .35f), TextAnchor.MiddleCenter);
+            if (Hit(cell) && run.Upgrade(stage, special, data))
             {
-                var cell = new Rect(r.x + 12 + stage * (w + gap), r.y + 28, w, r.height - 36);
-                int cost = run.UpgradeCost(stage, data);
-                bool ready = run.Editable && run.soul >= cost;
-                GUI.enabled = on && ready;
-                Color tone = BasicTierColors[stage];
-                bool over = Hover(cell);
-                Fill(cell, over ? new Color32(44, 64, 62, 255) : new Color32(20, 32, 34, 255), 5);
-                Outline(cell, ready ? tone : new Color(tone.r, tone.g, tone.b, .3f), ready ? 1.5f : 1, 5);
-                Label(new Rect(cell.x, cell.y + 2, cell.width, 20), $"{TierNames[stage]} +{run.upgrades[stage]}", 13,
-                    ready ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-                Label(new Rect(cell.x, cell.y + 24, cell.width, 20), $"▲ 소울 {cost}", 12,
-                    ready ? Paper : new Color(1, 1, 1, .35f), TextAnchor.MiddleCenter);
-                if (Hit(cell) && run.Upgrade(stage, data))
-                {
-                    Save();
-                    Notify($"{TierNames[stage]} 업그레이드 +{run.upgrades[stage]}: 공격·체력 +{run.upgrades[stage] * data.upgrade.attack}%", false);
-                }
+                Save();
+                done++;
+                Notify($"{name} 업그레이드 +{done}: 공격·체력 +{done * data.upgrade.attack}%", false);
             }
             GUI.enabled = on;
-            return r.yMax;
         }
 
         // 굵은 테두리와 바깥 번짐으로 칸을 강조한다.

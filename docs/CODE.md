@@ -11,7 +11,7 @@
   - 소환·정비(`Editable` = 명식·정비 단계): `Summon`(소환 구간 무작위 배치), `ComboTier`, `EnsurePlaced`, `Move`, `CanFeed`/`Feed`(제물), `XpNeed`, `Fuse`/`CanFuse`(도깨비), `BountyAvailable`/`SetChallenge`, `Kinds`/`SynergyBonus`, `CanFight`
   - 전투: `Start`(진영 지원 효과와 시너지 계산 후 `allies` 생성), `Tick`(0.1초), `Act`(아군 접근·공격), `Cast`, `Advance`
   - 레벨: `GrowthOf`, `StageOf`(레벨 → 진화 단계), `XpNeed`(다음 레벨까지), `Migrate`(예전 저장의 단계·경험치를 레벨로 변환), `StatsOf`(체력·공격·방어 계산, `Start`와 능력치 창이 같이 씀)
-  - 소울: `soul`, `upgrades[4]`, `UpgradeCost`, `Upgrade`
+  - 소울: `soul`, `upgrades[4]`(십이지 단계별), `specialUpgrades[3]`(신수 단계별), `UpgradeCost`, `Upgrade`
   - `IsSpecial`/`MaxTier`/`TierName`: 삼합·방합 유닛(종 12–19)은 3단계, 나머지는 4등급
 - `Beast`와 `Ally`는 전장 비율 좌표 `x, y`를 가진다. 소환 구간은 JSON의 `zoneLeft/zoneRight`, 이동 범위는 `moveLeft/moveRight`, 진영 세로 범위는 `laneTop/laneBottom`이다. 적·보스의 `lane` 2(`Center`)는 음양 구분선이다.
 - `Ally.strike·tx·ty`는 공격 연출(근거리 찌르기, 원거리 투사체)에만 쓴다.
@@ -30,7 +30,8 @@
 - `AssetPostprocessor`: `Resources/Art/` 그림을 원래 크기로 가져온다(`npotScale = None`, `alphaIsTransparency`). 설정을 바꾸면 `GetVersion()` 값을 올린다.
 - 메뉴 `천명록 > 그림 다시 가져오기`: Art 폴더 전체를 강제로 다시 가져온다.
   - `DrawBoard`: 명식판(805×556 디자인 좌표를 약 0.52배로 축소), 음양 전환·기둥/행/전체 리롤, 공명(금색)·삼합(보라)·방합(청록) 강조(`Glow`), 소환 예정, 단계별 큰 버튼, 정수 줄. 아래쪽 y를 돌려준다.
-  - `DrawUpgrades`: 명식판 아래 업그레이드 칸(단계별 4칸)
+  - `DrawUpgrades`/`UpgradeCell`: 명식판 아래 업그레이드 칸(윗줄 십이지 4칸, 아랫줄 신수 3칸)
+  - 합성 확인: `Drop`이 `pendingTarget/pendingFodder`를 정하면 `DrawRoster`가 `ConfirmRect` 위치에 '합성/취소' 창을 그리고, '합성'이면 `Merge`(→ `Feed`)
   - `Tooltip`: 마우스를 올린(또는 선택한) 동물 옆의 작은 능력치 창(레벨·경험치·체력·공격·방어)
   - `DrawStatus`: 안내·기록, 도깨비 합성, 현상금 도전·난도, 오행 편성
 - 검증: Unity Editor가 열려 있어도 `Editor/Data/DotNetSdk`의 dotnet으로 규칙 코드 시뮬레이션과, `Managed/UnityEngine/*.dll`을 참조한 컴파일 검사를 할 수 있다(프로젝트 파일은 저장소 밖에 둔다).
