@@ -8,6 +8,24 @@ namespace Cheonmyeongrok
     public sealed class Sanctuary : MonoBehaviour
     {
         const string SaveKey = "Cheonmyeongrok.Unity.Defense.v2";
+        // 오른쪽 열 디자인: 동굴 테마(전장과 맞춤) / 기본 테마(예전). 화면 위 버튼으로 바꾸며 선택은 저장된다.
+        const string ThemeKey = "Cheonmyeongrok.Unity.Theme";
+        bool caveTheme = true;
+        Color BoardFill => caveTheme ? new Color(.05f, .07f, .11f, .86f) : (Color)Navy;
+        Color PanelFill => caveTheme ? new Color(.05f, .07f, .11f, .86f) : Panel;
+        Color PanelEdge => caveTheme ? new Color(.92f, .79f, .51f, .38f) : Color.clear;
+        Color CellFill(bool hover) => caveTheme
+            ? (hover ? new Color(.20f, .30f, .42f, .92f) : new Color(.08f, .12f, .18f, .9f))
+            : (hover ? (Color)new Color32(44, 64, 62, 255) : new Color32(20, 32, 34, 255));
+
+        bool TopButton(Rect r, string caption)
+        {
+            if (!caveTheme) return Click(r, caption);
+            Fill(r, Hover(r) ? new Color(.12f, .17f, .24f, .95f) : new Color(.05f, .07f, .11f, .9f), 8);
+            Outline(r, new Color(.92f, .79f, .51f, Hover(r) ? .8f : .45f), 1.5f, 8);
+            Label(r, caption, 14, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+            return Hit(r);
+        }
         const float Width = 1360, Height = 800;
         // 동물 크기: 새끼는 그대로, 성체부터 크게. 삼합·방합 유닛은 3단계.
         static readonly float[] BasicSizes = { 54, 78, 100, 118 };
@@ -56,6 +74,7 @@ namespace Cheonmyeongrok
             run.EnsurePlaced(data, Draw);
             // 예전 저장의 사신·계절 동물 등급(0–3)을 3단계 범위로 맞춘다.
             run.Migrate(data);
+            caveTheme = PlayerPrefs.GetInt(ThemeKey, 1) == 1;
             Application.targetFrameRate = 60;
         }
 
@@ -98,8 +117,24 @@ namespace Cheonmyeongrok
             GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - Width * scale) / 2, (Screen.height - Height * scale) / 2),
                 Quaternion.identity, new Vector3(scale, scale, 1));
             Block(new Rect(0, 0, Width, Height), Ink);
-            if (Click(new Rect(1030, 24, 148, 35), "수호수 도감")) { codex = !codex; confirmReset = false; }
-            if (Click(new Rect(1188, 24, 152, 35), "새 원정")) { confirmReset = !confirmReset; codex = false; }
+            if (caveTheme)
+            {
+                // 동굴 테마: 오른쪽 열 뒤에도 전장 배경을 어둡게 깔아 왼쪽 전장과 이어지게 한다.
+                var column = new Rect(916, 12, 432, 776);
+                var backdrop = Load("backgrounds/crystal-cave");
+                if (backdrop != null && Event.current.type == EventType.Repaint)
+                    GUI.DrawTexture(column, backdrop, ScaleMode.ScaleAndCrop, true, 0, Color.white, 0, 12);
+                Fill(column, new Color(.01f, .03f, .06f, .6f), 12);
+                Outline(column, new Color(.92f, .79f, .51f, .3f), 1.5f, 12);
+            }
+            if (TopButton(new Rect(924, 24, 96, 35), caveTheme ? "디자인: 동굴" : "디자인: 기본"))
+            {
+                caveTheme = !caveTheme;
+                PlayerPrefs.SetInt(ThemeKey, caveTheme ? 1 : 0);
+                PlayerPrefs.Save();
+            }
+            if (TopButton(new Rect(1030, 24, 148, 35), "수호수 도감")) { codex = !codex; confirmReset = false; }
+            if (TopButton(new Rect(1188, 24, 152, 35), "새 원정")) { confirmReset = !confirmReset; codex = false; }
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && !codex && !confirmReset;
             DrawField(new Rect(16, 12, 894, 772));
@@ -226,7 +261,7 @@ namespace Cheonmyeongrok
         Rect StatsPanel(Rect area)
         {
             int rows = Mathf.Max(1, run.allies.Count);
-            float height = Mathf.Min(area.height - 70, 64 + rows * 34);
+            float height = Mathf.Min(area.height - 70, 76 + rows * 34);
             return new Rect(area.xMax - 318, area.y + 56, 308, height);
         }
 
@@ -249,18 +284,28 @@ namespace Cheonmyeongrok
             Outline(panel, new Color(.92f, .79f, .51f, .45f), 1.5f, 10);
             bool live = run.phase == Phase.Fight;
             Label(new Rect(panel.x + 14, panel.y + 6, 200, 26), live ? $"전투 통계 · 라운드 {run.wave}" : "지난 전투 통계", 15, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Fill(new Rect(panel.x + 14, panel.y + 38, 10, 8), new Color32(240, 128, 96, 255), 2);
-            Label(new Rect(panel.x + 28, panel.y + 32, 70, 20), "준 피해", 11, Paper);
-            Fill(new Rect(panel.x + 92, panel.y + 38, 10, 8), new Color32(110, 160, 230, 255), 2);
-            Label(new Rect(panel.x + 106, panel.y + 32, 70, 20), "받은 피해", 11, Paper);
+            // 보기 칸: 전체(두 막대) / 준 피해 / 받은 피해
+            string[] tabs = { "전체", "준 피해", "받은 피해" };
+            float tabW = (panel.width - 28 - 8) / 3;
+            for (int i = 0; i < 3; i++)
+            {
+                var tab = new Rect(panel.x + 14 + i * (tabW + 4), panel.y + 34, tabW, 26);
+                bool on = statsView == i;
+                Color accent = i == 1 ? DealtColor : i == 2 ? TakenColor : Gold;
+                Fill(tab, on ? new Color(accent.r * .35f, accent.g * .35f, accent.b * .35f, .95f) : new Color(1, 1, 1, Hover(tab) ? .10f : .05f), 6);
+                Outline(tab, on ? accent : new Color(1, 1, 1, .15f), on ? 1.5f : 1, 6);
+                Label(tab, tabs[i], 12, on ? Color.white : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                if (Hit(tab)) statsView = i;
+            }
             if (run.allies.Count == 0)
             {
-                Label(new Rect(panel.x + 14, panel.y + 56, panel.width - 28, 24), "전투를 하면 기록이 쌓입니다.", 12, Muted);
+                Label(new Rect(panel.x + 14, panel.y + 68, panel.width - 28, 24), "전투를 하면 기록이 쌓입니다.", 12, Muted);
                 return;
             }
-            double top = System.Math.Max(1, run.allies.Max(a => System.Math.Max(a.dealt, a.taken)));
-            float y = panel.y + 58;
-            foreach (var ally in run.allies.OrderByDescending(a => a.dealt))
+            double top = System.Math.Max(1, run.allies.Max(a => statsView == 1 ? a.dealt : statsView == 2 ? a.taken : System.Math.Max(a.dealt, a.taken)));
+            var order = statsView == 2 ? run.allies.OrderByDescending(a => a.taken) : run.allies.OrderByDescending(a => a.dealt);
+            float y = panel.y + 70;
+            foreach (var ally in order)
             {
                 if (y + 32 > panel.yMax) break;
                 var icon = new Rect(panel.x + 10, y, 30, 30);
@@ -270,13 +315,27 @@ namespace Cheonmyeongrok
                 else Placeholder(icon, Name(ally.species).Substring(0, 1), Tones[data.ElementOf(ally.species)]);
                 Label(new Rect(panel.x + 44, y - 2, 120, 16), $"{Name(ally.species)} <color=#{ColorUtility.ToHtmlStringRGB(TierColor(ally.species, ally.tier))}>Lv{ally.level}</color>", 11, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
                 float barX = panel.x + 44, barW = panel.width - 44 - 62;
-                StatBar(new Rect(barX, y + 15, barW, 6), (float)(ally.dealt / top), new Color32(240, 128, 96, 255));
-                StatBar(new Rect(barX, y + 23, barW, 6), (float)(ally.taken / top), new Color32(110, 160, 230, 255));
-                Label(new Rect(panel.xMax - 60, y + 9, 52, 13), $"{ally.dealt:N0}", 10, new Color32(240, 160, 130, 255), TextAnchor.MiddleRight);
-                Label(new Rect(panel.xMax - 60, y + 19, 52, 13), $"{ally.taken:N0}", 10, new Color32(150, 190, 240, 255), TextAnchor.MiddleRight);
+                if (statsView == 0)
+                {
+                    StatBar(new Rect(barX, y + 15, barW, 6), (float)(ally.dealt / top), DealtColor);
+                    StatBar(new Rect(barX, y + 23, barW, 6), (float)(ally.taken / top), TakenColor);
+                    Label(new Rect(panel.xMax - 60, y + 9, 52, 13), $"{ally.dealt:N0}", 10, new Color32(240, 160, 130, 255), TextAnchor.MiddleRight);
+                    Label(new Rect(panel.xMax - 60, y + 19, 52, 13), $"{ally.taken:N0}", 10, new Color32(150, 190, 240, 255), TextAnchor.MiddleRight);
+                }
+                else
+                {
+                    double value = statsView == 1 ? ally.dealt : ally.taken;
+                    StatBar(new Rect(barX, y + 15, barW, 12), (float)(value / top), statsView == 1 ? DealtColor : TakenColor);
+                    Label(new Rect(panel.xMax - 60, y + 13, 52, 16), $"{value:N0}", 11,
+                        statsView == 1 ? (Color)new Color32(240, 160, 130, 255) : new Color32(150, 190, 240, 255), TextAnchor.MiddleRight, FontStyle.Bold);
+                }
                 y += 34;
             }
         }
+
+        int statsView;   // 0 전체, 1 준 피해, 2 받은 피해
+        static readonly Color DealtColor = new Color32(240, 128, 96, 255);
+        static readonly Color TakenColor = new Color32(110, 160, 230, 255);
 
         // 전장 안 좌표(mouse)가 통계 창·버튼 위인지(그 아래 동물은 집지 않는다)
         bool OverStats(Vector2 mouse, Rect area)
@@ -738,8 +797,8 @@ namespace Cheonmyeongrok
             bool on = GUI.enabled;
 
             var frame = new Rect(0, 0, BoardWidth, BoardHeight);
-            Fill(frame, Navy, 10);
-            Outline(frame, new Color(1, 1, 1, .06f), 1.5f, 10);
+            Fill(frame, BoardFill, 10);
+            Outline(frame, caveTheme ? PanelEdge : new Color(1, 1, 1, .06f), caveTheme ? 2.5f : 1.5f, 10);
 
             int special = run.Combo(out var pillars);
             Color comboTone = special >= 0 && special < 16 ? TrioTone : SeasonTone;
@@ -860,7 +919,8 @@ namespace Cheonmyeongrok
             GUI.matrix = screen;
 
             var info = new Rect(area.x, area.y + BoardHeight * s + 8, area.width, 34);
-            Fill(info, Panel, 6);
+            Fill(info, PanelFill, 6);
+            Outline(info, PanelEdge, 1.5f, 6);
             Label(new Rect(info.x + 12, info.y, info.width - 24, info.height),
                 $"정수 {run.essence}  ·  <color=#B9A7F2>소울 {run.soul}</color>  ·  리롤 {run.rolls}회  ·  수집 +{run.buff}%  ·  보유 {run.beasts.Count}", 14, Paper);
             return info.yMax;
@@ -869,7 +929,8 @@ namespace Cheonmyeongrok
         // ── 업그레이드 칸: 새끼·성체·왕·영수 단계별로 소울을 써서 공격·체력을 올린다. 반환값은 아래쪽 y. ──
         float DrawUpgrades(Rect r)
         {
-            Fill(r, Panel, 6);
+            Fill(r, PanelFill, 6);
+            Outline(r, PanelEdge, 1.5f, 6);
             Label(new Rect(r.x + 12, r.y + 2, 200, 24), "업그레이드", 14, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
             Label(new Rect(r.xMax - 262, r.y + 2, 250, 24),
                 $"<color=#B9A7F2>소울 {run.soul}</color>   <color=#E9C982>정수 {run.essence}</color>", 12, Muted, TextAnchor.MiddleRight);
@@ -895,7 +956,7 @@ namespace Cheonmyeongrok
             bool ready = run.Editable && run.essence >= cost;
             GUI.enabled = on && ready;
             Color tone = Color.Lerp(Tones[element], Color.white, .25f);
-            Fill(cell, Hover(cell) ? new Color32(44, 64, 62, 255) : new Color32(20, 32, 34, 255), 5);
+            Fill(cell, CellFill(Hover(cell)), 5);
             Outline(cell, ready ? tone : new Color(tone.r, tone.g, tone.b, .3f), ready ? 1.5f : 1, 5);
             Label(new Rect(cell.x, cell.y + 1, cell.width, cell.height / 2), $"{"木火土金水"[element]} {"목화토금수"[element]} +{done}", 12,
                 ready ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -919,7 +980,7 @@ namespace Cheonmyeongrok
             bool ready = run.Editable && run.soul >= cost;
             GUI.enabled = on && ready;
             Color tone = special ? SpecialTierColors[stage] : BasicTierColors[stage];
-            Fill(cell, Hover(cell) ? new Color32(44, 64, 62, 255) : new Color32(20, 32, 34, 255), 5);
+            Fill(cell, CellFill(Hover(cell)), 5);
             Outline(cell, ready ? tone : new Color(tone.r, tone.g, tone.b, .3f), ready ? 1.5f : 1, 5);
             Label(new Rect(cell.x, cell.y + 1, cell.width, cell.height / 2), $"{name} +{done}", 12, ready ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             Label(new Rect(cell.x, cell.y + cell.height / 2 - 1, cell.width, cell.height / 2), $"▲ 소울 {cost}", 11,
@@ -1038,7 +1099,8 @@ namespace Cheonmyeongrok
         // ── 상태판 (명식판 아래): 안내·기록, 합성, 현상금 도전, 오행 편성 ──
         void DrawStatus(Rect r)
         {
-            Fill(r, Panel, 6);
+            Fill(r, PanelFill, 6);
+            Outline(r, PanelEdge, 1.5f, 6);
             float x = r.x + 14, w = r.width - 28;
             string message;
             bool warn = false;
