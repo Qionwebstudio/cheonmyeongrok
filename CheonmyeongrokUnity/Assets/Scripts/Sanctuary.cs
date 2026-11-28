@@ -207,6 +207,8 @@ namespace Cheonmyeongrok
             var held = run.Find(dragging);
             int hover = held != null ? UnderMouse(e.mousePosition, area, dragging) : -1;
             bool hoverOk = hover >= 0 && run.CanFeed(run.Find(hover), held);
+            // 끌고 있지 않을 때 마우스를 올린 동물 (터치 화면에는 없는 보조 표시)
+            int pointed = held == null && GUI.enabled ? UnderMouse(e.mousePosition, area, -1) : -1;
             foreach (var b in run.beasts.OrderBy(b => b.y))
             {
                 var point = At(b, area);
@@ -219,11 +221,17 @@ namespace Cheonmyeongrok
                     continue;
                 }
                 DrawUnit(point, b.species, b.tier, 1, b.id == selected || b.id == hover && hoverOk, false);
+                if (b.id == pointed) TierFrame(point, b.species, b.tier);
                 int need = run.XpNeed(b, data);
                 if (editable && need > 0)
                     Meter(new Rect(point.x - 16, point.y + Size(b.species, b.tier) * .42f + 2, 32, 4), b.xp / (float)need, new Color(.55f, .75f, .95f));
             }
-            if (held != null) DrawUnit(e.mousePosition, held.species, held.tier, 1, hoverOk, false);
+            if (held != null)
+            {
+                // 끌고 있는 동물은 등급 색 테두리로 표시한다.
+                DrawUnit(e.mousePosition, held.species, held.tier, 1, false, false);
+                TierFrame(e.mousePosition, held.species, held.tier);
+            }
         }
 
         void Drop(int id, Vector2 mouse, Rect area)
@@ -249,6 +257,21 @@ namespace Cheonmyeongrok
         static Vector2 At(Beast b, Rect area) => new Vector2((float)b.x * area.width, (float)b.y * area.height);
         static float Size(int species, int tier) => IsSpecial(species) ? SpecialSizes[Mathf.Min(tier, 2)] : BasicSizes[tier];
         static Rect UnitBox(Vector2 p, float size) => new Rect(p.x - size / 2, p.y - size * .58f, size, size);
+
+        // 등급 색: 새끼 흰색, 성체 연두, 왕 파랑, 영수 보라 / 삼합·방합 1단계 연노랑(노랑+흰색), 2단계 노랑, 3단계 노랑+보라
+        static readonly Color[] BasicTierColors =
+            { Color.white, new Color(.60f, .95f, .30f), new Color(.25f, .55f, 1f), new Color(.70f, .35f, 1f) };
+        static readonly Color[] SpecialTierColors =
+            { new Color(1f, .97f, .60f), new Color(1f, .85f, .10f), new Color(.85f, .60f, .55f) };
+        static Color TierColor(int species, int tier) =>
+            IsSpecial(species) ? SpecialTierColors[Mathf.Min(tier, 2)] : BasicTierColors[tier];
+
+        // 끌거나 마우스를 올린 동물에 등급 색 테두리를 그린다.
+        static void TierFrame(Vector2 point, int species, int tier)
+        {
+            var box = UnitBox(point, Size(species, tier));
+            Outline(new Rect(box.x - 4, box.y - 4, box.width + 8, box.height + 8), TierColor(species, tier), 3, 8);
+        }
 
         int UnderMouse(Vector2 mouse, Rect area, int except)
         {

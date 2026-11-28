@@ -2,7 +2,8 @@
 
 - 날짜: 2026-11-28
 - 작업한 도구: Claude
-- 한 일: Google Play 출시 목표를 AGENTS.md "출시 목표" 섹션에 추가했다. 터치 전용 조작, 가로 고정, 용량, 성능, uGUI 이전, 라이선스를 다룬다. 직전 작업으로 등급별 크기를 바꿨다(새끼 40, 성체 58, 왕 78, 영수 92).
-- 다음 할 일 (Codex): 새 그림은 긴 변 512px 이하 투명 PNG로 만든다. 시안·합본·원본 시트는 `Resources/` 밖에 둔다(예: `ArtSource/`). 남은 그림: seasonal 4종, spirits/dokkaebi, enemies/bounty.
-- 다음 할 일 (Claude): 출시 준비 중 바로 할 수 있는 것부터 한다. 화면 가로 고정, 미사용 시트(kings/zodiac-kings-sheet, crown-concepts-sheet, five-point-crown)를 Resources 밖으로 옮기기, 화면 문자열 모으기.
-- 알려진 문제: Unity Android 빌드 모듈이 설치돼 있지 않다(Unity Hub에서 설치 필요). 패키지 이름이 아직 없다. UI가 IMGUI라 출시 전에 uGUI로 옮겨야 한다.
+- 한 일: 동물을 끌거나 마우스를 올리면 등급 색 테두리를 표시한다. 새끼 흰색, 성체 연두, 왕 파랑, 영수 보라. 삼합·방합 유닛은 1단계 연노랑, 2단계 노랑, 3단계 노랑+보라 섞은 색. 직전 작업: Google Play 출시 기준을 AGENTS.md에 추가했다.
+- 검증: Unity Editor가 열려 있어 batchmode 컴파일을 하지 못했다. 화면은 확인하지 못했다.
+- 다음 할 일 (Codex): 새 그림은 긴 변 512px 이하 투명 PNG로 만든다. 시안·원본 시트는 `Resources/` 밖에 둔다. 남은 그림: seasonal 4종, spirits/dokkaebi, enemies/bounty.
+- 다음 할 일 (Claude): 화면 가로 고정, 미사용 시트(kings/zodiac-kings-sheet, crown-concepts-sheet, five-point-crown)를 Resources 밖으로 옮기기, 화면 문자열 모으기.
+- 알려진 문제: 마우스 올림 테두리는 터치 화면에는 없다(끌 때는 보임). Unity Android 빌드 모듈 미설치, 패키지 이름 미정.
