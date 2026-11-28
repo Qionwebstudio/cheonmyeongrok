@@ -56,7 +56,7 @@ namespace Cheonmyeongrok
                 run = New(data, Draw);
             run.EnsurePlaced(data, Draw);
             // 예전 저장의 사신·계절 동물 등급(0–3)을 3단계 범위로 맞춘다.
-            foreach (var b in run.beasts) b.tier = Mathf.Min(b.tier, MaxTier(b.species));
+            run.Migrate(data);
             Application.targetFrameRate = 60;
         }
 
@@ -107,7 +107,8 @@ namespace Cheonmyeongrok
             GUI.enabled = enabled && !codex && !confirmReset;
             DrawField(new Rect(16, 74, 894, 710));
             float boardBottom = DrawBoard(new Rect(924, 74, 420, 0));
-            DrawStatus(new Rect(924, boardBottom + 8, 420, 784 - boardBottom - 8));
+            float upgradeBottom = DrawUpgrades(new Rect(924, boardBottom + 8, 420, 92));
+            DrawStatus(new Rect(924, upgradeBottom + 8, 420, 784 - upgradeBottom - 8));
             GUI.enabled = enabled;
             if (codex) DrawCodex();
             if (confirmReset) DrawReset();
@@ -153,6 +154,13 @@ namespace Cheonmyeongrok
                     Meter(new Rect(x - bar / 2, box.yMax + 2, bar, enemy.lane == Center ? 7 : 5), (float)(enemy.hp / enemy.maxHp),
                         enemy.type == "bounty" ? Gold : new Color(.91f, .34f, .28f));
                 }
+                // 전투 중에도 마우스를 올린 아군의 능력치를 보여준다(체력은 현재값).
+                var mouse = Event.current.mousePosition;
+                var aimed = run.allies.OrderByDescending(a => a.y).FirstOrDefault(a =>
+                    UnitBox(new Vector2((float)a.x * area.width, (float)a.y * area.height), Size(a.species, a.tier)).Contains(mouse));
+                if (aimed != null && GUI.enabled)
+                    Tooltip(new Vector2((float)aimed.x * area.width, (float)aimed.y * area.height), area, aimed.species, aimed.tier, aimed.level,
+                        0, 0, $"체력 {Mathf.CeilToInt((float)aimed.hp)}/{aimed.maxHp:0}", (int)aimed.attack, data.UnitAt(aimed.species).skill.guard);
             }
             else DrawRoster(area);
             GUI.EndGroup();
@@ -165,7 +173,7 @@ namespace Cheonmyeongrok
             float t = (float)(ally.strike / .25);
             bool melee = ally.range < .15;
             if (melee && t > 0) point.x += 7 * t * (ally.tx >= ally.x ? 1 : -1);
-            DrawUnit(point, ally.species, ally.tier, (float)(ally.hp / ally.maxHp), Color.clear, true);
+            DrawUnit(point, ally.species, ally.tier, ally.level, (float)(ally.hp / ally.maxHp), Color.clear, true);
             if (!melee && t > 0 && ally.hp > 0)
             {
                 var to = new Vector2((float)ally.tx * area.width, (float)ally.ty * area.height);
@@ -206,7 +214,7 @@ namespace Cheonmyeongrok
             }
             var held = run.Find(dragging);
             int hover = held != null ? UnderMouse(e.mousePosition, area, dragging) : -1;
-            bool hoverOk = hover >= 0 && run.CanFeed(run.Find(hover), held);
+            bool hoverOk = hover >= 0 && run.CanFeed(run.Find(hover), held, data);
             // 끌고 있지 않을 때 마우스를 올린 동물 (터치 화면에는 없는 보조 표시)
             int pointed = held == null && GUI.enabled ? UnderMouse(e.mousePosition, area, -1) : -1;
             foreach (var b in run.beasts.OrderBy(b => b.y))
@@ -216,13 +224,13 @@ namespace Cheonmyeongrok
                 {
                     Color old = GUI.color;
                     GUI.color = new Color(1, 1, 1, .3f);
-                    DrawUnit(point, b.species, b.tier, 1, Color.clear, false);
+                    DrawUnit(point, b.species, b.tier, b.level, 1, Color.clear, false);
                     GUI.color = old;
                     continue;
                 }
                 // 테두리 우선순위: 합칠 대상(금색) > 마우스 올림(등급 색) > 선택됨(금색)
                 Color frame = b.id == hover && hoverOk ? Gold : b.id == pointed ? TierColor(b.species, b.tier) : b.id == selected ? Gold : Color.clear;
-                DrawUnit(point, b.species, b.tier, 1, frame, false);
+                DrawUnit(point, b.species, b.tier, b.level, 1, frame, false);
                 int need = run.XpNeed(b, data);
                 if (editable && need > 0)
                     Meter(new Rect(point.x - 16, point.y + Size(b.species, b.tier) * .42f + 2, 32, 4), b.xp / (float)need, new Color(.55f, .75f, .95f));
@@ -230,7 +238,15 @@ namespace Cheonmyeongrok
             if (held != null)
             {
                 // 끌고 있는 동물은 등급 색 테두리로 표시한다.
-                DrawUnit(e.mousePosition, held.species, held.tier, 1, TierColor(held.species, held.tier), false);
+                DrawUnit(e.mousePosition, held.species, held.tier, held.level, 1, TierColor(held.species, held.tier), false);
+            }
+            // 능력치 정보: 마우스를 올린 동물, 없으면 눌러서 선택한 동물(터치 화면용)
+            var info = run.Find(pointed >= 0 ? pointed : held == null ? selected : -1);
+            if (info != null)
+            {
+                run.StatsOf(info, data, out int health, out int attack, out double guard);
+                Tooltip(At(info, area), area, info.species, info.tier, info.level, info.xp, run.XpNeed(info, data),
+                    $"체력 {health}", attack, guard);
             }
         }
 
@@ -242,13 +258,14 @@ namespace Cheonmyeongrok
                 var target = run.Find(targetId);
                 var fodder = run.Find(id);
                 // 합칠 수 없는 조합(기본 동물 ↔ 삼합·방합 유닛 등)은 아무 일도 일어나지 않는다.
-                if (!run.CanFeed(target, fodder)) return;
-                int before = target.tier;
+                if (!run.CanFeed(target, fodder, data)) return;
+                int beforeTier = target.tier, beforeLevel = target.level;
                 if (!run.Feed(targetId, id, data)) return;
                 Save();
                 if (selected == id) selected = -1;
                 Notify($"{Name(fodder.species)}을(를) {Name(target.species)}에게 합쳤습니다."
-                    + (target.tier > before ? $"  {TierName(target.species, target.tier)}(으)로 승급!" : ""), false);
+                    + (target.level > beforeLevel ? $"  Lv {beforeLevel} → {target.level}" : "")
+                    + (target.tier > beforeTier ? $"  {TierName(target.species, target.tier)}(으)로 진화!" : ""), false);
                 return;
             }
             if (run.Move(id, mouse.x / area.width, mouse.y / area.height, data)) Save();
@@ -367,7 +384,7 @@ namespace Cheonmyeongrok
         string Name(int species) => species < 12 ? AnimalNames[species] : data.UnitAt(species).name;
 
         // frame이 투명이 아니면 그림 윤곽을 따라 그 색으로 테두리를 그린다.
-        void DrawUnit(Vector2 point, int species, int tier, float hp, Color frame, bool live)
+        void DrawUnit(Vector2 point, int species, int tier, int level, float hp, Color frame, bool live)
         {
             Color color = GUI.color;
             if (hp <= 0) GUI.color = new Color(color.r, color.g, color.b, color.a * .35f);
@@ -394,9 +411,36 @@ namespace Cheonmyeongrok
                 DrawTexture(fit, texture, flip, GUI.color);
             }
             GUI.color = color;
-            if (tier > 0 || IsSpecial(species))
-                Label(new Rect(point.x + size * .12f, box.y - 6, 44, 14), TierName(species, tier), 10, tier >= 2 ? Gold : Paper);
+            Label(new Rect(point.x + size * .12f, box.y - 6, 44, 14), "Lv" + level, 10, TierColor(species, tier), TextAnchor.MiddleLeft, FontStyle.Bold);
             if (live) Meter(new Rect(point.x - 16, box.yMax + 2, 32, 4), hp, new Color(.40f, .82f, .48f));
+        }
+
+        // 능력치 정보 창: 동물 옆에 작게 띄운다. need가 0이면 경험치 줄 대신 최대 레벨(또는 전투 중이면 생략)을 보여준다.
+        void Tooltip(Vector2 point, Rect area, int species, int tier, int level, int xp, int need, string health, int attack, double guard)
+        {
+            const float w = 156, h = 84;
+            float size = Size(species, tier);
+            float x = point.x + size / 2 + 6;
+            if (x + w > area.width - 4) x = point.x - size / 2 - 6 - w;
+            float y = Mathf.Clamp(point.y - h / 2, 96, area.height - h - 4);
+            var r = new Rect(x, y, w, h);
+            Color tone = TierColor(species, tier);
+            Fill(r, new Color(.05f, .08f, .09f, .94f), 6);
+            Outline(r, new Color(tone.r, tone.g, tone.b, .8f), 1.5f, 6);
+            Fill(new Rect(x + 1, y + 6, 3, h - 12), tone, 1.5f);
+
+            Label(new Rect(x + 10, y + 3, w - 60, 20), $"{Name(species)} · {TierName(species, tier)}", 12, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(x + w - 52, y + 3, 44, 20), "Lv " + level, 13, tone, TextAnchor.MiddleRight, FontStyle.Bold);
+            if (need > 0)
+            {
+                Meter(new Rect(x + 10, y + 27, w - 70, 6), xp / (float)need, new Color(.55f, .75f, .95f));
+                Label(new Rect(x + w - 58, y + 21, 50, 18), $"{xp}/{need}", 11, Muted, TextAnchor.MiddleRight);
+            }
+            else if (!health.Contains("/")) Label(new Rect(x + 10, y + 21, w - 18, 18), "최대 레벨", 11, Muted);
+
+            Label(new Rect(x + 10, y + 41, w - 18, 20), $"<color=#7FD08A>♥</color> {health}", 12, Paper);
+            Label(new Rect(x + 10, y + 61, 70, 20), $"<color=#F08070>⚔</color> {attack}", 12, Paper);
+            Label(new Rect(x + 82, y + 61, 70, 20), $"<color=#8FB8F0>◈</color> 방어 {guard * 100:0}%", 12, Paper);
         }
 
         void Placeholder(Rect box, string glyph, Color tone)
@@ -548,8 +592,41 @@ namespace Cheonmyeongrok
             var info = new Rect(area.x, area.y + BoardHeight * s + 8, area.width, 34);
             Fill(info, Panel, 6);
             Label(new Rect(info.x + 12, info.y, info.width - 24, info.height),
-                $"정수 {run.essence}  ·  리롤 {run.rolls}회  ·  수집 버프 +{run.buff}%  ·  보유 {run.beasts.Count}", 14, Paper);
+                $"정수 {run.essence}  ·  <color=#B9A7F2>소울 {run.soul}</color>  ·  리롤 {run.rolls}회  ·  수집 +{run.buff}%  ·  보유 {run.beasts.Count}", 14, Paper);
             return info.yMax;
+        }
+
+        // ── 업그레이드 칸: 새끼·성체·왕·영수 단계별로 소울을 써서 공격·체력을 올린다. 반환값은 아래쪽 y. ──
+        float DrawUpgrades(Rect r)
+        {
+            Fill(r, Panel, 6);
+            Label(new Rect(r.x + 12, r.y + 2, 200, 24), "업그레이드", 14, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(r.xMax - 212, r.y + 2, 200, 24),
+                $"단계당 공격·체력 +{data.upgrade.attack}%   <color=#B9A7F2>소울 {run.soul}</color>", 12, Muted, TextAnchor.MiddleRight);
+            bool on = GUI.enabled;
+            float gap = 6, w = (r.width - 24 - gap * 3) / 4;
+            for (int stage = 0; stage < 4; stage++)
+            {
+                var cell = new Rect(r.x + 12 + stage * (w + gap), r.y + 28, w, r.height - 36);
+                int cost = run.UpgradeCost(stage, data);
+                bool ready = run.Editable && run.soul >= cost;
+                GUI.enabled = on && ready;
+                Color tone = BasicTierColors[stage];
+                bool over = Hover(cell);
+                Fill(cell, over ? new Color32(44, 64, 62, 255) : new Color32(20, 32, 34, 255), 5);
+                Outline(cell, ready ? tone : new Color(tone.r, tone.g, tone.b, .3f), ready ? 1.5f : 1, 5);
+                Label(new Rect(cell.x, cell.y + 2, cell.width, 20), $"{TierNames[stage]} +{run.upgrades[stage]}", 13,
+                    ready ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(cell.x, cell.y + 24, cell.width, 20), $"▲ 소울 {cost}", 12,
+                    ready ? Paper : new Color(1, 1, 1, .35f), TextAnchor.MiddleCenter);
+                if (Hit(cell) && run.Upgrade(stage, data))
+                {
+                    Save();
+                    Notify($"{TierNames[stage]} 업그레이드 +{run.upgrades[stage]}: 공격·체력 +{run.upgrades[stage] * data.upgrade.attack}%", false);
+                }
+            }
+            GUI.enabled = on;
+            return r.yMax;
         }
 
         // 굵은 테두리와 바깥 번짐으로 칸을 강조한다.
@@ -642,7 +719,7 @@ namespace Cheonmyeongrok
             {
                 int need = run.XpNeed(b, data);
                 var unit = data.UnitAt(b.species);
-                message = $"{Name(b.species)} · {TierName(b.species, b.tier)} · {unit.role}" + (need > 0 ? $" · XP {b.xp}/{need}" : "") + $" · {LaneNames[b.lane]}";
+                message = $"{Name(b.species)} · {TierName(b.species, b.tier)} Lv {b.level} · {unit.role}" + (need > 0 ? $" · 경험치 {b.xp}/{need}" : " · 최대 레벨") + $" · {LaneNames[b.lane]}";
             }
             else if (run.phase == Phase.Arrange) message = "동물을 끌어 진영 안 원하는 곳으로 옮기세요. 합칠 수 있는 동물 위에 놓으면 끌고 간 쪽이 제물이 됩니다.";
             else if (run.phase == Phase.Prepare) message = "명식을 다듬은 뒤 확정하면 네 기둥의 동물이 모두 소환됩니다. 음양 전환은 무료입니다.";

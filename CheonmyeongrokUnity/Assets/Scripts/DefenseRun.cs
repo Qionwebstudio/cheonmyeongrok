@@ -9,11 +9,18 @@ namespace Cheonmyeongrok
         public int waves, gateHp, rerolls, rerollEssence, laneLimit, fuseEssence, bossEvery;
         public double tick, zoneLeft, zoneRight, moveLeft, moveRight, sight, walkSpeed;
         public double[] tierAttack, tierHealth, specialAttack, specialHealth, laneTop, laneBottom;
-        public int[] xpNeed, fodderXp, specialXpNeed, specialFodderXp, synergy;
+        public int[] fodderXp, specialFodderXp, synergy;
+        public Growth basicGrowth, specialGrowth;
+        public UpgradeRule upgrade;
         public Unit[] animals, divine, seasonal, spirits;
         public EnemyTypes enemies;
         public Quest[] quests;
         public BountyRule bounty;
+
+        // 레벨 성장: stageStart[i] 레벨에 i단계로 진화, xpPerLevel[i]는 그 단계에서 한 레벨에 필요한 경험치, perLevel은 단계 안 레벨당 능력치 증가율
+        [Serializable] public sealed class Growth { public int[] stageStart, xpPerLevel; public int maxLevel; public double perLevel; }
+        // 소울 업그레이드: 단계(새끼·성체·왕·영수)별 첫 비용 cost, 한 번 할 때마다 비용 × growth, 한 번당 공격·체력 +attack%·+health%
+        [Serializable] public sealed class UpgradeRule { public int[] cost; public double growth; public int attack, health; }
 
         // 진영 0(양)·1(음)의 가운데, 2는 음양 구분선(보스 길)
         public double LaneCenter(int lane) => lane >= 2 ? (laneBottom[0] + laneTop[1]) / 2 : (laneTop[lane] + laneBottom[lane]) / 2;
@@ -24,7 +31,7 @@ namespace Cheonmyeongrok
             public double slow, push, burn, splash, pierce, crit, guard, haste, gather, chill;
             public int quicken, ward;
         }
-        [Serializable] public sealed class EnemyType { public string name; public int hp, attack, breach; public double period, speed; }
+        [Serializable] public sealed class EnemyType { public string name; public int hp, attack, breach, soul; public double period, speed; }
         [Serializable] public sealed class EnemyTypes { public EnemyType wisp, imp, boar, warden, bounty; }
         [Serializable] public sealed class Quest { public string id, name; public int[] members; public bool elements; public int bonus, repair; }
         [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, reward; }
@@ -63,10 +70,10 @@ namespace Cheonmyeongrok
 
         public Phase phase;
         public Bounty bounty;
-        public int wave = 1, gate, essence, rolls, buff, tickCount, spawned, defeated, leaks, nextId, bossTicks, difficulty = 1, nextBounty;
+        public int wave = 1, gate, essence, soul, rolls, buff, tickCount, spawned, defeated, leaks, nextId, bossTicks, difficulty = 1, nextBounty;
         public bool challenge;
         public int[] hand;
-        public int[] seen = new int[12], wards = new int[2];
+        public int[] seen = new int[12], wards = new int[2], upgrades = new int[4];
         public double[] chill = new double[2];
         public List<string> claimed = new List<string>();
         public List<string> log = new List<string>();
@@ -74,13 +81,13 @@ namespace Cheonmyeongrok
         public List<Ally> allies = new List<Ally>();
         public List<Enemy> enemies = new List<Enemy>();
 
-        // 보유 동물. x, y는 전장 비율 좌표(정비 때의 자리)다.
-        [Serializable] public sealed class Beast { public int id, species, tier, xp, lane; public double x, y; }
+        // 보유 동물. tier는 진화 단계(레벨로 정해짐), xp는 현재 레벨 안의 경험치, x·y는 전장 비율 좌표다.
+        [Serializable] public sealed class Beast { public int id, species, tier, level, xp, lane; public double x, y; }
 
         // 전투 중 개체. 전투를 시작할 때 보유 동물로부터 만든다. strike·tx·ty는 공격 연출용.
         [Serializable] public sealed class Ally
         {
-            public int lane, species, tier, casts, cycle;
+            public int lane, species, tier, level, casts, cycle;
             public double x, y, hp, maxHp, attack, period, cooldown, range, strike, tx, ty;
         }
 
@@ -179,7 +186,8 @@ namespace Cheonmyeongrok
             log.Clear();
             void Add(int species, int tier, int lane)
             {
-                var beast = new Beast { id = nextId++, species = species, tier = tier, lane = lane };
+                var beast = new Beast { id = nextId++, species = species, tier = tier, lane = lane,
+                    level = GrowthOf(species, data).stageStart[tier] };
                 Place(beast, data, draw);
                 beasts.Add(beast);
             }
@@ -247,39 +255,107 @@ namespace Cheonmyeongrok
             return true;
         }
 
+        // ── 레벨 ──
+        public static DefenseData.Growth GrowthOf(int species, DefenseData data) => IsSpecial(species) ? data.specialGrowth : data.basicGrowth;
+
+        // 레벨이 진화 레벨(stageStart)에 닿으면 그 단계가 된다.
+        public static int StageOf(int species, int level, DefenseData data)
+        {
+            var starts = GrowthOf(species, data).stageStart;
+            int stage = 0;
+            while (stage + 1 < starts.Length && level >= starts[stage + 1]) stage++;
+            return stage;
+        }
+
+        // 다음 레벨까지 필요한 경험치. 최대 레벨이면 0.
+        public int XpNeed(Beast beast, DefenseData data)
+        {
+            var growth = GrowthOf(beast.species, data);
+            return beast.level >= growth.maxLevel ? 0 : growth.xpPerLevel[beast.tier];
+        }
+
         // 기본 동물 계열(십이지·영물)은 십이지 제물만, 삼합·방합 유닛은 삼합·방합 제물만 받는다.
-        public bool CanFeed(Beast target, Beast fodder)
+        public bool CanFeed(Beast target, Beast fodder, DefenseData data)
         {
             if (target == null || fodder == null || target == fodder) return false;
             bool special = IsSpecial(target.species);
             if (special != IsSpecial(fodder.species)) return false;
             if (!special && (fodder.species >= 12 || fodder.tier >= 3)) return false;
-            return target.tier < MaxTier(target.species);
+            return target.level < GrowthOf(target.species, data).maxLevel;
         }
 
+        // 제물 경험치는 제물의 진화 단계로 정한다. 경험치가 차면 레벨이 오르고, 진화 레벨에 닿으면 진화한다.
         public bool Feed(int targetId, int fodderId, DefenseData data)
         {
             var target = Find(targetId);
             var fodder = Find(fodderId);
-            if (!Editable || !CanFeed(target, fodder)) return false;
+            if (!Editable || !CanFeed(target, fodder, data)) return false;
             bool special = IsSpecial(target.species);
             int gain = special ? data.specialFodderXp[fodder.tier]
                 : data.fodderXp[fodder.tier] + (fodder.species == target.species && target.tier >= 1 ? 1 : 0);
-            var need = special ? data.specialXpNeed : data.xpNeed;
-            int max = MaxTier(target.species);
             beasts.Remove(fodder);
             target.xp += gain;
-            while (target.tier < max && target.xp >= need[target.tier])
+            var growth = GrowthOf(target.species, data);
+            while (target.level < growth.maxLevel && target.xp >= growth.xpPerLevel[target.tier])
             {
-                target.xp -= need[target.tier];
-                target.tier++;
+                target.xp -= growth.xpPerLevel[target.tier];
+                target.level++;
+                target.tier = StageOf(target.species, target.level, data);
             }
-            if (target.tier >= max) target.xp = 0;
+            if (target.level >= growth.maxLevel) target.xp = 0;
             return true;
         }
 
-        public int XpNeed(Beast beast, DefenseData data) => beast.tier >= MaxTier(beast.species) ? 0
-            : (IsSpecial(beast.species) ? data.specialXpNeed : data.xpNeed)[beast.tier];
+        // 예전 저장(단계와 단계 안 경험치만 있던 형식)을 레벨로 바꾼다.
+        public void Migrate(DefenseData data)
+        {
+            if (upgrades == null || upgrades.Length != 4) upgrades = new int[4];
+            foreach (var beast in beasts.Where(b => b.level <= 0))
+            {
+                var growth = GrowthOf(beast.species, data);
+                beast.tier = Math.Min(beast.tier, growth.stageStart.Length - 1);
+                int xp = beast.xp * (IsSpecial(beast.species) ? data.specialFodderXp[0] : 1);
+                beast.level = growth.stageStart[beast.tier];
+                beast.xp = 0;
+                while (beast.level < growth.maxLevel && xp >= growth.xpPerLevel[beast.tier])
+                {
+                    xp -= growth.xpPerLevel[beast.tier];
+                    beast.level++;
+                    beast.tier = StageOf(beast.species, beast.level, data);
+                }
+                beast.xp = beast.level >= growth.maxLevel ? 0 : xp;
+            }
+        }
+
+        // ── 능력치: 단계 배율 × (1 + 단계 안 레벨 × 레벨당 증가율) × (1 + (수집 버프 + 오행 시너지 + 업그레이드)/100) ──
+        public void StatsOf(Beast beast, DefenseData data, out int health, out int attack, out double guard)
+        {
+            var unit = data.UnitAt(beast.species);
+            var growth = GrowthOf(beast.species, data);
+            bool special = IsSpecial(beast.species);
+            double level = 1 + growth.perLevel * (beast.level - growth.stageStart[beast.tier]);
+            int upgraded = special ? 0 : upgrades[beast.tier];
+            int synergy = beast.species < 12 ? SynergyBonus(BranchElements[beast.species], data) : 0;
+            health = Round(unit.hp * (special ? data.specialHealth : data.tierHealth)[beast.tier] * level
+                           * (1 + upgraded * data.upgrade.health / 100d));
+            attack = Round(unit.attack * (special ? data.specialAttack : data.tierAttack)[beast.tier] * level
+                           * (1 + (buff + synergy + upgraded * data.upgrade.attack) / 100d));
+            guard = unit.skill.guard;
+        }
+
+        // ── 소울 업그레이드: 단계(새끼·성체·왕·영수)별로 공격·체력을 올린다. 할 때마다 비용이 늘어난다. ──
+        public int UpgradeCost(int stage, DefenseData data) =>
+            Round(data.upgrade.cost[stage] * Math.Pow(data.upgrade.growth, upgrades[stage]));
+
+        public bool Upgrade(int stage, DefenseData data)
+        {
+            if (!Editable || stage < 0 || stage >= upgrades.Length) return false;
+            int cost = UpgradeCost(stage, data);
+            if (soul < cost) return false;
+            soul -= cost;
+            upgrades[stage]++;
+            return true;
+        }
 
         public bool CanFuse(DefenseData data) => Editable && essence >= data.fuseEssence &&
             beasts.Any(b => b.species == Dog && b.tier >= 2) && beasts.Any(b => b.species == Ox && b.tier >= 1) &&
@@ -339,13 +415,11 @@ namespace Cheonmyeongrok
             foreach (var b in beasts)
             {
                 var unit = data.UnitAt(b.species);
-                bool special = IsSpecial(b.species);
-                int hp = Round(unit.hp * (special ? data.specialHealth : data.tierHealth)[b.tier]);
-                int synergy = b.species < 12 ? SynergyBonus(BranchElements[b.species], data) : 0;
+                StatsOf(b, data, out int hp, out int attack, out _);
                 allies.Add(new Ally
                 {
-                    x = b.x, y = b.y, lane = b.lane, species = b.species, tier = b.tier, hp = hp, maxHp = hp, range = unit.range,
-                    attack = Round(unit.attack * (special ? data.specialAttack : data.tierAttack)[b.tier] * (1 + (buff + synergy) / 100d)),
+                    x = b.x, y = b.y, lane = b.lane, species = b.species, tier = b.tier, level = b.level,
+                    hp = hp, maxHp = hp, range = unit.range, attack = attack,
                     period = unit.period / (1 + haste[b.lane]), cycle = Math.Max(2, 4 - quicken[b.lane]),
                     cooldown = .12 + order++ % 4 * .05
                 });
@@ -398,7 +472,11 @@ namespace Cheonmyeongrok
                         bounty = Bounty.Killed;
                         log.Add($"현상금 보스 처치 · 정수 +{reward}");
                     }
-                    else defeated++;
+                    else
+                    {
+                        defeated++;
+                        soul += card.soul;
+                    }
                     enemies.RemoveAt(i);
                     continue;
                 }
