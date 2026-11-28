@@ -92,7 +92,8 @@ namespace Cheonmyeongrok
         [Serializable] public sealed class Ally
         {
             public int lane, species, tier, level, casts, cycle;
-            public double x, y, hp, maxHp, attack, period, cooldown, range, strike, tx, ty, dealt, taken;
+            // hy: 전투 시작 때 세로 자리. 적이 없으면 이 자리로 돌아간다(옛 저장은 0이라 y로 대신한다).
+            public double x, y, hy, hp, maxHp, attack, period, cooldown, range, strike, tx, ty, dealt, taken;
         }
 
         [Serializable] public sealed class Enemy
@@ -382,18 +383,32 @@ namespace Cheonmyeongrok
         // ── 능력치: 단계 배율 × (1 + 단계 안 레벨 × 레벨당 증가율) × (1 + (수집 버프 + 오행 시너지 + 업그레이드)/100) ──
         public void StatsOf(Beast beast, DefenseData data, out int health, out int attack, out double guard)
         {
-            var unit = data.UnitAt(beast.species);
-            var growth = GrowthOf(beast.species, data);
-            bool special = IsSpecial(beast.species);
-            double level = 1 + growth.perLevel * (beast.level - growth.stageStart[beast.tier]);
-            int upgraded = (special ? specialUpgrades : upgrades)[beast.tier];
-            int element = elementUpgrades[data.ElementOf(beast.species)];
-            int synergy = beast.species < 12 ? SynergyBonus(BranchElements[beast.species], data) : 0;
-            health = Round(unit.hp * (special ? data.specialHealth : data.tierHealth)[beast.tier] * level
+            Stats(beast.species, beast.tier, beast.level, true, data, out health, out attack);
+            guard = data.UnitAt(beast.species).skill.guard;
+        }
+
+        // 업그레이드(소울 단계별·정수 오행)로 오른 체력·공격. 능력치 창의 [+n] 표시용.
+        public void UpgradeGain(int species, int tier, int level, DefenseData data, out int health, out int attack)
+        {
+            Stats(species, tier, level, true, data, out health, out attack);
+            Stats(species, tier, level, false, data, out int baseHealth, out int baseAttack);
+            health -= baseHealth;
+            attack -= baseAttack;
+        }
+
+        void Stats(int species, int tier, int lv, bool withUpgrades, DefenseData data, out int health, out int attack)
+        {
+            var unit = data.UnitAt(species);
+            var growth = GrowthOf(species, data);
+            bool special = IsSpecial(species);
+            double level = 1 + growth.perLevel * (lv - growth.stageStart[tier]);
+            int upgraded = withUpgrades ? (special ? specialUpgrades : upgrades)[tier] : 0;
+            int element = withUpgrades ? elementUpgrades[data.ElementOf(species)] : 0;
+            int synergy = species < 12 ? SynergyBonus(BranchElements[species], data) : 0;
+            health = Round(unit.hp * (special ? data.specialHealth : data.tierHealth)[tier] * level
                            * (1 + (upgraded * data.upgrade.health + element * data.elementUpgrade.health) / 100d));
-            attack = Round(unit.attack * (special ? data.specialAttack : data.tierAttack)[beast.tier] * level
+            attack = Round(unit.attack * (special ? data.specialAttack : data.tierAttack)[tier] * level
                            * (1 + (buff + synergy + upgraded * data.upgrade.attack + element * data.elementUpgrade.attack) / 100d));
-            guard = unit.skill.guard;
         }
 
         // ── 소울 업그레이드: 기본 동물은 새끼·성체·왕·영수, 신수(삼합·방합)는 1–3단계별로 공격·체력을 올린다. 할 때마다 비용이 늘어난다. ──
@@ -487,7 +502,7 @@ namespace Cheonmyeongrok
                 StatsOf(b, data, out int hp, out int attack, out _);
                 allies.Add(new Ally
                 {
-                    x = b.x, y = b.y, lane = b.lane, species = b.species, tier = b.tier, level = b.level,
+                    x = b.x, y = b.y, hy = b.y, lane = b.lane, species = b.species, tier = b.tier, level = b.level,
                     hp = hp, maxHp = hp, range = unit.range, attack = attack,
                     period = unit.period / (1 + haste[b.lane]), cycle = Math.Max(2, 4 - quicken[b.lane]),
                     cooldown = .12 + order++ % 4 * .05
@@ -628,7 +643,8 @@ namespace Cheonmyeongrok
             ally.strike = Math.Max(0, ally.strike - dt);
             ally.cooldown -= dt;
             var foes = enemies.Where(e => e.hp > 0 && e.x < .95 && (e.lane == ally.lane || e.lane == Center)).ToArray();
-            if (foes.Length == 0) return;
+            if (ally.hy <= 0) ally.hy = ally.y;
+            if (foes.Length == 0) { Drift(ally, ally.hy, data, dt); return; }
             if (unit.attack == 0)
             {
                 // 계절 동물은 자리를 지키며 직접 피해를 주지 않는다. 제비는 일반 적을 앞쪽 적 뒤로 모은다.
@@ -642,23 +658,40 @@ namespace Cheonmyeongrok
             }
             var near = foes.OrderBy(e => Math.Abs(e.x - ally.x)).First();
             double gap = Math.Abs(near.x - ally.x);
-            if (gap > data.sight) return;
+            if (gap > data.sight) { Drift(ally, ally.hy, data, dt); return; }
             if (gap > ally.range)
             {
                 double step = data.walkSpeed * dt;
                 ally.x = near.x > ally.x ? Math.Min(near.x - .05, ally.x + step) : Math.Max(near.x + .05, ally.x - step);
                 ally.x = Clamp(ally.x, .02, .9);
             }
-            if (near.lane == Center && ally.range < .15)
-            {
-                // 근거리 동물은 구분선의 적에게 다가가도록 진영 가장자리 쪽으로 붙는다.
-                double edge = ally.lane == 0 ? data.laneBottom[0] : data.laneTop[1];
-                ally.y += Clamp(edge - ally.y, -data.walkSpeed * dt, data.walkSpeed * dt);
-            }
+            Drift(ally, AimY(ally, near, data), data, dt);
             if (ally.cooldown > 0) return;
             var target = foes.Where(e => Math.Abs(e.x - ally.x) <= ally.range + .01).OrderBy(e => Math.Abs(e.x - ally.x)).FirstOrDefault();
             if (target == null) return;
             Cast(ally, target, foes, data);
+        }
+
+        // 적을 향해 갈 세로 위치. 원래 자리와의 차이를 조금 남겨 한 점에 겹치지 않게 한다.
+        // 구분선(가운데)의 적에게는 양·음 진영이 모두 가운데로 모인다. 근거리는 구분선에 바짝, 원거리는 조금 뒤에 선다.
+        static double AimY(Ally ally, Enemy foe, DefenseData data)
+        {
+            bool melee = ally.range < .15;
+            double home = data.LaneCenter(ally.lane), spread = (ally.hy - home) * .35;
+            if (foe.lane == Center)
+            {
+                double divider = data.LaneCenter(Center), side = ally.lane == 0 ? -1 : 1;
+                return melee ? divider + side * .035 + spread * .5 : ally.hy + (divider + side * .06 - ally.hy) * .7;
+            }
+            double aim = data.LaneCenter(foe.lane);
+            return melee ? aim + spread : ally.hy + (aim - ally.hy) * .5;
+        }
+
+        // 세로로 목표 위치까지 걷는다. 가로보다 조금 느리게 움직여 비스듬히 다가간다.
+        static void Drift(Ally ally, double aimY, DefenseData data, double dt)
+        {
+            double step = data.walkSpeed * .8 * dt;
+            ally.y = Clamp(ally.y + Clamp(aimY - ally.y, -step, step), data.laneTop[0], data.laneBottom[1]);
         }
 
         void Cast(Ally ally, Enemy target, Enemy[] foes, DefenseData data)

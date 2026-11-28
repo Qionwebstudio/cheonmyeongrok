@@ -672,6 +672,8 @@ namespace Cheonmyeongrok
         }
 
         static string Delta(int amount) => amount > 0 ? $"  <color=#8EE07A>+{amount}</color>" : "";
+        // 업그레이드로 오른 값. 능력치 바로 옆에 금색 [+n]으로 붙인다.
+        static string Boost(int amount) => amount > 0 ? $" <color=#E9C982>[+{amount}]</color>" : "";
 
         // 보유 동물의 능력치 창. fodder가 있으면 합쳤을 때 오르는 값(경험치·레벨·체력·공격·진화)을 초록색으로 미리 보여준다.
         void BeastCard(Beast b, Beast fodder, Rect area)
@@ -707,8 +709,9 @@ namespace Cheonmyeongrok
             }
             Label(new Rect(x, y + 53, w, 17), remain, 10, Muted);
 
-            Label(new Rect(x, y + 72, w, 20), $"<color=#7FD08A>♥</color> 체력 {health}" + Delta(toHealth - health), 12, Paper);
-            Label(new Rect(x, y + 92, w - 58, 20), $"<color=#F08070>⚔</color> 공격 {attack}" + Delta(toAttack - attack), 12, Paper);
+            run.UpgradeGain(b.species, b.tier, b.level, data, out int upHealth, out int upAttack);
+            Label(new Rect(x, y + 72, w, 20), $"<color=#7FD08A>♥</color> 체력 {health}" + Boost(upHealth) + Delta(toHealth - health), 12, Paper);
+            Label(new Rect(x, y + 92, w - 58, 20), $"<color=#F08070>⚔</color> 공격 {attack}" + Boost(upAttack) + Delta(toAttack - attack), 12, Paper);
             Label(new Rect(r.xMax - 62, y + 92, 56, 20), $"<color=#8FB8F0>◈</color> {guard * 100:0}%", 12, Paper, TextAnchor.MiddleRight);
         }
 
@@ -745,8 +748,9 @@ namespace Cheonmyeongrok
             float x = r.x + 10, w = r.width - 18;
             CardTitle(x, r.y + 3, a.species, a.tier, a.lane);
             Label(new Rect(r.xMax - 56, r.y + 3, 48, 20), $"Lv {a.level}", 13, TierColor(a.species, a.tier), TextAnchor.MiddleRight, FontStyle.Bold);
-            Label(new Rect(x, r.y + 23, w, 20), $"<color=#7FD08A>♥</color> 체력 {Mathf.CeilToInt((float)a.hp)}/{a.maxHp:0}", 12, Paper);
-            Label(new Rect(x, r.y + 42, w - 58, 20), $"<color=#F08070>⚔</color> 공격 {a.attack:0}", 12, Paper);
+            run.UpgradeGain(a.species, a.tier, a.level, data, out int upHealth, out int upAttack);
+            Label(new Rect(x, r.y + 23, w, 20), $"<color=#7FD08A>♥</color> 체력 {Mathf.CeilToInt((float)a.hp)}/{a.maxHp:0}" + Boost(upHealth), 12, Paper);
+            Label(new Rect(x, r.y + 42, w - 58, 20), $"<color=#F08070>⚔</color> 공격 {a.attack:0}" + Boost(upAttack), 12, Paper);
             Label(new Rect(r.xMax - 62, r.y + 42, 56, 20), $"<color=#8FB8F0>◈</color> {data.UnitAt(a.species).skill.guard * 100:0}%", 12, Paper, TextAnchor.MiddleRight);
         }
 
