@@ -2,14 +2,12 @@
 
 - 날짜: 2026-11-28
 - 작업한 도구: Claude
-- 한 일
-  - 명식판: 공명은 금색, 삼합·방합 지지 칸은 보라·청록 테두리로 강조
-  - 현상금 보스: 4라운드부터 원할 때 도전, 쓰면 3라운드 동안 쓸 수 없음. 음양 구분선으로 나오고 모든 동물이 공격. 난도별 체력은 시뮬레이션으로 보정(850/980/1200/1750/5300)
-  - 10라운드 보스: 구분선으로 등장
-  - 전투: 근거리·원거리 구분, 적이 가까이 오면 접근해서 공격
-  - 정비: 진영 안 드래그 이동. 삼합·방합 유닛은 1–3단계이고 서로만 합침
-  - 화면: 성체 이상 크기 확대, 속도 약 15% 감소, 전장 확대·명식판 축소
-- 검증: Unity 6000.6.10f1 batchmode로 컴파일했고 오류는 없었다. 임시 자동 플레이 6판은 28–37라운드에서 패배했고 영수는 1–2마리였다. 화면은 직접 보지 않았다.
-- 다음 할 일 (Claude): Codex가 만든 왕관 그림(Art/kings/five-point-crown.png, zodiac-kings-sheet.png)을 왕 등급 표시에 연결한다. Editor에서 드래그·접근 전투 연출을 확인한다.
-- 다음 할 일 (Codex): seasonal/deer, swallow, squirrel, fox.png, spirits/dokkaebi.png, enemies/bounty.png를 만든다.
-- 알려진 문제: 동물끼리 겹칠 수 있다. 정수 업그레이드는 아직 정하지 않았다.
+- 작업한 도구: Codex
+- 한 일: 사용자가 프로젝트 루트에 넣은 `십이지 왕 시트, 호랑이·토끼·용 리디자인 (1).png`를 원본으로 12칸을 분리하고 카드 배경을 투명하게 제거했다. 캐릭터의 원본 RGB 픽셀은 다시 그리지 않았다.
+  - `CheonmyeongrokUnity/Assets/Resources/Art/kings/rat.png`, `ox.png`, `tiger.png`, `rabbit.png`
+  - `CheonmyeongrokUnity/Assets/Resources/Art/kings/dragon.png`, `snake.png`, `horse.png`, `goat.png`
+  - `CheonmyeongrokUnity/Assets/Resources/Art/kings/monkey.png`, `rooster.png`, `dog.png`, `pig.png`
+- 검증: 12장 모두 PNG이며 모서리 알파가 0이다. 어두운 배경에 올려 분리 상태를 확인했다.
+- 다음 할 일 (Claude): 왕 등급에 새 `Art/kings/<동물>` PNG를 연결한다. 기존 합본과 왕관 오버레이는 사용하지 않는다.
+- 다음 할 일 (Codex): 기존 요청의 seasonal/deer, swallow, squirrel, fox.png, spirits/dokkaebi.png, enemies/bounty.png를 만든다.
+- 알려진 문제: 원본의 안티앨리어싱 때문에 일부 윤곽에 밝은 배경색 테두리가 남을 수 있다. Unity Editor에서 화면은 확인하지 못했다.
