@@ -1078,9 +1078,9 @@ namespace Cheonmyeongrok
                 selected = -1; notice = "";
                 int firstId = run.nextId;
                 run.Summon(data, Draw);
-                // 새로 소환된 동물마다 0.18초 간격으로 소환 연출을 건다.
-                float now = Time.unscaledTime, delay = 0;
-                foreach (var b in run.beasts.Where(b => b.id >= firstId)) { summonFx[b.id] = now + delay; delay += .18f; }
+                // 새로 소환된 동물 모두에게 동시에 소환 연출을 건다.
+                float now = Time.unscaledTime;
+                foreach (var b in run.beasts.Where(b => b.id >= firstId)) summonFx[b.id] = now;
                 Save();
             }
             if (run.phase == Phase.Arrange)
