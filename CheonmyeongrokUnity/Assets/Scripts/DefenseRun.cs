@@ -88,19 +88,21 @@ namespace Cheonmyeongrok
         // 보유 동물. tier는 진화 단계(레벨로 정해짐), xp는 현재 레벨 안의 경험치, x·y는 전장 비율 좌표다.
         [Serializable] public sealed class Beast { public int id, species, tier, level, xp, lane; public double x, y; }
 
-        // 전투 중 개체. 전투를 시작할 때 보유 동물로부터 만든다. strike·tx·ty는 공격 연출용.
+        // 전투 중 개체. 전투를 시작할 때 보유 동물로부터 만든다. strike·tx·ty는 공격 연출용, dealt·taken은 이번 라운드 통계(준·받은 피해).
         [Serializable] public sealed class Ally
         {
             public int lane, species, tier, level, casts, cycle;
-            public double x, y, hp, maxHp, attack, period, cooldown, range, strike, tx, ty;
+            public double x, y, hp, maxHp, attack, period, cooldown, range, strike, tx, ty, dealt, taken;
         }
 
         [Serializable] public sealed class Enemy
         {
             public string type;
-            public int lane, attack;
+            public int lane, attack, burnOwner = -1;
             public double hp, maxHp, x, cooldown, slow, slowLeft, burn, burnLeft;
         }
+
+        public int RoundsToBoss(DefenseData data) => (data.bossEvery - wave % data.bossEvery) % data.bossEvery;
 
         public static int Stem(int card) => card % 10;
         public static int Branch(int card) => card % 12;
@@ -243,9 +245,14 @@ namespace Cheonmyeongrok
         }
 
         // 위치가 없는 예전 저장의 동물에게 위치를 준다.
+        // 진영 세로 범위가 바뀌었을 때는 범위 안으로 옮긴다.
         public void EnsurePlaced(DefenseData data, Func<int, int> draw)
         {
-            foreach (var beast in beasts.Where(b => b.x <= 0)) Place(beast, data, draw);
+            foreach (var beast in beasts)
+            {
+                if (beast.x <= 0) Place(beast, data, draw);
+                else beast.y = Clamp(beast.y, data.laneTop[beast.lane], data.laneBottom[beast.lane]);
+            }
         }
 
         // ── 정비: 이동, 육성, 합성, 현상금 도전 ──
@@ -524,7 +531,14 @@ namespace Cheonmyeongrok
             {
                 var enemy = enemies[i];
                 var card = data.EnemyAt(enemy.type);
-                if (enemy.burnLeft > 0) { enemy.hp -= enemy.burn * dt; enemy.burnLeft -= dt; if (enemy.burnLeft <= 0) enemy.burn = 0; }
+                if (enemy.burnLeft > 0)
+                {
+                    double before = enemy.hp;
+                    enemy.hp -= enemy.burn * dt;
+                    if (enemy.burnOwner >= 0 && enemy.burnOwner < allies.Count) allies[enemy.burnOwner].dealt += before - Math.Max(0, enemy.hp);
+                    enemy.burnLeft -= dt;
+                    if (enemy.burnLeft <= 0) enemy.burn = 0;
+                }
                 if (enemy.hp <= 0)
                 {
                     if (enemy.type == "bounty")
@@ -578,7 +592,9 @@ namespace Cheonmyeongrok
                     if (enemy.cooldown <= 0)
                     {
                         enemy.cooldown = card.period;
-                        defender.hp = Math.Max(0, defender.hp - Round(enemy.attack * (1 - data.UnitAt(defender.species).skill.guard)));
+                        double hit = Round(enemy.attack * (1 - data.UnitAt(defender.species).skill.guard));
+                        defender.taken += Math.Min(hit, defender.hp);
+                        defender.hp = Math.Max(0, defender.hp - hit);
                     }
                 }
                 i++;
@@ -654,15 +670,23 @@ namespace Cheonmyeongrok
             ally.tx = target.x;
             ally.ty = data.LaneCenter(target.lane);
             int damage = Round(ally.attack * (ally.casts % ally.cycle == 0 ? 1 + skill.crit : 1));
-            target.hp = Math.Max(0, target.hp - damage);
+            Hurt(ally, target, damage);
             if (skill.slow > 0) { target.slow = Math.Max(target.slow, skill.slow); target.slowLeft = 1.5; }
             if (skill.push > 0 && target.type != "bounty") target.x = Math.Min(.96, target.x + skill.push);
-            if (skill.burn > 0) { target.burn = Math.Max(target.burn, damage * skill.burn); target.burnLeft = 1.6; }
+            if (skill.burn > 0) { target.burn = Math.Max(target.burn, damage * skill.burn); target.burnLeft = 1.6; target.burnOwner = allies.IndexOf(ally); }
             double spread = skill.pierce > 0 ? skill.pierce : skill.splash;
             if (spread <= 0) return;
             foreach (var foe in foes.Where(e => e != target && (skill.pierce > 0 ? e.x >= target.x - .01 : Math.Abs(e.x - target.x) < .24))
                          .OrderBy(e => Math.Abs(e.x - target.x)).Take(ally.species >= 12 ? 2 : 1))
-                foe.hp = Math.Max(0, foe.hp - Math.Max(1, Round(damage * spread)));
+                Hurt(ally, foe, Math.Max(1, Round(damage * spread)));
+        }
+
+        // 피해를 주고 실제로 깎인 만큼(남은 체력을 넘지 않게) 통계에 더한다.
+        static void Hurt(Ally ally, Enemy foe, double damage)
+        {
+            double before = foe.hp;
+            foe.hp = Math.Max(0, foe.hp - damage);
+            ally.dealt += before - foe.hp;
         }
 
         public void Advance(DefenseData data, Func<int, int> draw)

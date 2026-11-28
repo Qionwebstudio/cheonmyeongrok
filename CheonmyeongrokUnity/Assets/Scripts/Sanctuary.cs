@@ -10,10 +10,9 @@ namespace Cheonmyeongrok
         const string SaveKey = "Cheonmyeongrok.Unity.Defense.v2";
         const float Width = 1360, Height = 800;
         // 동물 크기: 새끼는 그대로, 성체부터 크게. 삼합·방합 유닛은 3단계.
-        static readonly float[] BasicSizes = { 40, 58, 78, 92 };
-        static readonly float[] SpecialSizes = { 56, 74, 90 };
+        static readonly float[] BasicSizes = { 54, 78, 100, 118 };
+        static readonly float[] SpecialSizes = { 74, 96, 116 };
         static readonly string[] Pillars = { "연주", "월주", "일주", "시주" };
-        static readonly string[] Chapters = { "청솔 고개", "붉은 안개길", "달그늘 협곡", "천명 산문" };
         static readonly string[] PhaseNames = { "명식", "정비", "전투 중", "방어 성공", "원정 승리", "산문 함락" };
         static readonly string[] LaneNames = { "양진", "음진" };
         static readonly Color Gold = new Color32(234, 201, 130, 255);
@@ -99,13 +98,11 @@ namespace Cheonmyeongrok
             GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - Width * scale) / 2, (Screen.height - Height * scale) / 2),
                 Quaternion.identity, new Vector3(scale, scale, 1));
             Block(new Rect(0, 0, Width, Height), Ink);
-            Label(new Rect(22, 12, 380, 54), "천명록  天命錄", 34, Gold);
-            Label(new Rect(374, 19, 425, 40), "산문 방어전  /  " + Chapters[Mathf.Min(3, (run.wave - 1) * 4 / data.waves)], 23, Paper);
             if (Click(new Rect(1030, 24, 148, 35), "수호수 도감")) { codex = !codex; confirmReset = false; }
             if (Click(new Rect(1188, 24, 152, 35), "새 원정")) { confirmReset = !confirmReset; codex = false; }
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && !codex && !confirmReset;
-            DrawField(new Rect(16, 74, 894, 710));
+            DrawField(new Rect(16, 12, 894, 772));
             float boardBottom = DrawBoard(new Rect(924, 74, 420, 0));
             float upgradeBottom = DrawUpgrades(new Rect(924, boardBottom + 8, 420, 164));
             DrawStatus(new Rect(924, upgradeBottom + 8, 420, 784 - upgradeBottom - 8));
@@ -123,21 +120,14 @@ namespace Cheonmyeongrok
             // 전장 배경: 새 세계 시안 5번 수정 동굴(없으면 예전 배경)
             if (!Paint(r, "backgrounds/crystal-cave", ScaleMode.ScaleAndCrop)) Paint(r, "battlefield", ScaleMode.ScaleAndCrop);
             Block(r, new Color(0, .04f, .06f, .12f));
-            Block(new Rect(0, 0, area.width, 92), new Color(.03f, .07f, .08f, .92f));
-            Label(new Rect(17, 10, 460, 42), $"라운드 {run.wave} / {data.waves}   ·   {PhaseNames[(int)run.phase]}", 25, Gold);
-            Label(new Rect(17, 53, area.width - 34, 30),
-                $"성문 {run.gate} / {data.gateHp}      처치 {run.defeated} / {run.EncounterCount(data)}      누수 {run.leaks}", 17, Paper);
-            var flags = new List<string>();
-            if (run.BossRound(data)) flags.Add("보스 출현");
-            if (run.challenge || run.bounty == Bounty.Waiting || run.bounty == Bounty.Active) flags.Add($"현상금 난도 {run.difficulty}");
-            Label(new Rect(area.width - 300, 12, 285, 33), string.Join("  ·  ", flags), 17, Gold, TextAnchor.MiddleRight);
             float divider = (float)data.LaneCenter(Center) * area.height;
             Block(new Rect(1, divider - 1, area.width - 2, 2), new Color(.92f, .79f, .51f, .45f));
             for (int lane = 0; lane < 2; lane++)
             {
                 int count = run.LaneCount(lane);
-                Label(new Rect(12, lane == 0 ? 98 : divider + 6, 140, 26), $"{LaneNames[lane]} {count}/{data.laneLimit}", 16,
-                    count > data.laneLimit ? Warn : Gold);
+                var tag = new Rect(10, (float)data.laneTop[lane] * area.height - (lane == 0 ? 30 : 20), 92, 24);
+                Fill(tag, new Color(.04f, .06f, .09f, .7f), 12);
+                Label(tag, $"{LaneNames[lane]} {count}/{data.laneLimit}", 14, count > data.laneLimit ? Warn : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
 
             bool live = run.phase == Phase.Fight || run.phase == Phase.Won || run.phase == Phase.Lost;
@@ -149,7 +139,7 @@ namespace Cheonmyeongrok
                 {
                     float x = (float)enemy.x * area.width;
                     float y = (float)data.LaneCenter(enemy.lane) * area.height;
-                    float size = enemy.lane == Center ? 104 : 72;
+                    float size = enemy.lane == Center ? 132 : 92;
                     var box = new Rect(x - size / 2, y - size * .55f, size, size);
                     if (!Paint(box, "enemies/" + enemy.type)) Placeholder(box, enemy.type == "bounty" ? "賞" : "鬼", new Color32(120, 60, 60, 255));
                     float bar = size * .6f;
@@ -165,6 +155,140 @@ namespace Cheonmyeongrok
             else DrawRoster(area);
             clipDepth--;
             GUI.EndGroup();
+            // 그룹 밖(화면 좌표)에서 그려야 글씨가 선명하다.
+            DrawHud(area);
+            DrawStats(area);
+        }
+
+        // ── 전장 위 정보줄: 성문·소울·정수·처치·보스까지 + 라운드 띠(지난·이번·다음 라운드) ──
+        void DrawHud(Rect area)
+        {
+            float cx = area.center.x;
+            var bar = new Rect(cx - 300, area.y + 8, 600, 40);
+            Fill(bar, new Color(.06f, .08f, .12f, .92f), 10);
+            Outline(bar, new Color(.92f, .79f, .51f, .35f), 1.5f, 10);
+            int total = run.EncounterCount(data), toBoss = run.RoundsToBoss(data);
+            string[] cells =
+            {
+                $"<color=#E8766A>♥</color> {run.gate}",
+                $"<color=#B9A7F2>◈</color> {run.soul}",
+                $"<color=#E9C982>◆</color> {run.essence}",
+                $"<color=#B8C0C8>☠</color> {run.defeated}/{total}",
+                toBoss == 0 ? "<color=#E8766A>보스 라운드</color>" : $"보스까지 <color=#E9C982>{toBoss}</color>"
+            };
+            float[] widths = { 100, 100, 100, 120, 180 };
+            float x = bar.x;
+            for (int i = 0; i < cells.Length; i++)
+            {
+                if (i > 0) Block(new Rect(x, bar.y + 9, 1, bar.height - 18), new Color(1, 1, 1, .15f));
+                Label(new Rect(x, bar.y, widths[i], bar.height), cells[i], 18, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+                x += widths[i];
+            }
+
+            // 라운드 띠: 가운데 마름모에 이번 라운드, 왼쪽에 지난 라운드, 오른쪽에 다음 두 라운드(보스 라운드는 붉게)
+            var ribbon = new Rect(cx - 120, bar.yMax + 8, 240, 44);
+            Fill(ribbon, new Color(.06f, .08f, .12f, .88f), 22);
+            Outline(ribbon, new Color(.92f, .79f, .51f, .3f), 1.5f, 22);
+            if (Event.current.type == EventType.Repaint)
+            {
+                Matrix4x4 old = GUI.matrix;
+                var pivot = new Vector2(cx, ribbon.center.y);
+                GUIUtility.RotateAroundPivot(45, pivot);
+                Fill(new Rect(pivot.x - 22, pivot.y - 22, 44, 44), new Color32(58, 44, 26, 255), 6);
+                Outline(new Rect(pivot.x - 22, pivot.y - 22, 44, 44), Gold, 2, 6);
+                GUI.matrix = old;
+            }
+            Label(new Rect(cx - 30, ribbon.y - 2, 60, 48), run.wave.ToString(), 28, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            int[] around = { run.wave - 1, run.wave + 1, run.wave + 2 };
+            float[] offsets = { -78, 64, 100 };
+            for (int i = 0; i < around.Length; i++)
+            {
+                int round = around[i];
+                if (round < 1 || round > data.waves) continue;
+                bool boss = round % data.bossEvery == 0;
+                Label(new Rect(cx + offsets[i] - 18, ribbon.y, 36, ribbon.height), round.ToString(), 18,
+                    boss ? new Color(.91f, .46f, .42f, .9f) : new Color(1, 1, 1, .45f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+            Label(new Rect(ribbon.x + 4, ribbon.y, 46, ribbon.height), "⚔", 18, new Color(.92f, .79f, .51f, .7f), TextAnchor.MiddleCenter);
+            Label(new Rect(ribbon.xMax + 8, ribbon.y, 70, ribbon.height), $"/ {data.waves}", 14, Muted);
+            // 단계·현상금 표시
+            string sub = PhaseNames[(int)run.phase];
+            if (run.challenge || run.bounty == Bounty.Waiting || run.bounty == Bounty.Active) sub += $"  ·  현상금 난도 {run.difficulty}";
+            if (run.leaks > 0) sub += $"  ·  누수 {run.leaks}";
+            Label(new Rect(cx - 200, ribbon.yMax + 2, 400, 22), sub, 13, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+        }
+
+        // ── 전투 통계: 전장 오른쪽 위 버튼으로 열고 닫는다. 동물마다 준 피해(위)와 받은 피해(아래) 막대 ──
+        bool showStats;
+
+        Rect StatsButton(Rect area) => new Rect(area.xMax - 54, area.y + 8, 44, 40);
+
+        Rect StatsPanel(Rect area)
+        {
+            int rows = Mathf.Max(1, run.allies.Count);
+            float height = Mathf.Min(area.height - 70, 64 + rows * 34);
+            return new Rect(area.xMax - 318, area.y + 56, 308, height);
+        }
+
+        void DrawStats(Rect area)
+        {
+            var button = StatsButton(area);
+            bool over = Hover(button);
+            Fill(button, over || showStats ? new Color32(44, 58, 70, 240) : new Color32(16, 20, 28, 235), 8);
+            Outline(button, showStats ? Gold : new Color(.92f, .79f, .51f, .35f), 1.5f, 8);
+            // 막대그래프 아이콘
+            float[] heights = { 12, 22, 16 };
+            Color[] colors = { new Color32(232, 118, 106, 255), new Color32(233, 201, 130, 255), new Color32(110, 160, 230, 255) };
+            for (int i = 0; i < 3; i++)
+                Fill(new Rect(button.x + 11 + i * 8, button.yMax - 9 - heights[i], 6, heights[i]), colors[i], 1.5f);
+            if (Hit(button)) showStats = !showStats;
+            if (!showStats) return;
+
+            var panel = StatsPanel(area);
+            Fill(panel, new Color(.05f, .07f, .10f, .95f), 10);
+            Outline(panel, new Color(.92f, .79f, .51f, .45f), 1.5f, 10);
+            bool live = run.phase == Phase.Fight;
+            Label(new Rect(panel.x + 14, panel.y + 6, 200, 26), live ? $"전투 통계 · 라운드 {run.wave}" : "지난 전투 통계", 15, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Fill(new Rect(panel.x + 14, panel.y + 38, 10, 8), new Color32(240, 128, 96, 255), 2);
+            Label(new Rect(panel.x + 28, panel.y + 32, 70, 20), "준 피해", 11, Paper);
+            Fill(new Rect(panel.x + 92, panel.y + 38, 10, 8), new Color32(110, 160, 230, 255), 2);
+            Label(new Rect(panel.x + 106, panel.y + 32, 70, 20), "받은 피해", 11, Paper);
+            if (run.allies.Count == 0)
+            {
+                Label(new Rect(panel.x + 14, panel.y + 56, panel.width - 28, 24), "전투를 하면 기록이 쌓입니다.", 12, Muted);
+                return;
+            }
+            double top = System.Math.Max(1, run.allies.Max(a => System.Math.Max(a.dealt, a.taken)));
+            float y = panel.y + 58;
+            foreach (var ally in run.allies.OrderByDescending(a => a.dealt))
+            {
+                if (y + 32 > panel.yMax) break;
+                var icon = new Rect(panel.x + 10, y, 30, 30);
+                string path = ArtPath(ally.species, ally.tier);
+                var texture = Load(path);
+                if (texture != null) DrawTexture(Fit(icon, texture), texture, FacesLeft(path), ally.hp > 0 ? Color.white : new Color(1, 1, 1, .4f));
+                else Placeholder(icon, Name(ally.species).Substring(0, 1), Tones[data.ElementOf(ally.species)]);
+                Label(new Rect(panel.x + 44, y - 2, 120, 16), $"{Name(ally.species)} <color=#{ColorUtility.ToHtmlStringRGB(TierColor(ally.species, ally.tier))}>Lv{ally.level}</color>", 11, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                float barX = panel.x + 44, barW = panel.width - 44 - 62;
+                StatBar(new Rect(barX, y + 15, barW, 6), (float)(ally.dealt / top), new Color32(240, 128, 96, 255));
+                StatBar(new Rect(barX, y + 23, barW, 6), (float)(ally.taken / top), new Color32(110, 160, 230, 255));
+                Label(new Rect(panel.xMax - 60, y + 9, 52, 13), $"{ally.dealt:N0}", 10, new Color32(240, 160, 130, 255), TextAnchor.MiddleRight);
+                Label(new Rect(panel.xMax - 60, y + 19, 52, 13), $"{ally.taken:N0}", 10, new Color32(150, 190, 240, 255), TextAnchor.MiddleRight);
+                y += 34;
+            }
+        }
+
+        // 전장 안 좌표(mouse)가 통계 창·버튼 위인지(그 아래 동물은 집지 않는다)
+        bool OverStats(Vector2 mouse, Rect area)
+        {
+            var screen = mouse + area.position;
+            return StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen);
+        }
+
+        static void StatBar(Rect r, float ratio, Color color)
+        {
+            Fill(r, new Color(1, 1, 1, .08f), 3);
+            if (ratio > 0) Fill(new Rect(r.x, r.y, Mathf.Max(3, r.width * Mathf.Clamp01(ratio)), r.height), color, 3);
         }
 
         // 전투 중 아군: 근거리는 앞으로 찌르듯 움직이고, 원거리는 투사체를 날린다.
@@ -204,7 +328,7 @@ namespace Cheonmyeongrok
                     && new Rect(0, 0, area.width, area.height).Contains(e.mousePosition))
                 { pendingTarget = pendingFodder = -1; confirming = false; e.Use(); }
             }
-            else if (e.type == EventType.MouseDown && e.button == 0)
+            else if (e.type == EventType.MouseDown && e.button == 0 && !OverStats(e.mousePosition, area))
             {
                 int id = UnderMouse(e.mousePosition, area, -1);
                 if (id >= 0) { dragging = id; dragFrom = e.mousePosition; e.Use(); }
@@ -316,7 +440,7 @@ namespace Cheonmyeongrok
             float size = Size(target.species, target.tier);
             float x = CardOnRight(point, size, area) ? point.x - size / 2 - 8 - w : point.x + size / 2 + 8;
             x = Mathf.Clamp(x, 4, area.width - w - 4);
-            return new Rect(x, Mathf.Clamp(point.y - h / 2, 96, area.height - h - 4), w, h);
+            return new Rect(x, Mathf.Clamp(point.y - h / 2, 130, area.height - h - 4), w, h);
         }
 
         // ── 능력치 창 ──
@@ -328,7 +452,7 @@ namespace Cheonmyeongrok
         {
             float x = CardOnRight(point, size, area) ? point.x + size / 2 + 6 : point.x - size / 2 - 6 - CardWidth;
             // 아래에 음양·오행 네모 자리(28)를 남긴다.
-            return new Rect(x, Mathf.Clamp(point.y - height / 2, 96, area.height - height - 32), CardWidth, height);
+            return new Rect(x, Mathf.Clamp(point.y - height / 2, 130, area.height - height - 32), CardWidth, height);
         }
 
         // 창 바탕 + 창 바깥 아래의 음양·오행 네모
