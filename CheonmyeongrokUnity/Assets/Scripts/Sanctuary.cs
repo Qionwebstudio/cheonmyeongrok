@@ -292,20 +292,11 @@ namespace Cheonmyeongrok
                 x += widths[i];
             }
 
-            // 라운드 띠: 가운데 마름모에 이번 라운드, 왼쪽에 지난 라운드, 오른쪽에 다음 두 라운드(보스 라운드는 붉게)
+            // 라운드 띠: 가운데 금색 큰 숫자가 이번 라운드, 왼쪽에 지난 라운드, 오른쪽에 다음 두 라운드(보스 라운드는 붉게)
             var ribbon = new Rect(cx - 120, bar.yMax + 8, 240, 44);
             Fill(ribbon, new Color(.06f, .08f, .12f, .88f), 22);
             Outline(ribbon, new Color(.92f, .79f, .51f, .3f), 1.5f, 22);
-            if (Event.current.type == EventType.Repaint)
-            {
-                Matrix4x4 old = GUI.matrix;
-                var pivot = new Vector2(cx, ribbon.center.y);
-                GUIUtility.RotateAroundPivot(45, pivot);
-                Fill(new Rect(pivot.x - 22, pivot.y - 22, 44, 44), new Color32(58, 44, 26, 255), 6);
-                Outline(new Rect(pivot.x - 22, pivot.y - 22, 44, 44), Gold, 2, 6);
-                GUI.matrix = old;
-            }
-            Label(new Rect(cx - 30, ribbon.y - 2, 60, 48), run.wave.ToString(), 28, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(cx - 30, ribbon.y - 2, 60, 48), run.wave.ToString(), 30, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             int[] around = { run.wave - 1, run.wave + 1, run.wave + 2 };
             float[] offsets = { -78, 64, 100 };
             for (int i = 0; i < around.Length; i++)
