@@ -1,12 +1,9 @@
 # HANDOFF
 
 - 날짜: 2026-11-28
-- 작업한 도구: Codex
-- 한 일: 개성 넘치는 십이지 동물 도감.png에서 성체 12마리를 분리하고 배경·바닥 그림자·카드 테두리를 제거해 기존 Art/adults/ PNG를 교체했다. 원본 RGB 픽셀은 유지했다.
-- 경로: CheonmyeongrokUnity/Assets/Resources/Art/adults/
-  - rat.png, ox.png, tiger.png, rabbit.png
-  - dragon.png, snake.png, horse.png, goat.png
-  - monkey.png, rooster.png, dog.png, pig.png
-- 검증: 어두운 배경에서 12마리의 분리 상태를 확인하고 용의 손과 원숭이 가지가 보존되도록 보정했다.
-- 다음 할 일: Claude가 Unity에서 성체 그림의 표시와 크기를 확인한다. 새끼 Art/cubs/ 연결 여부도 확인한다.
-- 알려진 문제: 일부 윤곽에 원본 배경색이 섞인 밝은 가장자리가 남을 수 있다. Unity Editor에서 화면은 확인하지 못했다.
+- 작업한 도구: Claude
+- 한 일: 새 디자인 연결. 새끼는 `Art/cubs/<동물>.png`로 연결했다(없으면 예전 `units/<동물>-cub`). 성체는 Codex가 `Art/adults/`를 직접 교체해 코드 변경 없이 반영된다. 왕·영수는 `Art/kings/`. cubs 폴더의 .meta도 커밋했다.
+- 검증: Unity 6000.6.10f1 batchmode로 컴파일과 임포트를 했고 오류는 없었다. 화면은 직접 보지 않았다.
+- 다음 할 일 (Codex): seasonal/deer, swallow, squirrel, fox.png, spirits/dokkaebi.png, enemies/bounty.png를 만든다.
+- 다음 할 일 (Claude): Editor에서 새끼·성체·왕 그림의 윤곽(밝은 테두리 잔여)과 크기 균형을 확인한다.
+- 알려진 문제: 잘라낸 그림이라 일부 윤곽에 원본 배경색이 남을 수 있다. 예전 `units/*-cub`, `units/*-adult`는 대체용으로만 남아 있다. `adults/` .meta는 아직 커밋하지 않았다.

@@ -262,7 +262,8 @@ namespace Cheonmyeongrok
             string id = data.UnitAt(species).id;
             if (species < 12)
             {
-                if (tier == 0) return "units/" + id + "-cub";
+                // 새끼는 새 그림(cubs/), 없으면 예전 그림(units/<id>-cub)
+                if (tier == 0) return Load("cubs/" + id) != null ? "cubs/" + id : "units/" + id + "-cub";
                 // 왕 이상은 왕 그림(kings/), 없으면 성체 그림. 영수 전용 그림이 생기기 전까지 영수도 왕 그림을 쓴다.
                 if (tier >= 2 && Load("kings/" + id) != null) return "kings/" + id;
                 return "adults/" + id;
