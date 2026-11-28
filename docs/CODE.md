@@ -29,7 +29,8 @@
 ## `Assets/Editor/ArtImport.cs`
 - `AssetPostprocessor`: `Resources/Art/` 그림을 원래 크기로 가져온다(`npotScale = None`, `alphaIsTransparency`). 설정을 바꾸면 `GetVersion()` 값을 올린다.
 - 메뉴 `천명록 > 그림 다시 가져오기`: Art 폴더 전체를 강제로 다시 가져온다.
-  - `DrawBoard`: 명식판(805×556 디자인 좌표를 약 0.52배로 축소), 음양 전환·기둥/행/전체 리롤, 공명(금색)·삼합(보라)·방합(청록) 강조(`Glow`), 소환 예정, 단계별 큰 버튼, 정수 줄. 아래쪽 y를 돌려준다.
+  - `DrawBoard`: 명식판(1130×712 디자인 좌표를 약 0.37배로 축소). 기둥 이름, 음양 알약(음 "☯ 음"/양 "양 ☯"), `BoardTile`(세로 그라데이션·안쪽 테두리·사선 줄무늬·천간 칸 물결무늬), 큰 한자(`HanjaTone`), 오행 배지(`Badge`), 마우스 올린 기둥 금색 테두리, 공명은 두 칸 사이 가운데 "✦ 공명", 삼합·방합 지지 색 번짐, 오른쪽 "명식" 열(전체·행 리롤), 아래 ↓↑ 기둥 리롤, 공명·무료 리롤 줄, 소환 예정, 단계별 큰 버튼, 정수 줄. 아래쪽 y를 돌려준다.
+  - 선명한 글씨: `Label`·`Click`은 `GUI.matrix` 배율만큼 글자 크기를 바꿔 실제 화면 픽셀 크기로 그린다(`TextScale`). 그룹 안(`clipDepth > 0`, 전장·도감)에서는 예전 방식.
   - `DrawUpgrades`/`UpgradeCell`/`ElementCell`: 명식판 아래 업그레이드 칸(1줄 십이지 4칸·소울, 2줄 신수 3칸·소울, 3줄 오행 5칸·정수)
   - 합성 확인: `Drop`이 `pendingTarget/pendingFodder`를 정하면 `DrawRoster`가 `ConfirmRect` 위치에 '합성/취소' 창을 그리고, '합성'이면 `Merge`(→ `Feed`)
   - `Tooltip`: 마우스를 올린(또는 선택한) 동물 옆의 작은 능력치 창(레벨·경험치·체력·공격·방어, 아래 줄 음양·오행)

@@ -118,6 +118,7 @@ namespace Cheonmyeongrok
         void DrawField(Rect area)
         {
             GUI.BeginGroup(area);
+            clipDepth++;
             var r = new Rect(0, 0, area.width, area.height);
             // 전장 배경: 새 세계 시안 5번 수정 동굴(없으면 예전 배경)
             if (!Paint(r, "backgrounds/crystal-cave", ScaleMode.ScaleAndCrop)) Paint(r, "battlefield", ScaleMode.ScaleAndCrop);
@@ -164,6 +165,7 @@ namespace Cheonmyeongrok
                         0, 0, $"체력 {Mathf.CeilToInt((float)aimed.hp)}/{aimed.maxHp:0}", (int)aimed.attack, data.UnitAt(aimed.species).skill.guard);
             }
             else DrawRoster(area);
+            clipDepth--;
             GUI.EndGroup();
         }
 
@@ -507,14 +509,17 @@ namespace Cheonmyeongrok
             Label(inner, glyph, Mathf.RoundToInt(inner.width * .5f), Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
-        // ── 명식판: 805×556 디자인 좌표로 그린 뒤 영역 폭에 맞춰 스케일한다. 반환값은 정수 줄까지 포함한 아래쪽 y. ──
-        const float BoardWidth = 805, BoardHeight = 556;
-        static readonly Color Navy = new Color32(17, 24, 32, 255);
-        static readonly Color Header = new Color32(30, 46, 41, 255);
+        // ── 명식판: 1130×712 디자인 좌표로 그린 뒤 영역 폭에 맞춰 스케일한다(글자는 Label이 실제 크기로 다시 그려 선명하다).
+        //    반환값은 정수 줄까지 포함한 아래쪽 y. ──
+        const float BoardWidth = 1130, BoardHeight = 712;
+        static readonly Color Navy = new Color32(19, 25, 35, 255);
         static readonly Color Line = new Color(.92f, .79f, .51f, .2f);
-        static readonly Color Cream = new Color32(236, 224, 196, 255);
+        static readonly Color Cream = new Color32(236, 228, 210, 255);
         static readonly Color Muted = new Color32(150, 156, 152, 255);
-        static Texture2D shade;
+        static readonly Color IconGold = new Color32(222, 186, 120, 255);
+        // 명식 칸 바탕색(양). 음은 남색 쪽으로 어둡게 섞는다. 목 초록, 화 빨강, 토 은색, 금 금색, 수 파랑
+        static readonly Color[] TileTones = { new Color32(58,120,86,255), new Color32(140,66,62,255), new Color32(100,108,120,255), new Color32(136,108,56,255), new Color32(54,92,138,255) };
+        static Texture2D vertical;
 
         float DrawBoard(Rect area)
         {
@@ -526,16 +531,8 @@ namespace Cheonmyeongrok
             bool on = GUI.enabled;
 
             var frame = new Rect(0, 0, BoardWidth, BoardHeight);
-            Fill(frame, Navy, 8);
-            if (Event.current.type == EventType.Repaint)
-                GUI.DrawTexture(new Rect(0, 0, BoardWidth, 62), Shade, ScaleMode.StretchToFill, true, 0, Header, Vector4.zero, new Vector4(8, 8, 0, 0));
-            Outline(frame, Line, 1, 8);
-            Block(new Rect(0, 62, BoardWidth, 1), Line);
-            Outline(new Rect(22, 17, 24, 29), Gold, 1.5f, 3);
-            Label(new Rect(22, 17, 24, 29), "命", 15, Gold, TextAnchor.MiddleCenter);
-            Label(new Rect(58, 10, 260, 42), "사주 명식", 30, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(400, 10, 385, 42), run.FreeRoll(data) ? $"↻  무료 리롤 {data.rerolls - run.rolls} / {data.rerolls}" : $"↻  다음 리롤 정수 {data.rerollEssence}",
-                21, Paper, TextAnchor.MiddleRight, FontStyle.Bold);
+            Fill(frame, Navy, 10);
+            Outline(frame, new Color(1, 1, 1, .06f), 1.5f, 10);
 
             int special = run.Combo(out var pillars);
             Color comboTone = special >= 0 && special < 16 ? TrioTone : SeasonTone;
@@ -548,74 +545,85 @@ namespace Cheonmyeongrok
                 if (lit) resonance++;
                 if (branch % 2 == 0) yang++;
                 marks.Append(lit ? '◆' : '◇');
-                float x = 20 + i * 181, cx = x + 85.5f;
-                bool focus = new Rect(x, 140, 171, 210).Contains(Event.current.mousePosition);
+                float x = 18 + i * 262, cx = x + 126;
+                var top = new Rect(x, 130, 252, 145);
+                var bottom = new Rect(x, 285, 252, 155);
+                // 마우스를 올린 기둥은 위아래 칸 모두 금색 테두리
+                bool focus = new Rect(x, top.y, top.width, bottom.yMax - top.y).Contains(Event.current.mousePosition);
 
-                Label(new Rect(cx - 60, 66, 120, 34), Pillars[i], 27, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-                // 음양 전환 버튼 (무료)
+                Label(new Rect(cx - 90, 18, 180, 52), Pillars[i], 40, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+                // 음양 전환 버튼 (무료): 음은 "☯ 음"(어두운 바탕), 양은 "양 ☯"(금빛 바탕)
                 GUI.enabled = on && prepare;
-                var pill = new Rect(cx - 36, 102, 72, 31);
+                var pill = new Rect(cx - 50, 74, 100, 44);
                 bool yin = stem % 2 == 1;
-                Fill(pill, yin ? new Color32(36, 50, 56, 255) : new Color32(122, 101, 62, 255), 15);
-                Outline(pill, Hover(pill) ? Gold : new Color(1, 1, 1, .22f), Hover(pill) ? 2 : 1, 15);
-                Label(pill, yin ? "☯ 음" : "☯ 양", 18, GUI.enabled ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Fill(pill, yin ? new Color32(34, 46, 62, 255) : new Color32(104, 80, 44, 255), 22);
+                Outline(pill, Hover(pill) ? Gold : yin ? new Color(.7f, .78f, .9f, .35f) : new Color(.92f, .79f, .51f, .7f), Hover(pill) ? 2.5f : 1.5f, 22);
+                Label(pill, yin ? "☯ 음" : "양 ☯", 27, GUI.enabled ? (yin ? Cream : new Color32(250, 226, 170, 255)) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 if (Hit(pill) && run.Flip(i)) Save();
 
                 GUI.enabled = on && afford;
-                var top = new Rect(x, 140, 171, 98);
-                Tile(top, StemElement(card), stem % 2 == 0, focus);
-                Glyph(top, Stems[stem], StemNames[stem].ToString(), StemElement(card), stem % 2 == 0);
-                if (lit) Glow(top, Gold);
-                if (Icon(new Rect(top.xMax - 32, top.yMax - 32, 30, 30), "↻", 21)) Reroll(i, Part.Stem);
+                int stemElement = StemElement(card), branchElement = BranchElements[branch];
+                BoardTile(top, stemElement, stem % 2 == 0, true);
+                Label(new Rect(top.x + 14, top.y + 8, 124, 96), Stems[stem].ToString(), 84, HanjaTone(stemElement, stem % 2 == 0), TextAnchor.MiddleCenter);
+                Label(new Rect(top.x + 14, top.y + 98, 124, 34), StemNames[stem].ToString(), 28, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Badge(top, stemElement);
+                if (Icon(new Rect(top.xMax - 42, top.yMax - 42, 32, 32), "↻", 28, new Color(1, 1, 1, .75f))) Reroll(i, Part.Stem);
 
-                var bottom = new Rect(x, 246, 171, 104);
-                Tile(bottom, BranchElements[branch], branch % 2 == 0, focus);
-                Paint(new Rect(bottom.x + 80, bottom.y + 5, 88, 94), "animals/animal-" + branch);
-                Glyph(bottom, Branches[branch], BranchNames[branch] + " · " + AnimalNames[branch], BranchElements[branch], branch % 2 == 0);
+                BoardTile(bottom, branchElement, branch % 2 == 0, false);
+                Paint(new Rect(bottom.x + 116, bottom.y + 8, 130, 116), "animals/animal-" + branch);
+                Label(new Rect(bottom.x + 14, bottom.y + 8, 124, 96), Branches[branch].ToString(), 84, HanjaTone(branchElement, branch % 2 == 0), TextAnchor.MiddleCenter);
+                Label(new Rect(bottom.x + 24, bottom.yMax - 52, 170, 36), $"{BranchNames[branch]} · {AnimalNames[branch]}", 28, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Badge(bottom, branchElement);
+                if (Icon(new Rect(bottom.xMax - 42, bottom.yMax - 42, 32, 32), "↻", 28, new Color(1, 1, 1, .75f))) Reroll(i, Part.Branch);
+
+                // 강조: 삼합·방합 참여 지지(색 번짐) → 공명·마우스 올림(금색 테두리)
                 if (joined) Glow(new Rect(bottom.x - 5, bottom.y - 5, bottom.width + 10, bottom.height + 10), comboTone);
-                if (lit) Glow(bottom, Gold);
-                if (Icon(new Rect(bottom.xMax - 32, bottom.yMax - 32, 30, 30), "↻", 21)) Reroll(i, Part.Branch);
+                if (lit || focus)
+                {
+                    if (lit) { Glow(top, Gold); Glow(bottom, Gold); }
+                    Outline(top, Gold, 3, 9);
+                    Outline(bottom, Gold, 3, 9);
+                }
                 if (lit)
                 {
-                    var tag = new Rect(cx - 40, bottom.y - 13, 80, 26);
-                    Fill(tag, Ink, 13);
-                    Outline(tag, Gold, 1.5f, 13);
-                    Label(tag, "✦ 공명", 16, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    // 공명 표시: 위아래 칸 사이 정가운데
+                    var tag = new Rect(cx - 62, (top.yMax + bottom.y) / 2 - 19, 124, 38);
+                    Fill(tag, new Color32(24, 22, 18, 255), 19);
+                    Outline(tag, Gold, 2, 19);
+                    Label(tag, "✦ 공명", 26, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
                 if (joined)
                 {
-                    var tag = new Rect(cx - 40, bottom.yMax - 13, 80, 26);
-                    Fill(tag, Ink, 13);
-                    Outline(tag, comboTone, 1.5f, 13);
-                    Label(tag, special < 16 ? "◎ 삼합" : "◎ 방합", 16, comboTone, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    var tag = new Rect(cx - 62, bottom.yMax - 19, 124, 38);
+                    Fill(tag, new Color32(18, 22, 30, 255), 19);
+                    Outline(tag, comboTone, 2, 19);
+                    Label(tag, special < 16 ? "◎ 삼합" : "◎ 방합", 26, comboTone, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
-                // 기둥 리롤 (행 리롤 버튼과 같은 형태)
-                if (Icon(new Rect(cx - 18, 360, 36, 32), "⇅", 21)) Reroll(i, Part.All);
+                // 기둥 리롤
+                if (Icon(new Rect(cx - 30, 452, 60, 46), "↓↑", 34, IconGold)) Reroll(i, Part.All);
                 GUI.enabled = on;
             }
 
+            // 오른쪽 열: "명식" + 전체 리롤, 천간 행·지지 행 리롤
+            Label(new Rect(1052, 18, 72, 52), "명식", 34, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             GUI.enabled = on && afford;
-            var all = new Rect(745, 76, 46, 50);
-            Fill(all, new Color32(48, 54, 38, 255), 5);
-            Outline(all, Hover(all) ? Gold : new Color(.92f, .79f, .51f, .45f), 1, 5);
-            Label(new Rect(all.x, all.y + 3, all.width, 24), "↻", 21, Gold, TextAnchor.MiddleCenter);
-            Label(new Rect(all.x, all.y + 26, all.width, 20), "전체", 14, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            if (Hit(all)) Reroll(-1, Part.All);
-            if (Icon(new Rect(750, 171, 36, 36), "⇄", 21)) Reroll(-1, Part.Stem);
-            if (Icon(new Rect(750, 280, 36, 36), "⇄", 21)) Reroll(-1, Part.Branch);
+            if (Icon(new Rect(1062, 74, 52, 52), "↻", 42, IconGold)) Reroll(-1, Part.All);
+            if (Icon(new Rect(1062, 176, 52, 52), "⇄", 40, IconGold)) Reroll(-1, Part.Stem);
+            if (Icon(new Rect(1062, 336, 52, 52), "⇄", 40, IconGold)) Reroll(-1, Part.Branch);
             GUI.enabled = on;
 
-            Block(new Rect(18, 396, 769, 1), Line);
-            Label(new Rect(22, 398, 300, 34), "◈  공명 기둥", 19, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(400, 398, 385, 34), $"<color=#E9C982>{marks}</color>  {resonance} / {run.hand.Length}", 19, Cream, TextAnchor.MiddleRight, FontStyle.Bold);
-            Block(new Rect(18, 434, 769, 1), Line);
+            Block(new Rect(18, 508, 1094, 1.5f), Line);
+            Label(new Rect(24, 512, 600, 44), $"◈  공명 기둥   <color=#E9C982>{marks}</color>  {resonance} / {run.hand.Length}", 28, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(560, 512, 548, 44), run.FreeRoll(data) ? $"↻ 무료 리롤 {data.rerolls - run.rolls} / {data.rerolls}" : $"↻ 다음 리롤 정수 {data.rerollEssence}",
+                26, Paper, TextAnchor.MiddleRight, FontStyle.Bold);
+            Block(new Rect(18, 558, 1094, 1.5f), Line);
             string tone = special < 16 ? "#BE96FF" : "#6EDCC4";
             string plan = special >= 0
                 ? $"<color={tone}><b>{ComboName(special)} → {data.UnitAt(special).name} {TierName(special, run.ComboTier(pillars))}</b></color>  + 일반 1마리"
                 : $"<color=#F3E8CE><b>양 {yang}마리</b></color>   <color=#F3E8CE><b>음 {run.hand.Length - yang}마리</b></color>";
-            Label(new Rect(0, 439, BoardWidth, 42), "소환 예정   " + plan, 20, Muted, TextAnchor.MiddleCenter);
+            Label(new Rect(0, 562, BoardWidth, 48), "소환 예정   " + plan, 28, Muted, TextAnchor.MiddleCenter);
 
-            var go = new Rect(20, 488, 765, 54);
+            var go = new Rect(18, 618, 1094, 80);
             if (prepare && Wide(go, "✧ 명식 확정 · 소환", true))
             {
                 selected = -1; notice = ""; run.Summon(data, Draw); Save();
@@ -637,11 +645,11 @@ namespace Cheonmyeongrok
             }
             if (run.phase == Phase.Fight)
             {
-                if (Wide(new Rect(20, 488, 377, 54), paused ? "재개" : "일시정지", false)) paused = !paused;
-                if (Wide(new Rect(408, 488, 377, 54), $"{speed}배속", false)) speed = speed % 3 + 1;
+                if (Wide(new Rect(18, 618, 541, 80), paused ? "재개" : "일시정지", false)) paused = !paused;
+                if (Wide(new Rect(571, 618, 541, 80), $"{speed}배속", false)) speed = speed % 3 + 1;
             }
             if (run.phase == Phase.Won || run.phase == Phase.Lost)
-                Label(go, PhaseNames[(int)run.phase], 30, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(go, PhaseNames[(int)run.phase], 42, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             GUI.matrix = screen;
 
             var info = new Rect(area.x, area.y + BoardHeight * s + 8, area.width, 34);
@@ -727,32 +735,56 @@ namespace Cheonmyeongrok
 
         void Reroll(int column, Part part) { if (run.Roll(column, part, data, Draw)) Save(); }
 
-        static Color Tone(int element, bool yang)
+        // 명식 칸 바탕색: 양은 오행 색, 음은 남색 쪽으로 어둡게
+        static Color TileTone(int element, bool yang) =>
+            yang ? TileTones[element] : Color.Lerp(TileTones[element], new Color32(16, 22, 30, 255), .58f);
+
+        static Color HanjaTone(int element, bool yang) =>
+            Color.Lerp(TileTones[element], Color.white, yang ? .52f : .36f);
+
+        // 명식 칸: 세로 그라데이션 + 바깥·안쪽 얇은 테두리 + 오른쪽 위 사선 줄무늬 (+천간 칸은 오른쪽 아래 물결무늬)
+        static void BoardTile(Rect r, int element, bool yang, bool waves)
         {
-            Color c = Tones[element];
-            return yang ? c : new Color(c.r * .4f, c.g * .4f, c.b * .4f);
+            Color c = TileTone(element, yang);
+            Fill(r, c, 9, Vertical);
+            if (Event.current.type == EventType.Repaint)
+            {
+                GUI.BeginClip(r);
+                // 사선 줄무늬(가운데 어두운 띠와 양옆 밝은 선)
+                Matrix4x4 old = GUI.matrix;
+                var pivot = new Vector2(r.width - 34, 34);
+                GUIUtility.RotateAroundPivot(45, pivot);
+                Block(new Rect(pivot.x - 80, pivot.y - 7, 160, 14), new Color(0, 0, 0, .22f));
+                Block(new Rect(pivot.x - 80, pivot.y - 13, 160, 2), new Color(1, 1, 1, .10f));
+                Block(new Rect(pivot.x - 80, pivot.y + 11, 160, 2), new Color(1, 1, 1, .10f));
+                GUI.matrix = old;
+                if (waves)
+                    for (int k = 0; k < 3; k++)
+                    {
+                        float radius = 26 + k * 16;
+                        var center = new Vector2(r.width - 62, r.height + 4);
+                        Outline(new Rect(center.x - radius, center.y - radius, radius * 2, radius * 2), new Color(1, 1, 1, .07f), 2, radius);
+                    }
+                GUI.EndClip();
+            }
+            Outline(new Rect(r.x + 9, r.y + 9, r.width - 18, r.height - 18), new Color(1, 1, 1, .13f), 1.2f, 5);
+            Outline(r, new Color(1, 1, 1, .14f), 1.5f, 9);
         }
 
-        void Tile(Rect r, int element, bool yang, bool focus)
+        // 오른쪽 위 오행 배지(오행 색 바탕 + 흰 한자)
+        void Badge(Rect tile, int element)
         {
-            Color c = Tone(element, yang);
-            Fill(r, c, 6, Shade);
-            Outline(r, focus ? Gold : Color.Lerp(c, Color.white, .2f), focus ? 2 : 1, 6);
+            var badge = new Rect(tile.xMax - 44, tile.y + 13, 30, 30);
+            Fill(badge, Color.Lerp(TileTones[element], Color.black, .15f), 4);
+            Outline(badge, new Color(1, 1, 1, .55f), 1.5f, 4);
+            Label(badge, "木火土金水"[element].ToString(), 21, Color.white, TextAnchor.MiddleCenter);
         }
 
-        void Glyph(Rect r, char symbol, string caption, int element, bool yang)
-        {
-            Label(new Rect(r.x + 10, r.y + 4, 72, 62), symbol.ToString(), 50, Color.Lerp(Tones[element], Color.white, yang ? .72f : .38f), TextAnchor.MiddleCenter);
-            Label(new Rect(r.x + 4, r.yMax - 34, 110, 28), caption, 17, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-            var badge = new Rect(r.xMax - 32, r.y + 6, 24, 24);
-            Fill(badge, new Color(0, 0, 0, .35f), 3);
-            Outline(badge, new Color(1, 1, 1, .35f), 1, 3);
-            Label(badge, "木火土金水"[element].ToString(), 15, Paper, TextAnchor.MiddleCenter);
-        }
+        bool Icon(Rect r, string glyph, int size) => Icon(r, glyph, size, Muted);
 
-        bool Icon(Rect r, string glyph, int size)
+        bool Icon(Rect r, string glyph, int size, Color normal)
         {
-            Label(r, glyph, size, !GUI.enabled ? new Color(1, 1, 1, .2f) : Hover(r) ? Gold : Muted, TextAnchor.MiddleCenter);
+            Label(r, glyph, size, !GUI.enabled ? new Color(1, 1, 1, .18f) : Hover(r) ? Gold : normal, TextAnchor.MiddleCenter);
             return Hit(r);
         }
 
@@ -761,23 +793,23 @@ namespace Cheonmyeongrok
             bool over = Hover(r);
             Color fill = primary ? (over ? new Color32(245, 219, 160, 255) : new Color32(228, 199, 135, 255)) : new Color32(30, 44, 46, 255);
             if (!GUI.enabled) fill = new Color32(70, 72, 66, 255);
-            Fill(r, fill, 6, Shade);
-            Outline(r, primary ? (Color)new Color32(176, 140, 80, 255) : over ? Gold : Line, 1, 6);
-            Label(r, caption, 27, primary ? (Color)new Color32(42, 33, 20, 255) : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Fill(r, fill, 9, Vertical);
+            Outline(r, primary ? (Color)new Color32(176, 140, 80, 255) : over ? Gold : Line, 1.5f, 9);
+            Label(r, caption, 36, primary ? (Color)new Color32(42, 33, 20, 255) : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             return Hit(r);
         }
 
-        static Texture2D Shade
+        // 위(밝음) → 아래(어두움) 세로 그라데이션
+        static Texture2D Vertical
         {
             get
             {
-                if (shade != null) return shade;
-                shade = new Texture2D(2, 2, TextureFormat.RGBA32, false)
+                if (vertical != null) return vertical;
+                vertical = new Texture2D(1, 2, TextureFormat.RGBA32, false)
                     { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
-                var mid = new Color(.84f, .84f, .84f);
-                shade.SetPixels(new[] { mid, new Color(.7f, .7f, .7f), Color.white, mid });
-                shade.Apply();
-                return shade;
+                vertical.SetPixels(new[] { new Color(.74f, .74f, .74f), Color.white });
+                vertical.Apply();
+                return vertical;
             }
         }
 
@@ -862,6 +894,7 @@ namespace Cheonmyeongrok
             Label(new Rect(248, 110, 500, 45), "수호수 도감", 29, Gold);
             if (Click(new Rect(1018, 119, 98, 32), "닫기")) codex = false;
             scroll = GUI.BeginScrollView(new Rect(248, 164, 865, 502), scroll, new Rect(0, 0, 836, total * 78));
+            clipDepth++;
             for (int i = 0; i < total; i++)
             {
                 int species = i < 12 + data.divine.Length + data.seasonal.Length ? i : 20 + i - (12 + data.divine.Length + data.seasonal.Length);
@@ -873,6 +906,7 @@ namespace Cheonmyeongrok
                 Label(new Rect(84, y + 5, 730, 28), $"{head}   /   {"목화토금수"[data.ElementOf(species)]}   /   {unit.skill.name}", 18, Gold);
                 Label(new Rect(84, y + 34, 730, 26), unit.skill.desc, 15, Paper);
             }
+            clipDepth--;
             GUI.EndScrollView();
         }
 
@@ -915,16 +949,43 @@ namespace Cheonmyeongrok
             return true;
         }
 
-        bool Click(Rect rect, string value) => GUI.Button(rect, value, button);
+        // ── 선명한 글씨: GUI.matrix로 축소·확대하면 글자 그림이 같이 늘어나 흐려진다.
+        //    그래서 행렬의 배율만큼 글자 크기를 바꿔 실제 화면 픽셀 크기로 그린다. 그룹(BeginGroup/ScrollView) 안에서는 쓰지 않는다. ──
+        int clipDepth;
+
+        float TextScale() => clipDepth == 0 ? GUI.matrix.lossyScale.x : 1;
+
+        bool Click(Rect rect, string value)
+        {
+            float s = TextScale();
+            if (Mathf.Abs(s - 1) < .01f) return GUI.Button(rect, value, button);
+            Matrix4x4 old = GUI.matrix;
+            GUI.matrix = old * Matrix4x4.Scale(new Vector3(1 / s, 1 / s, 1));
+            button.fontSize = Mathf.Max(1, Mathf.RoundToInt(15 * s));
+            bool hit = GUI.Button(new Rect(rect.x * s, rect.y * s, rect.width * s, rect.height * s), value, button);
+            button.fontSize = 15;
+            GUI.matrix = old;
+            return hit;
+        }
 
         void Label(Rect rect, string value, int size, Color color, TextAnchor anchor = TextAnchor.MiddleLeft, FontStyle style = FontStyle.Normal, bool wrap = false)
         {
-            text.fontSize = size;
             text.fontStyle = style;
             text.normal.textColor = color;
             text.alignment = anchor;
             text.wordWrap = wrap;
-            GUI.Label(rect, value, text);
+            float s = TextScale();
+            if (Mathf.Abs(s - 1) < .01f)
+            {
+                text.fontSize = size;
+                GUI.Label(rect, value, text);
+                return;
+            }
+            Matrix4x4 old = GUI.matrix;
+            GUI.matrix = old * Matrix4x4.Scale(new Vector3(1 / s, 1 / s, 1));
+            text.fontSize = Mathf.Max(1, Mathf.RoundToInt(size * s));
+            GUI.Label(new Rect(rect.x * s, rect.y * s, rect.width * s, rect.height * s), value, text);
+            GUI.matrix = old;
         }
 
         static void Block(Rect rect, Color color)
