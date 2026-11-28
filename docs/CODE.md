@@ -10,7 +10,7 @@
   - 명식: `Roll`(Part.All + 기둥 번호면 기둥 리롤), `Flip`(음양 전환), `CanRoll`, `FreeRoll`, `Combo`(삼합·방합 판정), `ComboName`
   - 소환·정비(`Editable` = 명식·정비 단계): `Summon`(소환 구간 무작위 배치), `ComboTier`, `EnsurePlaced`, `Move`, `CanFeed`/`Feed`(제물), `XpNeed`, `Fuse`/`CanFuse`(도깨비), `BountyAvailable`/`SetChallenge`, `Kinds`/`SynergyBonus`, `CanFight`
   - 전투: `Start`(진영 지원 효과와 시너지 계산 후 `allies` 생성), `Tick`(0.1초), `Act`(아군 접근·공격), `Cast`, `Advance`
-  - 레벨: `GrowthOf`, `StageOf`(레벨 → 진화 단계), `XpNeed`(다음 레벨까지), `Migrate`(예전 저장의 단계·경험치를 레벨로 변환), `StatsOf`(체력·공격·방어 계산, `Start`와 능력치 창이 같이 씀)
+  - 레벨: `GrowthOf`, `StageOf`(레벨 → 진화 단계), `XpNeed`(다음 레벨까지), `FeedGain`/`FeedPreview`(합성 미리보기, 실제로 바꾸지 않음), `StageRange`/`XpToNextStage`(진화까지), `Migrate`(예전 저장의 단계·경험치를 레벨로 변환), `StatsOf`(체력·공격·방어 계산, `Start`와 능력치 창이 같이 씀)
   - 소울: `soul`, `upgrades[4]`(십이지 단계별), `specialUpgrades[3]`(신수 단계별), `UpgradeCost`, `Upgrade` / 정수: `elementUpgrades[5]`(목화토금수), `ElementUpgradeCost`, `UpgradeElement`
   - `IsSpecial`/`MaxTier`/`TierName`: 삼합·방합 유닛(종 12–19)은 3단계, 나머지는 4등급
 - `Beast`와 `Ally`는 전장 비율 좌표 `x, y`를 가진다. 소환 구간은 JSON의 `zoneLeft/zoneRight`, 이동 범위는 `moveLeft/moveRight`, 진영 세로 범위는 `laneTop/laneBottom`이다. 적·보스의 `lane` 2(`Center`)는 음양 구분선이다.
@@ -33,7 +33,7 @@
   - 선명한 글씨: `Label`·`Click`은 `GUI.matrix` 배율만큼 글자 크기를 바꿔 실제 화면 픽셀 크기로 그린다(`TextScale`). 그룹 안(`clipDepth > 0`, 전장·도감)에서는 예전 방식.
   - `DrawUpgrades`/`UpgradeCell`/`ElementCell`: 명식판 아래 업그레이드 칸(1줄 십이지 4칸·소울, 2줄 신수 3칸·소울, 3줄 오행 5칸·정수)
   - 합성 확인: `Drop`이 `pendingTarget/pendingFodder`를 정하면 `DrawRoster`가 `ConfirmRect` 위치에 '합성/취소' 창을 그리고, '합성'이면 `Merge`(→ `Feed`)
-  - `Tooltip`: 마우스를 올린(또는 선택한) 동물 옆의 작은 능력치 창(레벨·경험치·체력·공격·방어, 아래 줄 음양·오행)
+  - 능력치 창 `BeastCard`/`AllyCard`(전투 중): 레벨, 경험치, 진화까지 레벨 칸 막대(`StageBar`), 진화까지 남은 경험치, 체력·공격·방어. 창 바깥 아래에 음양·오행 네모(`Chip`). 끌어서 합칠 대상 위에 있거나 합성 대기 중이면 `FeedPreview` 값으로 늘어나는 양을 초록색으로 보여준다. 합성 확인 창은 능력치 창 반대쪽에 뜬다.
   - `DrawStatus`: 안내·기록, 도깨비 합성, 현상금 도전·난도, 오행 편성
 - 검증: Unity Editor가 열려 있어도 `Editor/Data/DotNetSdk`의 dotnet으로 규칙 코드 시뮬레이션과, `Managed/UnityEngine/*.dll`을 참조한 컴파일 검사를 할 수 있다(프로젝트 파일은 저장소 밖에 둔다).
   - `DrawCodex`, `DrawReset`

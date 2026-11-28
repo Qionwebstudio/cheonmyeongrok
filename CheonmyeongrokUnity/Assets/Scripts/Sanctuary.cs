@@ -160,9 +160,7 @@ namespace Cheonmyeongrok
                 var mouse = Event.current.mousePosition;
                 var aimed = run.allies.OrderByDescending(a => a.y).FirstOrDefault(a =>
                     UnitBox(new Vector2((float)a.x * area.width, (float)a.y * area.height), Size(a.species, a.tier)).Contains(mouse));
-                if (aimed != null && GUI.enabled)
-                    Tooltip(new Vector2((float)aimed.x * area.width, (float)aimed.y * area.height), area, aimed.species, aimed.tier, aimed.lane, aimed.level,
-                        0, 0, $"체력 {Mathf.CeilToInt((float)aimed.hp)}/{aimed.maxHp:0}", (int)aimed.attack, data.UnitAt(aimed.species).skill.guard);
+                if (aimed != null && GUI.enabled) AllyCard(aimed, area);
             }
             else DrawRoster(area);
             clipDepth--;
@@ -257,6 +255,13 @@ namespace Cheonmyeongrok
                 // 끌고 있는 동물은 등급 색 테두리로 표시한다.
                 DrawUnit(e.mousePosition, held.species, held.tier, held.level, 1, TierColor(held.species, held.tier), false);
             }
+            // 능력치 창: 끌어서 합칠 대상 위에 있거나 합성 대기 중이면 받는 동물 + 합성 미리보기,
+            //           아니면 마우스를 올린 동물(없으면 눌러서 선택한 동물, 터치 화면용)
+            Beast card = null, feeder = null;
+            if (confirming) { card = pendingOn; feeder = run.Find(pendingFodder); }
+            else if (held != null) { if (hover >= 0 && hoverOk) { card = run.Find(hover); feeder = held; } }
+            else card = run.Find(pointed >= 0 ? pointed : selected);
+            if (card != null) BeastCard(card, feeder, area);
             // 합성 확인 창: 위 '합성', 아래 '취소'
             if (confirming)
             {
@@ -271,14 +276,6 @@ namespace Cheonmyeongrok
                 else if (Click(new Rect(confirmRect.x + 5, confirmRect.y + 50, confirmRect.width - 10, 40), "취소"))
                     pendingTarget = pendingFodder = -1;
                 return;
-            }
-            // 능력치 정보: 마우스를 올린 동물, 없으면 눌러서 선택한 동물(터치 화면용)
-            var info = run.Find(pointed >= 0 ? pointed : held == null ? selected : -1);
-            if (info != null)
-            {
-                run.StatsOf(info, data, out int health, out int attack, out double guard);
-                Tooltip(At(info, area), area, info.species, info.tier, info.lane, info.level, info.xp, run.XpNeed(info, data),
-                    $"체력 {health}", attack, guard);
             }
         }
 
@@ -311,15 +308,125 @@ namespace Cheonmyeongrok
                 + (target.tier > beforeTier ? $"  {TierName(target.species, target.tier)}(으)로 진화!" : ""), false);
         }
 
-        // 합성 확인 창 위치: 합쳐질 동물 옆(화면 끝이면 반대쪽)
+        // 합성 확인 창 위치: 합쳐질 동물 옆, 능력치 창의 반대쪽
         Rect ConfirmRect(Beast target, Rect area)
         {
             const float w = 84, h = 95;
             var point = At(target, area);
             float size = Size(target.species, target.tier);
-            float x = point.x + size / 2 + 8;
-            if (x + w > area.width - 4) x = point.x - size / 2 - 8 - w;
+            float x = CardOnRight(point, size, area) ? point.x - size / 2 - 8 - w : point.x + size / 2 + 8;
+            x = Mathf.Clamp(x, 4, area.width - w - 4);
             return new Rect(x, Mathf.Clamp(point.y - h / 2, 96, area.height - h - 4), w, h);
+        }
+
+        // ── 능력치 창 ──
+        const float CardWidth = 180;
+
+        static bool CardOnRight(Vector2 point, float size, Rect area) => point.x + size / 2 + 6 + CardWidth <= area.width - 4;
+
+        static Rect CardRect(Vector2 point, float size, float height, Rect area)
+        {
+            float x = CardOnRight(point, size, area) ? point.x + size / 2 + 6 : point.x - size / 2 - 6 - CardWidth;
+            // 아래에 음양·오행 네모 자리(28)를 남긴다.
+            return new Rect(x, Mathf.Clamp(point.y - height / 2, 96, area.height - height - 32), CardWidth, height);
+        }
+
+        // 창 바탕 + 창 바깥 아래의 음양·오행 네모
+        void CardBase(Rect r, int species, int tier, int lane)
+        {
+            Color tone = TierColor(species, tier);
+            Fill(r, new Color(.05f, .08f, .09f, .95f), 6);
+            Outline(r, new Color(tone.r, tone.g, tone.b, .8f), 1.5f, 6);
+            Fill(new Rect(r.x + 1, r.y + 6, 3, r.height - 12), tone, 1.5f);
+            int element = data.ElementOf(species);
+            Chip(new Rect(r.x, r.yMax + 4, 24, 24), lane == 0 ? "양" : "음", lane == 0 ? (Color)new Color32(104, 80, 44, 255) : new Color32(34, 46, 62, 255));
+            Chip(new Rect(r.x + 28, r.yMax + 4, 24, 24), "목화토금수"[element].ToString(), TileTones[element]);
+        }
+
+        void Chip(Rect r, string glyph, Color fill)
+        {
+            Fill(r, fill, 4);
+            Outline(r, new Color(1, 1, 1, .45f), 1.2f, 4);
+            Label(r, glyph, 13, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+        }
+
+        static string Delta(int amount) => amount > 0 ? $"  <color=#8EE07A>+{amount}</color>" : "";
+
+        // 보유 동물의 능력치 창. fodder가 있으면 합쳤을 때 오르는 값(경험치·레벨·체력·공격·진화)을 초록색으로 미리 보여준다.
+        void BeastCard(Beast b, Beast fodder, Rect area)
+        {
+            const float h = 116;
+            run.StatsOf(b, data, out int health, out int attack, out double guard);
+            Beast after = null;
+            int gain = 0, toHealth = health, toAttack = attack;
+            if (fodder != null) after = run.FeedPreview(b, fodder, data, out gain, out toHealth, out toAttack);
+
+            var r = CardRect(At(b, area), Size(b.species, b.tier), h, area);
+            CardBase(r, b.species, b.tier, b.lane);
+            Color tone = TierColor(b.species, b.tier);
+            float x = r.x + 10, w = r.width - 18, y = r.y;
+            Label(new Rect(x, y + 3, w - 62, 20), $"{Name(b.species)} · {TierName(b.species, b.tier)}", 12, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            string level = after != null && after.level > b.level ? $"Lv {b.level} <color=#8EE07A>→ {after.level}</color>" : $"Lv {b.level}";
+            Label(new Rect(r.xMax - 96, y + 3, 88, 20), level, 13, tone, TextAnchor.MiddleRight, FontStyle.Bold);
+
+            int need = run.XpNeed(b, data);
+            Label(new Rect(x, y + 22, w, 18), (need > 0 ? $"경험치 {b.xp}/{need}" : "최대 레벨") + Delta(gain), 11, Paper);
+            StageBar(new Rect(x, y + 42, w, 9), b, after);
+
+            StageRange(b, data, out _, out int end, out bool final);
+            int left = XpToNextStage(b, data);
+            string remain;
+            if (after != null && after.tier > b.tier) remain = $"<color=#E9C982>✦ 진화! → {TierName(after.species, after.tier)}</color>";
+            else if (left == 0) remain = "최대 레벨 도달";
+            else
+            {
+                string goal = final ? $"최대 Lv{end}" : $"{TierName(b.species, b.tier + 1)} 진화(Lv{end})";
+                int afterLeft = after != null ? XpToNextStage(after, data) : left;
+                remain = $"{goal}까지 {left}" + (afterLeft != left ? $" <color=#8EE07A>→ {afterLeft}</color>" : "");
+            }
+            Label(new Rect(x, y + 53, w, 17), remain, 10, Muted);
+
+            Label(new Rect(x, y + 72, w, 20), $"<color=#7FD08A>♥</color> 체력 {health}" + Delta(toHealth - health), 12, Paper);
+            Label(new Rect(x, y + 92, w - 58, 20), $"<color=#F08070>⚔</color> 공격 {attack}" + Delta(toAttack - attack), 12, Paper);
+            Label(new Rect(r.xMax - 62, y + 92, 56, 20), $"<color=#8FB8F0>◈</color> {guard * 100:0}%", 12, Paper, TextAnchor.MiddleRight);
+        }
+
+        // 진화까지의 레벨 칸 막대: 파랑은 지금, 초록은 합치면 늘어나는 부분(반복해서 차오른다)
+        void StageBar(Rect r, Beast b, Beast after)
+        {
+            StageRange(b, data, out int start, out int end, out _);
+            int per = GrowthOf(b.species, data).xpPerLevel[b.tier];
+            int segments = Mathf.Max(1, end - start);
+            float total = segments * per;
+            float now = Mathf.Clamp01(((b.level - start) * per + b.xp) / total);
+            float then = after == null ? now : after.tier > b.tier ? 1 : Mathf.Clamp01(((after.level - start) * per + after.xp) / total);
+            float t = Mathf.Repeat(Time.realtimeSinceStartup, 1.4f) / 1.1f;
+            float shown = now + (then - now) * Mathf.SmoothStep(0, 1, Mathf.Clamp01(t));
+            float gap = 2, width = (r.width - gap * (segments - 1)) / segments;
+            for (int k = 0; k < segments; k++)
+            {
+                var segment = new Rect(r.x + k * (width + gap), r.y, width, r.height);
+                Fill(segment, new Color(1, 1, 1, .10f), 2);
+                float added = Mathf.Clamp01(shown * segments - k);
+                if (added > 0) Fill(new Rect(segment.x, segment.y, segment.width * added, segment.height), new Color(.56f, .88f, .48f), 2);
+                float current = Mathf.Clamp01(now * segments - k);
+                if (current > 0) Fill(new Rect(segment.x, segment.y, segment.width * current, segment.height), new Color(.55f, .75f, .95f), 2);
+            }
+        }
+
+        // 전투 중 아군의 능력치 창(체력은 현재값)
+        void AllyCard(Ally a, Rect area)
+        {
+            const float h = 64;
+            var point = new Vector2((float)a.x * area.width, (float)a.y * area.height);
+            var r = CardRect(point, Size(a.species, a.tier), h, area);
+            CardBase(r, a.species, a.tier, a.lane);
+            float x = r.x + 10, w = r.width - 18;
+            Label(new Rect(x, r.y + 3, w - 50, 20), $"{Name(a.species)} · {TierName(a.species, a.tier)}", 12, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(r.xMax - 56, r.y + 3, 48, 20), $"Lv {a.level}", 13, TierColor(a.species, a.tier), TextAnchor.MiddleRight, FontStyle.Bold);
+            Label(new Rect(x, r.y + 23, w, 20), $"<color=#7FD08A>♥</color> 체력 {Mathf.CeilToInt((float)a.hp)}/{a.maxHp:0}", 12, Paper);
+            Label(new Rect(x, r.y + 42, w - 58, 20), $"<color=#F08070>⚔</color> 공격 {a.attack:0}", 12, Paper);
+            Label(new Rect(r.xMax - 62, r.y + 42, 56, 20), $"<color=#8FB8F0>◈</color> {data.UnitAt(a.species).skill.guard * 100:0}%", 12, Paper, TextAnchor.MiddleRight);
         }
 
         static Vector2 At(Beast b, Rect area) => new Vector2((float)b.x * area.width, (float)b.y * area.height);
@@ -464,40 +571,6 @@ namespace Cheonmyeongrok
             GUI.color = color;
             Label(new Rect(point.x + size * .12f, box.y - 6, 44, 14), "Lv" + level, 10, TierColor(species, tier), TextAnchor.MiddleLeft, FontStyle.Bold);
             if (live) Meter(new Rect(point.x - 16, box.yMax + 2, 32, 4), hp, new Color(.40f, .82f, .48f));
-        }
-
-        // 능력치 정보 창: 동물 옆에 작게 띄운다. need가 0이면 경험치 줄 대신 최대 레벨(또는 전투 중이면 생략)을 보여준다.
-        void Tooltip(Vector2 point, Rect area, int species, int tier, int lane, int level, int xp, int need, string health, int attack, double guard)
-        {
-            const float w = 156, h = 100;
-            float size = Size(species, tier);
-            float x = point.x + size / 2 + 6;
-            if (x + w > area.width - 4) x = point.x - size / 2 - 6 - w;
-            float y = Mathf.Clamp(point.y - h / 2, 96, area.height - h - 4);
-            var r = new Rect(x, y, w, h);
-            Color tone = TierColor(species, tier);
-            Fill(r, new Color(.05f, .08f, .09f, .94f), 6);
-            Outline(r, new Color(tone.r, tone.g, tone.b, .8f), 1.5f, 6);
-            Fill(new Rect(x + 1, y + 6, 3, h - 12), tone, 1.5f);
-
-            Label(new Rect(x + 10, y + 3, w - 60, 20), $"{Name(species)} · {TierName(species, tier)}", 12, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(x + w - 52, y + 3, 44, 20), "Lv " + level, 13, tone, TextAnchor.MiddleRight, FontStyle.Bold);
-            if (need > 0)
-            {
-                Meter(new Rect(x + 10, y + 27, w - 70, 6), xp / (float)need, new Color(.55f, .75f, .95f));
-                Label(new Rect(x + w - 58, y + 21, 50, 18), $"{xp}/{need}", 11, Muted, TextAnchor.MiddleRight);
-            }
-            else if (!health.Contains("/")) Label(new Rect(x + 10, y + 21, w - 18, 18), "최대 레벨", 11, Muted);
-
-            Label(new Rect(x + 10, y + 41, w - 18, 20), $"<color=#7FD08A>♥</color> {health}", 12, Paper);
-            Label(new Rect(x + 10, y + 61, 70, 20), $"<color=#F08070>⚔</color> {attack}", 12, Paper);
-            Label(new Rect(x + 82, y + 61, 70, 20), $"<color=#8FB8F0>◈</color> 방어 {guard * 100:0}%", 12, Paper);
-            // 아래 작은 줄: 음양(진영)과 오행 속성
-            int element = data.ElementOf(species);
-            string elementColor = ColorUtility.ToHtmlStringRGB(Color.Lerp(Tones[element], Color.white, .35f));
-            Block(new Rect(x + 10, y + 82, w - 20, 1), new Color(1, 1, 1, .12f));
-            Label(new Rect(x + 10, y + 83, w - 18, 16),
-                $"☯ {(lane == 0 ? "양" : "음")}   ·   <color=#{elementColor}>{"木火土金水"[element]} {"목화토금수"[element]}</color>", 11, Muted);
         }
 
         void Placeholder(Rect box, string glyph, Color tone)

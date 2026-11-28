@@ -294,20 +294,59 @@ namespace Cheonmyeongrok
             var target = Find(targetId);
             var fodder = Find(fodderId);
             if (!Editable || !CanFeed(target, fodder, data)) return false;
-            bool special = IsSpecial(target.species);
-            int gain = special ? data.specialFodderXp[fodder.tier]
-                : data.fodderXp[fodder.tier] + (fodder.species == target.species && target.tier >= 1 ? 1 : 0);
+            int gain = FeedGain(target, fodder, data);
             beasts.Remove(fodder);
-            target.xp += gain;
-            var growth = GrowthOf(target.species, data);
-            while (target.level < growth.maxLevel && target.xp >= growth.xpPerLevel[target.tier])
-            {
-                target.xp -= growth.xpPerLevel[target.tier];
-                target.level++;
-                target.tier = StageOf(target.species, target.level, data);
-            }
-            if (target.level >= growth.maxLevel) target.xp = 0;
+            GainXp(target, gain, data);
             return true;
+        }
+
+        public int FeedGain(Beast target, Beast fodder, DefenseData data) => IsSpecial(target.species)
+            ? data.specialFodderXp[fodder.tier]
+            : data.fodderXp[fodder.tier] + (fodder.species == target.species && target.tier >= 1 ? 1 : 0);
+
+        static void GainXp(Beast beast, int gain, DefenseData data)
+        {
+            var growth = GrowthOf(beast.species, data);
+            beast.xp += gain;
+            while (beast.level < growth.maxLevel && beast.xp >= growth.xpPerLevel[beast.tier])
+            {
+                beast.xp -= growth.xpPerLevel[beast.tier];
+                beast.level++;
+                beast.tier = StageOf(beast.species, beast.level, data);
+            }
+            if (beast.level >= growth.maxLevel) beast.xp = 0;
+        }
+
+        // 합성 미리보기: 실제로 바꾸지 않고, 합친 뒤의 모습(복사본)과 얻는 경험치·체력·공격을 돌려준다.
+        public Beast FeedPreview(Beast target, Beast fodder, DefenseData data, out int gain, out int health, out int attack)
+        {
+            gain = FeedGain(target, fodder, data);
+            var after = new Beast { id = target.id, species = target.species, tier = target.tier, level = target.level,
+                xp = target.xp, lane = target.lane, x = target.x, y = target.y };
+            GainXp(after, gain, data);
+            // 제물이 빠진 뒤의 오행 시너지로 계산한다.
+            int index = beasts.IndexOf(fodder);
+            if (index >= 0) beasts.RemoveAt(index);
+            StatsOf(after, data, out health, out attack, out _);
+            if (index >= 0) beasts.Insert(index, fodder);
+            return after;
+        }
+
+        // 지금 진화 단계의 레벨 구간: start부터 end(다음 진화 레벨, 최종 단계면 최대 레벨)까지
+        public static void StageRange(Beast beast, DefenseData data, out int start, out int end, out bool final)
+        {
+            var growth = GrowthOf(beast.species, data);
+            start = growth.stageStart[beast.tier];
+            final = beast.tier + 1 >= growth.stageStart.Length;
+            end = final ? growth.maxLevel : growth.stageStart[beast.tier + 1];
+        }
+
+        // 다음 진화(최종 단계면 최대 레벨)까지 남은 경험치
+        public static int XpToNextStage(Beast beast, DefenseData data)
+        {
+            StageRange(beast, data, out _, out int end, out _);
+            int per = GrowthOf(beast.species, data).xpPerLevel[beast.tier];
+            return Math.Max(0, (end - beast.level) * per - beast.xp);
         }
 
         // 예전 저장(단계와 단계 안 경험치만 있던 형식)을 레벨로 바꾼다.
