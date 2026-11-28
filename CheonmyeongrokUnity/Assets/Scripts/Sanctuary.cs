@@ -592,18 +592,31 @@ namespace Cheonmyeongrok
             Label(new Rect(x, y, 120, 20), title, 12, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
             text.fontSize = 12;
             text.fontStyle = FontStyle.Bold;
-            float cx = x + text.CalcSize(new GUIContent(title)).x + 4, cy = y + 5;
+            // 두 네모가 같은 크기로 보이도록 정수 좌표에 놓는다.
+            float cx = Mathf.Round(x + text.CalcSize(new GUIContent(title)).x + 4), cy = Mathf.Round(y + 4);
+            const float size = 12, gap = 3;
             bool yang = lane == 0;
-            Chip(new Rect(cx, cy, 11, 11), yang ? "양" : "음", yang ? Color.white : Color.black, yang ? Color.black : Color.white);
+            Chip(new Rect(cx, cy, size, size), yang ? "양" : "음", yang ? Color.white : Color.black, yang ? Color.black : Color.white);
             int element = data.ElementOf(species);
-            Chip(new Rect(cx + 13, cy, 11, 11), "목화토금수"[element].ToString(), TileTones[element], Color.white);
+            Chip(new Rect(cx + size + gap, cy, size, size), "목화토금수"[element].ToString(), TileTones[element], Color.white);
         }
+
+        // 음양·오행 네모: 여백 없는 전용 글씨 설정으로 글자를 칸 정가운데에 둔다.
+        GUIStyle chipStyle;
 
         void Chip(Rect r, string glyph, Color fill, Color ink)
         {
             Fill(r, fill, 2);
             Outline(r, new Color(.5f, .5f, .5f, .6f), 1, 2);
-            Label(r, glyph, 8, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (chipStyle == null)
+                chipStyle = new GUIStyle(text)
+                {
+                    padding = new RectOffset(0, 0, 0, 0), margin = new RectOffset(0, 0, 0, 0), contentOffset = Vector2.zero,
+                    alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Overflow, wordWrap = false,
+                    fontSize = 9, fontStyle = FontStyle.Bold, richText = false
+                };
+            chipStyle.normal.textColor = ink;
+            GUI.Label(r, glyph, chipStyle);
         }
 
         static string Delta(int amount) => amount > 0 ? $"  <color=#8EE07A>+{amount}</color>" : "";
