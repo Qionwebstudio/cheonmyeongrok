@@ -444,34 +444,44 @@ namespace Cheonmyeongrok
         }
 
         // ── 능력치 창 ──
-        const float CardWidth = 180;
+        const float CardWidth = 200;
 
         static bool CardOnRight(Vector2 point, float size, Rect area) => point.x + size / 2 + 6 + CardWidth <= area.width - 4;
 
         static Rect CardRect(Vector2 point, float size, float height, Rect area)
         {
             float x = CardOnRight(point, size, area) ? point.x + size / 2 + 6 : point.x - size / 2 - 6 - CardWidth;
-            // 아래에 음양·오행 네모 자리(28)를 남긴다.
-            return new Rect(x, Mathf.Clamp(point.y - height / 2, 130, area.height - height - 32), CardWidth, height);
+            return new Rect(x, Mathf.Clamp(point.y - height / 2, 130, area.height - height - 4), CardWidth, height);
         }
 
-        // 창 바탕 + 창 바깥 아래의 음양·오행 네모
-        void CardBase(Rect r, int species, int tier, int lane)
+        // 창 바탕
+        void CardBase(Rect r, int species, int tier)
         {
             Color tone = TierColor(species, tier);
             Fill(r, new Color(.05f, .08f, .09f, .95f), 6);
             Outline(r, new Color(tone.r, tone.g, tone.b, .8f), 1.5f, 6);
             Fill(new Rect(r.x + 1, r.y + 6, 3, r.height - 12), tone, 1.5f);
-            int element = data.ElementOf(species);
-            Chip(new Rect(r.x, r.yMax + 4, 24, 24), lane == 0 ? "양" : "음", lane == 0 ? (Color)new Color32(104, 80, 44, 255) : new Color32(34, 46, 62, 255));
-            Chip(new Rect(r.x + 28, r.yMax + 4, 24, 24), "목화토금수"[element].ToString(), TileTones[element]);
         }
 
-        void Chip(Rect r, string glyph, Color fill)
+        // 제목 줄: "말 · 성체" 바로 오른쪽에 작은 음양·오행 네모(양 흰 바탕, 음 검은 바탕, 오행은 오행 색)
+        void CardTitle(float x, float y, int species, int tier, int lane)
         {
-            Fill(r, fill, 4);
-            Outline(r, new Color(1, 1, 1, .45f), 1.2f, 4);
-            Label(r, glyph, 13, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            string title = $"{Name(species)} · {TierName(species, tier)}";
+            Label(new Rect(x, y, 120, 20), title, 12, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            text.fontSize = 12;
+            text.fontStyle = FontStyle.Bold;
+            float cx = x + text.CalcSize(new GUIContent(title)).x + 5, cy = y + 3;
+            bool yang = lane == 0;
+            Chip(new Rect(cx, cy, 15, 15), yang ? "양" : "음", yang ? Color.white : Color.black, yang ? Color.black : Color.white);
+            int element = data.ElementOf(species);
+            Chip(new Rect(cx + 18, cy, 15, 15), "목화토금수"[element].ToString(), TileTones[element], Color.white);
+        }
+
+        void Chip(Rect r, string glyph, Color fill, Color ink)
+        {
+            Fill(r, fill, 3);
+            Outline(r, new Color(.5f, .5f, .5f, .6f), 1, 3);
+            Label(r, glyph, 10, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
         static string Delta(int amount) => amount > 0 ? $"  <color=#8EE07A>+{amount}</color>" : "";
@@ -486,10 +496,10 @@ namespace Cheonmyeongrok
             if (fodder != null) after = run.FeedPreview(b, fodder, data, out gain, out toHealth, out toAttack);
 
             var r = CardRect(At(b, area), Size(b.species, b.tier), h, area);
-            CardBase(r, b.species, b.tier, b.lane);
+            CardBase(r, b.species, b.tier);
             Color tone = TierColor(b.species, b.tier);
             float x = r.x + 10, w = r.width - 18, y = r.y;
-            Label(new Rect(x, y + 3, w - 62, 20), $"{Name(b.species)} · {TierName(b.species, b.tier)}", 12, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            CardTitle(x, y + 3, b.species, b.tier, b.lane);
             string level = after != null && after.level > b.level ? $"Lv {b.level} <color=#8EE07A>→ {after.level}</color>" : $"Lv {b.level}";
             Label(new Rect(r.xMax - 96, y + 3, 88, 20), level, 13, tone, TextAnchor.MiddleRight, FontStyle.Bold);
 
@@ -544,9 +554,9 @@ namespace Cheonmyeongrok
             const float h = 64;
             var point = new Vector2((float)a.x * area.width, (float)a.y * area.height);
             var r = CardRect(point, Size(a.species, a.tier), h, area);
-            CardBase(r, a.species, a.tier, a.lane);
+            CardBase(r, a.species, a.tier);
             float x = r.x + 10, w = r.width - 18;
-            Label(new Rect(x, r.y + 3, w - 50, 20), $"{Name(a.species)} · {TierName(a.species, a.tier)}", 12, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            CardTitle(x, r.y + 3, a.species, a.tier, a.lane);
             Label(new Rect(r.xMax - 56, r.y + 3, 48, 20), $"Lv {a.level}", 13, TierColor(a.species, a.tier), TextAnchor.MiddleRight, FontStyle.Bold);
             Label(new Rect(x, r.y + 23, w, 20), $"<color=#7FD08A>♥</color> 체력 {Mathf.CeilToInt((float)a.hp)}/{a.maxHp:0}", 12, Paper);
             Label(new Rect(x, r.y + 42, w - 58, 20), $"<color=#F08070>⚔</color> 공격 {a.attack:0}", 12, Paper);
