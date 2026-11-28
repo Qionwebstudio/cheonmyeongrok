@@ -21,7 +21,11 @@
 - `OnGUI`: 1360×800 가상 캔버스. 왼쪽 전장 894×710, 오른쪽 열(폭 420)에 명식판·정수 줄·상태판.
   - `DrawField`: 전장, 성문, 진영별 마리 수, 전투 중 아군(`DrawAlly`)·적. 명식·정비 단계는 `DrawRoster`가 그리며, 드래그 앤 드롭을 `Drop`이 처리한다(빈 곳이면 `Move`, 합칠 수 있으면 `Feed`, 아니면 무시).
   - 동물 크기: `BasicSizes`(새끼 44, 성체 60, 왕 68, 영수 76), `SpecialSizes`(56/66/74)
-  - 그림 경로(`ArtPath`): 새끼 `cubs/<id>`(없으면 `units/<id>-cub`), 성체 `adults/<id>`, 왕·영수 `kings/<id>`(없으면 성체 그림). `Load`가 텍스처를 캐시한다.
+  - 그림 경로(`ArtPath`): 새끼 `cubs/<id>`(없으면 `units/<id>-cub`), 성체 `adults/<id>`, 왕·영수 `kings/<id>`(없으면 성체 그림). `Load`가 텍스처를 캐시한다. `cubs/`·`adults/`·`kings/` 그림은 왼쪽을 보고 그려져 있어 `Paint`가 비율을 유지한 채 좌우를 뒤집어 그린다(`FacesLeft`).
+
+## `Assets/Editor/ArtImport.cs`
+- `AssetPostprocessor`: `Resources/Art/` 그림을 원래 크기로 가져온다(`npotScale = None`, `alphaIsTransparency`). 설정을 바꾸면 `GetVersion()` 값을 올린다.
+- 메뉴 `천명록 > 그림 다시 가져오기`: Art 폴더 전체를 강제로 다시 가져온다.
   - `DrawBoard`: 명식판(805×556 디자인 좌표를 약 0.52배로 축소), 음양 전환·기둥/행/전체 리롤, 공명(금색)·삼합(보라)·방합(청록) 강조(`Glow`), 소환 예정, 단계별 큰 버튼, 정수 줄. 아래쪽 y를 돌려준다.
   - `DrawStatus`: 안내·기록, 도깨비 합성, 현상금 도전·난도, 오행 편성
   - `DrawCodex`, `DrawReset`

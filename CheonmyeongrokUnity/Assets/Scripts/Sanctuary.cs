@@ -618,11 +618,22 @@ namespace Cheonmyeongrok
         }
 
         // 그림이 없으면 false를 돌려준다(자리표시 그림을 그리도록).
+        // 새 십이지 그림(새끼·성체·왕)은 왼쪽을 보고 그려져 있다.
+        static bool FacesLeft(string resource) =>
+            resource.StartsWith("cubs/") || resource.StartsWith("adults/") || resource.StartsWith("kings/");
+
         bool Paint(Rect rect, string resource, ScaleMode mode = ScaleMode.ScaleToFit)
         {
             var texture = Load(resource);
             if (texture == null) return false;
-            if (Event.current.type == EventType.Repaint) GUI.DrawTexture(rect, texture, mode);
+            if (Event.current.type != EventType.Repaint) return true;
+            if (!FacesLeft(resource)) { GUI.DrawTexture(rect, texture, mode); return true; }
+            // 왼쪽을 보는 그림은 비율을 유지한 채 좌우를 뒤집어 오른쪽(적 방향)을 보게 한다.
+            float aspect = (float)texture.width / texture.height;
+            var fit = aspect > rect.width / rect.height
+                ? new Rect(rect.x, rect.y + (rect.height - rect.width / aspect) / 2, rect.width, rect.width / aspect)
+                : new Rect(rect.x + (rect.width - rect.height * aspect) / 2, rect.y, rect.height * aspect, rect.height);
+            GUI.DrawTextureWithTexCoords(fit, texture, new Rect(1, 0, -1, 1), true);
             return true;
         }
 
