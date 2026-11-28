@@ -20,7 +20,7 @@
 - `Update`: `unscaledDeltaTime × 배속(1~3)`을 누적해 `data.tick`마다 `run.Tick`을 호출한다.
 - `OnGUI`: 1360×800 가상 캔버스. 왼쪽 전장 894×710, 오른쪽 열(폭 420)에 명식판·정수 줄·상태판.
   - `DrawField`: 전장, 성문, 진영별 마리 수, 전투 중 아군(`DrawAlly`)·적. 명식·정비 단계는 `DrawRoster`가 그리며, 드래그 앤 드롭을 `Drop`이 처리한다(빈 곳이면 `Move`, 합칠 수 있으면 `Feed`, 아니면 무시).
-  - 동물 크기: `BasicSizes`(새끼 44, 성체 60, 왕 68, 영수 76), `SpecialSizes`(56/66/74)
+  - 동물 크기: `BasicSizes`(새끼 40, 성체 58, 왕 78, 영수 92), `SpecialSizes`(56/74/90)
   - 그림 경로(`ArtPath`): 새끼 `cubs/<id>`(없으면 `units/<id>-cub`), 성체 `adults/<id>`, 왕·영수 `kings/<id>`(없으면 성체 그림). `Load`가 텍스처를 캐시한다. `cubs/`·`adults/`·`kings/` 그림은 왼쪽을 보고 그려져 있어 `Paint`가 비율을 유지한 채 좌우를 뒤집어 그린다(`FacesLeft`).
 
 ## `Assets/Editor/ArtImport.cs`

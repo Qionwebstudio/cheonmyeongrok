@@ -10,8 +10,8 @@ namespace Cheonmyeongrok
         const string SaveKey = "Cheonmyeongrok.Unity.Defense.v2";
         const float Width = 1360, Height = 800;
         // 동물 크기: 새끼는 그대로, 성체부터 크게. 삼합·방합 유닛은 3단계.
-        static readonly float[] BasicSizes = { 44, 60, 68, 76 };
-        static readonly float[] SpecialSizes = { 56, 66, 74 };
+        static readonly float[] BasicSizes = { 40, 58, 78, 92 };
+        static readonly float[] SpecialSizes = { 56, 74, 90 };
         static readonly string[] Pillars = { "연주", "월주", "일주", "시주" };
         static readonly string[] Chapters = { "청솔 고개", "붉은 안개길", "달그늘 협곡", "천명 산문" };
         static readonly string[] PhaseNames = { "명식", "정비", "전투 중", "방어 성공", "원정 승리", "산문 함락" };

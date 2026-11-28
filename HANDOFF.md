@@ -3,9 +3,9 @@
 - 날짜: 2026-11-28
 - 작업한 도구: Claude
 - 한 일
-  - 그림 찌그러짐: 원인은 Unity 기본 가져오기 설정(NPOT To Nearest)이 384×340을 512×256으로 늘린 것이다. `Assets/Editor/ArtImport.cs`를 추가해 `Resources/Art` 그림을 원래 크기로 가져오게 했다.
-  - 방향: 새끼·성체·왕 그림(cubs/adults/kings)이 왼쪽을 보고 있어서 화면에서 좌우를 뒤집어 그린다. 사신 그림은 원래 오른쪽을 보므로 그대로 둔다.
-- 검증: 사용자가 Unity Editor를 열어 둔 상태라 batchmode 컴파일과 다시 가져오기를 하지 못했다.
-- 다음 할 일 (사용자/Claude): Editor에서 메뉴 `천명록 > 그림 다시 가져오기`를 실행한다. 그 뒤 바뀐 .meta 파일(nPOTScale: 0)을 커밋한다.
-- 다음 할 일 (Codex): 새 그림은 지금처럼 왼쪽을 보게 그려도 된다. 오른쪽을 보는 그림을 새 폴더에 넣을 때는 HANDOFF에 방향을 적는다. 남은 그림: seasonal 4종, spirits/dokkaebi, enemies/bounty.
-- 알려진 문제: 잘라낸 그림 일부 윤곽에 배경색이 남을 수 있다.
+  - 등급별 크기 차이를 키웠다. 새끼 40, 성체 58, 왕 78, 영수 92. 삼합·방합 유닛은 56/74/90.
+  - 사용자가 Editor에서 `천명록 > 그림 다시 가져오기`를 실행해 바뀐 Art .meta(nPOTScale: 0)를 커밋했다. 찌그러짐 수정이 반영됐다.
+- 검증: Unity Editor가 열려 있어 batchmode 컴파일은 하지 못했다. 크기 숫자만 바꿨다.
+- 다음 할 일 (Claude): 그림마다 여백이 달라 같은 등급 안에서도 보이는 크기가 다를 수 있다. 필요하면 동물별 보정값을 JSON에 추가한다.
+- 다음 할 일 (Codex): seasonal 4종, spirits/dokkaebi, enemies/bounty 그림을 만든다.
+- 알려진 문제: 잘라낸 그림 일부 윤곽에 배경색이 남을 수 있다. `adults/` .meta는 아직 git에 올리지 않았다.
