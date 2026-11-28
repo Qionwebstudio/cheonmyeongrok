@@ -2,8 +2,7 @@
 
 - 날짜: 2026-11-28
 - 작업한 도구: Claude
-- 한 일: 명식판에 음양 전환(무료)과 기둥 리롤(⇅)을 다시 넣었다. 화면 배치를 바꿔 전장을 840×706으로 키우고, 명식판·상태판을 오른쪽 열(폭 460)로 옮겼다. 동물은 소환할 때 진영의 왼쪽 1/3 구간 안 무작위 위치에 놓인다. 자리 교환을 없애고, 드래그해서 다른 동물 위에 놓으면 합쳐지게(제물) 했다. 동물 크기는 64에서 44로 줄였다.
-- 검증: Unity 6000.6.10f1 batchmode로 컴파일했고 오류는 없었다. 임시 자동 플레이로 소환 위치와 음양 전환을 확인했다. 화면은 직접 보지 않았다.
-- 다음 할 일 (Codex): 투명 PNG를 만든다. seasonal/deer, swallow, squirrel, fox.png, spirits/dokkaebi.png, enemies/bounty.png.
-- 다음 할 일 (Claude): Editor에서 명식판 글자 크기와 드래그 조작감을 확인하고, 밸런스를 조정한다.
-- 알려진 문제: 무작위 위치라서 동물끼리 겹칠 수 있다. 정수 업그레이드는 아직 정하지 않아 구현하지 않았다.
+- 한 일: `CheonmyeongrokUnity/Assets/Resources/Art/kings/zodiac-kings-sheet.png`를 추가했다. 사용자가 다시 제공한 4×3 십이지 이미지에 동물별 왕관을 더하고 쥐 뺨의 눈물을 지운 왕 등급 디자인 합본이다. 호랑이·원숭이의 기존 왕관은 유지했다.
+- 다음 할 일 (Claude): 왕 등급 사용 위치와 이 합본 시트의 활용 방식을 정하고 코드에 연결한다. 필요하면 개별 스프라이트 분리를 맡긴다.
+- 다음 할 일 (Codex): 기존 요청의 seasonal/deer, swallow, squirrel, fox.png, spirits/dokkaebi.png, enemies/bounty.png를 만든다.
+- 알려진 문제: 생성형 편집 결과라 원본과 픽셀 단위로 완전히 같지는 않다. Unity Editor에서 임포트와 화면은 확인하지 못했다.
