@@ -165,7 +165,7 @@ namespace Cheonmyeongrok
             float t = (float)(ally.strike / .25);
             bool melee = ally.range < .15;
             if (melee && t > 0) point.x += 7 * t * (ally.tx >= ally.x ? 1 : -1);
-            DrawUnit(point, ally.species, ally.tier, (float)(ally.hp / ally.maxHp), false, true);
+            DrawUnit(point, ally.species, ally.tier, (float)(ally.hp / ally.maxHp), Color.clear, true);
             if (!melee && t > 0 && ally.hp > 0)
             {
                 var to = new Vector2((float)ally.tx * area.width, (float)ally.ty * area.height);
@@ -216,12 +216,13 @@ namespace Cheonmyeongrok
                 {
                     Color old = GUI.color;
                     GUI.color = new Color(1, 1, 1, .3f);
-                    DrawUnit(point, b.species, b.tier, 1, false, false);
+                    DrawUnit(point, b.species, b.tier, 1, Color.clear, false);
                     GUI.color = old;
                     continue;
                 }
-                DrawUnit(point, b.species, b.tier, 1, b.id == selected || b.id == hover && hoverOk, false);
-                if (b.id == pointed) TierFrame(point, b.species, b.tier);
+                // 테두리 우선순위: 합칠 대상(금색) > 마우스 올림(등급 색) > 선택됨(금색)
+                Color frame = b.id == hover && hoverOk ? Gold : b.id == pointed ? TierColor(b.species, b.tier) : b.id == selected ? Gold : Color.clear;
+                DrawUnit(point, b.species, b.tier, 1, frame, false);
                 int need = run.XpNeed(b, data);
                 if (editable && need > 0)
                     Meter(new Rect(point.x - 16, point.y + Size(b.species, b.tier) * .42f + 2, 32, 4), b.xp / (float)need, new Color(.55f, .75f, .95f));
@@ -229,8 +230,7 @@ namespace Cheonmyeongrok
             if (held != null)
             {
                 // 끌고 있는 동물은 등급 색 테두리로 표시한다.
-                DrawUnit(e.mousePosition, held.species, held.tier, 1, false, false);
-                TierFrame(e.mousePosition, held.species, held.tier);
+                DrawUnit(e.mousePosition, held.species, held.tier, 1, TierColor(held.species, held.tier), false);
             }
         }
 
@@ -266,11 +266,81 @@ namespace Cheonmyeongrok
         static Color TierColor(int species, int tier) =>
             IsSpecial(species) ? SpecialTierColors[Mathf.Min(tier, 2)] : BasicTierColors[tier];
 
-        // 끌거나 마우스를 올린 동물에 등급 색 테두리를 그린다.
-        static void TierFrame(Vector2 point, int species, int tier)
+        // ── 윤곽 테두리: 그림의 알파를 작게 줄여 부풀린 흰 실루엣을 한 번 만들어 둔다. 등급 색으로 칠해 그림 뒤에 깐다. ──
+        const int OutlineRes = 128, OutlinePad = 6;
+        readonly Dictionary<string, Texture2D> silhouettes = new Dictionary<string, Texture2D>();
+
+        Texture2D Silhouette(string resource)
         {
-            var box = UnitBox(point, Size(species, tier));
-            Outline(new Rect(box.x - 4, box.y - 4, box.width + 8, box.height + 8), TierColor(species, tier), 3, 8);
+            if (silhouettes.TryGetValue(resource, out var cached)) return cached;
+            // 렌더 타깃을 바꾸므로 그리기(Repaint) 도중에는 만들지 않고 다음 Layout 이벤트에서 만든다.
+            if (Event.current.type == EventType.Repaint) return null;
+            var source = Load(resource);
+            if (source == null) return silhouettes[resource] = null;
+
+            float scale = (float)OutlineRes / Mathf.Max(source.width, source.height);
+            int w = Mathf.Max(1, Mathf.RoundToInt(source.width * scale)), h = Mathf.Max(1, Mathf.RoundToInt(source.height * scale));
+            var target = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+            var previous = RenderTexture.active;
+            Graphics.Blit(source, target);
+            RenderTexture.active = target;
+            var small = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            small.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(target);
+            var pixels = small.GetPixels32();
+            Destroy(small);
+
+            // 원 모양으로 OutlinePad만큼 부풀리고 가장자리는 부드럽게 한다.
+            int width = w + OutlinePad * 2, height = h + OutlinePad * 2;
+            var solid = new bool[width * height];
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                    solid[(y + OutlinePad) * width + x + OutlinePad] = pixels[y * w + x].a > 100;
+            var result = new Color32[width * height];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    float nearest = OutlinePad + 1;
+                    for (int dy = -OutlinePad; dy <= OutlinePad && nearest > 0; dy++)
+                    {
+                        int yy = y + dy;
+                        if (yy < 0 || yy >= height) continue;
+                        for (int dx = -OutlinePad; dx <= OutlinePad; dx++)
+                        {
+                            int xx = x + dx;
+                            if (xx < 0 || xx >= width || !solid[yy * width + xx]) continue;
+                            float d = Mathf.Sqrt(dx * dx + dy * dy);
+                            if (d < nearest) nearest = d;
+                        }
+                    }
+                    byte alpha = (byte)(Mathf.Clamp01(OutlinePad + .5f - nearest) * 255);
+                    result[y * width + x] = new Color32(255, 255, 255, alpha);
+                }
+            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+                { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+            texture.SetPixels32(result);
+            texture.Apply(false, true);
+            return silhouettes[resource] = texture;
+        }
+
+        // 비율을 유지해 칸 안에 맞춘 사각형
+        static Rect Fit(Rect rect, Texture texture)
+        {
+            float aspect = (float)texture.width / texture.height;
+            return aspect > rect.width / rect.height
+                ? new Rect(rect.x, rect.y + (rect.height - rect.width / aspect) / 2, rect.width, rect.width / aspect)
+                : new Rect(rect.x + (rect.width - rect.height * aspect) / 2, rect.y, rect.height * aspect, rect.height);
+        }
+
+        static void DrawTexture(Rect rect, Texture texture, bool flip, Color color)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            Color old = GUI.color;
+            GUI.color = color;
+            if (flip) GUI.DrawTextureWithTexCoords(rect, texture, new Rect(1, 0, -1, 1), true);
+            else GUI.DrawTexture(rect, texture, ScaleMode.StretchToFill, true);
+            GUI.color = old;
         }
 
         int UnderMouse(Vector2 mouse, Rect area, int except)
@@ -296,14 +366,33 @@ namespace Cheonmyeongrok
 
         string Name(int species) => species < 12 ? AnimalNames[species] : data.UnitAt(species).name;
 
-        void DrawUnit(Vector2 point, int species, int tier, float hp, bool highlight, bool live)
+        // frame이 투명이 아니면 그림 윤곽을 따라 그 색으로 테두리를 그린다.
+        void DrawUnit(Vector2 point, int species, int tier, float hp, Color frame, bool live)
         {
             Color color = GUI.color;
             if (hp <= 0) GUI.color = new Color(color.r, color.g, color.b, color.a * .35f);
             float size = Size(species, tier);
             var box = UnitBox(point, size);
-            if (highlight) Outline(new Rect(box.x - 2, box.y - 2, box.width + 4, box.height + 4), Gold, 2, 6);
-            if (!Paint(box, ArtPath(species, tier))) Placeholder(box, Name(species).Substring(0, 1), Tones[data.ElementOf(species)]);
+            string path = ArtPath(species, tier);
+            var texture = Load(path);
+            if (texture == null)
+            {
+                if (frame.a > 0) Outline(new Rect(box.x - 3, box.y - 3, box.width + 6, box.height + 6), frame, 3, 8);
+                Placeholder(box, Name(species).Substring(0, 1), Tones[data.ElementOf(species)]);
+            }
+            else
+            {
+                var fit = Fit(box, texture);
+                bool flip = FacesLeft(path);
+                var silhouette = frame.a > 0 ? Silhouette(path) : null;
+                if (silhouette != null)
+                {
+                    float k = fit.width / (silhouette.width - OutlinePad * 2);
+                    var ring = new Rect(fit.x - OutlinePad * k, fit.y - OutlinePad * k, fit.width + OutlinePad * 2 * k, fit.height + OutlinePad * 2 * k);
+                    DrawTexture(ring, silhouette, flip, new Color(frame.r, frame.g, frame.b, frame.a * GUI.color.a));
+                }
+                DrawTexture(fit, texture, flip, GUI.color);
+            }
             GUI.color = color;
             if (tier > 0 || IsSpecial(species))
                 Label(new Rect(point.x + size * .12f, box.y - 6, 44, 14), TierName(species, tier), 10, tier >= 2 ? Gold : Paper);
