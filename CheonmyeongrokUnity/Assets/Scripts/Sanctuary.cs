@@ -10,7 +10,7 @@ namespace Cheonmyeongrok
         const string SaveKey = "Cheonmyeongrok.Unity.Defense.v2";
         const float Width = 1360, Height = 800;
         // 동물 크기: 새끼는 그대로, 성체부터 크게. 삼합·방합 유닛은 3단계.
-        static readonly float[] BasicSizes = { 44, 60, 66, 74 };
+        static readonly float[] BasicSizes = { 44, 60, 68, 76 };
         static readonly float[] SpecialSizes = { 56, 66, 74 };
         static readonly string[] Pillars = { "연주", "월주", "일주", "시주" };
         static readonly string[] Chapters = { "청솔 고개", "붉은 안개길", "달그늘 협곡", "천명 산문" };
@@ -260,7 +260,13 @@ namespace Cheonmyeongrok
         string ArtPath(int species, int tier)
         {
             string id = data.UnitAt(species).id;
-            if (species < 12) return tier == 0 ? "units/" + id + "-cub" : "adults/" + id;
+            if (species < 12)
+            {
+                if (tier == 0) return "units/" + id + "-cub";
+                // 왕 이상은 왕 그림(kings/), 없으면 성체 그림. 영수 전용 그림이 생기기 전까지 영수도 왕 그림을 쓴다.
+                if (tier >= 2 && Load("kings/" + id) != null) return "kings/" + id;
+                return "adults/" + id;
+            }
             return (species < 16 ? "divine/" : species < 20 ? "seasonal/" : "spirits/") + id;
         }
 
@@ -602,11 +608,18 @@ namespace Cheonmyeongrok
             }
         }
 
-        // 그림이 없으면 false를 돌려준다(자리표시 그림을 그리도록).
-        bool Paint(Rect rect, string resource, ScaleMode mode = ScaleMode.ScaleToFit)
+        // Resources/Art 텍스처 캐시. 없는 그림은 null로 기억한다.
+        Texture2D Load(string resource)
         {
             if (!textures.TryGetValue(resource, out var texture))
                 textures[resource] = texture = Resources.Load<Texture2D>("Art/" + resource);
+            return texture;
+        }
+
+        // 그림이 없으면 false를 돌려준다(자리표시 그림을 그리도록).
+        bool Paint(Rect rect, string resource, ScaleMode mode = ScaleMode.ScaleToFit)
+        {
+            var texture = Load(resource);
             if (texture == null) return false;
             if (Event.current.type == EventType.Repaint) GUI.DrawTexture(rect, texture, mode);
             return true;
