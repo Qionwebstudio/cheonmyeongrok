@@ -25,6 +25,7 @@
   "basicGrowth": {"stageStart": [1, 5, 13, 20], "xpPerLevel": [1, 2, 6, 10], "maxLevel": 30, "perLevel": 0.04},
   "specialGrowth": {"stageStart": [1, 5, 9], "xpPerLevel": [1, 2, 4], "maxLevel": 20, "perLevel": 0.04},
   "upgrade": {"cost": [5, 10, 20, 40], "specialCost": [15, 30, 60], "growth": 1.5, "attack": 8, "health": 8},
+  "elementUpgrade": {"cost": 2, "step": 1, "attack": 10, "health": 10},
   "synergy": [0, 0, 8, 14],
   "animals": [
     {"id": "rat","name": "별매듭","role": "원거리","range": 0.3,"hp": 62,"attack": 13,"period": 0.75,"skill": {"name": "별물방울","desc": "별빛 물방울로 적의 이동을 잠시 늦춘다.","slow": 0.3}},

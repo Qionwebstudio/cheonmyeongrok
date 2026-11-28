@@ -107,7 +107,7 @@ namespace Cheonmyeongrok
             GUI.enabled = enabled && !codex && !confirmReset;
             DrawField(new Rect(16, 74, 894, 710));
             float boardBottom = DrawBoard(new Rect(924, 74, 420, 0));
-            float upgradeBottom = DrawUpgrades(new Rect(924, boardBottom + 8, 420, 124));
+            float upgradeBottom = DrawUpgrades(new Rect(924, boardBottom + 8, 420, 164));
             DrawStatus(new Rect(924, upgradeBottom + 8, 420, 784 - upgradeBottom - 8));
             GUI.enabled = enabled;
             if (codex) DrawCodex();
@@ -159,7 +159,7 @@ namespace Cheonmyeongrok
                 var aimed = run.allies.OrderByDescending(a => a.y).FirstOrDefault(a =>
                     UnitBox(new Vector2((float)a.x * area.width, (float)a.y * area.height), Size(a.species, a.tier)).Contains(mouse));
                 if (aimed != null && GUI.enabled)
-                    Tooltip(new Vector2((float)aimed.x * area.width, (float)aimed.y * area.height), area, aimed.species, aimed.tier, aimed.level,
+                    Tooltip(new Vector2((float)aimed.x * area.width, (float)aimed.y * area.height), area, aimed.species, aimed.tier, aimed.lane, aimed.level,
                         0, 0, $"체력 {Mathf.CeilToInt((float)aimed.hp)}/{aimed.maxHp:0}", (int)aimed.attack, data.UnitAt(aimed.species).skill.guard);
             }
             else DrawRoster(area);
@@ -274,7 +274,7 @@ namespace Cheonmyeongrok
             if (info != null)
             {
                 run.StatsOf(info, data, out int health, out int attack, out double guard);
-                Tooltip(At(info, area), area, info.species, info.tier, info.level, info.xp, run.XpNeed(info, data),
+                Tooltip(At(info, area), area, info.species, info.tier, info.lane, info.level, info.xp, run.XpNeed(info, data),
                     $"체력 {health}", attack, guard);
             }
         }
@@ -464,9 +464,9 @@ namespace Cheonmyeongrok
         }
 
         // 능력치 정보 창: 동물 옆에 작게 띄운다. need가 0이면 경험치 줄 대신 최대 레벨(또는 전투 중이면 생략)을 보여준다.
-        void Tooltip(Vector2 point, Rect area, int species, int tier, int level, int xp, int need, string health, int attack, double guard)
+        void Tooltip(Vector2 point, Rect area, int species, int tier, int lane, int level, int xp, int need, string health, int attack, double guard)
         {
-            const float w = 156, h = 84;
+            const float w = 156, h = 100;
             float size = Size(species, tier);
             float x = point.x + size / 2 + 6;
             if (x + w > area.width - 4) x = point.x - size / 2 - 6 - w;
@@ -489,6 +489,12 @@ namespace Cheonmyeongrok
             Label(new Rect(x + 10, y + 41, w - 18, 20), $"<color=#7FD08A>♥</color> {health}", 12, Paper);
             Label(new Rect(x + 10, y + 61, 70, 20), $"<color=#F08070>⚔</color> {attack}", 12, Paper);
             Label(new Rect(x + 82, y + 61, 70, 20), $"<color=#8FB8F0>◈</color> 방어 {guard * 100:0}%", 12, Paper);
+            // 아래 작은 줄: 음양(진영)과 오행 속성
+            int element = data.ElementOf(species);
+            string elementColor = ColorUtility.ToHtmlStringRGB(Color.Lerp(Tones[element], Color.white, .35f));
+            Block(new Rect(x + 10, y + 82, w - 20, 1), new Color(1, 1, 1, .12f));
+            Label(new Rect(x + 10, y + 83, w - 18, 16),
+                $"☯ {(lane == 0 ? "양" : "음")}   ·   <color=#{elementColor}>{"木火土金水"[element]} {"목화토금수"[element]}</color>", 11, Muted);
         }
 
         void Placeholder(Rect box, string glyph, Color tone)
@@ -649,17 +655,43 @@ namespace Cheonmyeongrok
         {
             Fill(r, Panel, 6);
             Label(new Rect(r.x + 12, r.y + 2, 200, 24), "업그레이드", 14, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(r.xMax - 212, r.y + 2, 200, 24),
-                $"단계당 공격·체력 +{data.upgrade.attack}%   <color=#B9A7F2>소울 {run.soul}</color>", 12, Muted, TextAnchor.MiddleRight);
-            float gap = 6, w = (r.width - 24 - gap * 3) / 4, rowHeight = (r.height - 28 - 8 - gap) / 2;
-            // 윗줄: 십이지 새끼·성체·왕·영수 / 아랫줄: 신수(삼합·방합) 1·2·3단계
+            Label(new Rect(r.xMax - 262, r.y + 2, 250, 24),
+                $"<color=#B9A7F2>소울 {run.soul}</color>   <color=#E9C982>정수 {run.essence}</color>", 12, Muted, TextAnchor.MiddleRight);
+            float gap = 6, top = r.y + 24, w = (r.width - 24 - gap * 3) / 4, rowHeight = (r.height - 24 - 8 - gap * 2) / 3;
+            // 1줄: 십이지 새끼·성체·왕·영수(소울) / 2줄: 신수 1·2·3단계(소울) / 3줄: 오행 목화토금수(정수)
             for (int stage = 0; stage < 4; stage++)
-                UpgradeCell(new Rect(r.x + 12 + stage * (w + gap), r.y + 28, w, rowHeight), stage, false);
+                UpgradeCell(new Rect(r.x + 12 + stage * (w + gap), top, w, rowHeight), stage, false);
             for (int stage = 0; stage < 3; stage++)
-                UpgradeCell(new Rect(r.x + 12 + stage * (w + gap), r.y + 28 + rowHeight + gap, w, rowHeight), stage, true);
-            var label = new Rect(r.x + 12 + 3 * (w + gap), r.y + 28 + rowHeight + gap, w, rowHeight);
-            Label(label, "← 신수\n(삼합·방합)", 11, Muted, TextAnchor.MiddleCenter);
+                UpgradeCell(new Rect(r.x + 12 + stage * (w + gap), top + rowHeight + gap, w, rowHeight), stage, true);
+            Label(new Rect(r.x + 12 + 3 * (w + gap), top + rowHeight + gap, w, rowHeight), "← 신수\n(삼합·방합)", 11, Muted, TextAnchor.MiddleCenter);
+            float ew = (r.width - 24 - gap * 4) / 5;
+            for (int element = 0; element < 5; element++)
+                ElementCell(new Rect(r.x + 12 + element * (ew + gap), top + (rowHeight + gap) * 2, ew, rowHeight), element);
             return r.yMax;
+        }
+
+        // 정수 오행 업그레이드 칸
+        void ElementCell(Rect cell, int element)
+        {
+            bool on = GUI.enabled;
+            int cost = run.ElementUpgradeCost(element, data);
+            int done = run.elementUpgrades[element];
+            bool ready = run.Editable && run.essence >= cost;
+            GUI.enabled = on && ready;
+            Color tone = Color.Lerp(Tones[element], Color.white, .25f);
+            Fill(cell, Hover(cell) ? new Color32(44, 64, 62, 255) : new Color32(20, 32, 34, 255), 5);
+            Outline(cell, ready ? tone : new Color(tone.r, tone.g, tone.b, .3f), ready ? 1.5f : 1, 5);
+            Label(new Rect(cell.x, cell.y + 1, cell.width, cell.height / 2), $"{"木火土金水"[element]} {"목화토금수"[element]} +{done}", 12,
+                ready ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(cell.x, cell.y + cell.height / 2 - 1, cell.width, cell.height / 2), $"◆ 정수 {cost}", 11,
+                ready ? Paper : new Color(1, 1, 1, .35f), TextAnchor.MiddleCenter);
+            if (Hit(cell) && run.UpgradeElement(element, data))
+            {
+                Save();
+                done++;
+                Notify($"{"목화토금수"[element]} 오행 업그레이드 +{done}: {"목화토금수"[element]} 동물 공격·체력 +{done * data.elementUpgrade.attack}%", false);
+            }
+            GUI.enabled = on;
         }
 
         void UpgradeCell(Rect cell, int stage, bool special)
@@ -784,9 +816,9 @@ namespace Cheonmyeongrok
                 message = string.Join("  ·  ", run.log);
                 if (run.bounty == Bounty.Active) message = $"현상금 보스 남은 시간 {data.bounty.limit - run.bossTicks * data.tick:0.0}초  ·  " + message;
             }
-            Label(new Rect(x, r.y + 8, w, 62), message, 15, warn ? Warn : Gold, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            Label(new Rect(x, r.y + 6, w, 44), message, 14, warn ? Warn : Gold, TextAnchor.UpperLeft, FontStyle.Normal, true);
 
-            float y = r.y + 76;
+            float y = r.y + 54;
             if (run.Editable)
             {
                 bool on = GUI.enabled;
@@ -796,7 +828,7 @@ namespace Cheonmyeongrok
                     Save(); Notify("토 도깨비를 합성했습니다.", false);
                 }
                 GUI.enabled = on;
-                y += 42;
+                y += 40;
                 if (run.BountyAvailable(data))
                 {
                     if (Click(new Rect(x, y, 176, 34), run.challenge ? "현상금 도전 <b>켜짐</b>" : "현상금 도전 꺼짐")) { run.SetChallenge(!run.challenge, run.difficulty, data); Save(); }
@@ -809,7 +841,7 @@ namespace Cheonmyeongrok
                     int next = Mathf.Max(data.bounty.start, run.nextBounty);
                     Label(new Rect(x, y, w, 34), $"현상금 도전: {next}라운드부터 가능", 14, Muted);
                 }
-                y += 42;
+                y += 40;
             }
 
             var parts = new List<string>();
@@ -818,7 +850,7 @@ namespace Cheonmyeongrok
                 int kinds = run.Kinds(e), bonus = run.SynergyBonus(e, data);
                 if (kinds > 0) parts.Add($"{"목화토금수"[e]} {kinds}종" + (bonus > 0 ? $" <color=#E9C982>+{bonus}%</color>" : ""));
             }
-            Label(new Rect(x, y, w, 56), "오행 편성   " + (parts.Count > 0 ? string.Join("   ", parts) : "-"), 14, Paper, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            Label(new Rect(x, y, w, 48), "오행 편성   " + (parts.Count > 0 ? string.Join("   ", parts) : "-"), 14, Paper, TextAnchor.UpperLeft, FontStyle.Normal, true);
         }
 
         void DrawCodex()

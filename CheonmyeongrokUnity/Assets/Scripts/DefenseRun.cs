@@ -22,6 +22,9 @@ namespace Cheonmyeongrok
         // 소울 업그레이드: 단계(새끼·성체·왕·영수)별 첫 비용 cost, 신수(삼합·방합) 1–3단계 첫 비용 specialCost,
         // 한 번 할 때마다 비용 × growth, 한 번당 공격·체력 +attack%·+health%
         [Serializable] public sealed class UpgradeRule { public int[] cost, specialCost; public double growth; public int attack, health; }
+        // 정수 오행 업그레이드: 첫 비용 cost, 한 번 할 때마다 +step, 한 번당 그 오행 동물 공격·체력 +attack%·+health%
+        [Serializable] public sealed class ElementRule { public int cost, step, attack, health; }
+        public ElementRule elementUpgrade;
 
         // 진영 0(양)·1(음)의 가운데, 2는 음양 구분선(보스 길)
         public double LaneCenter(int lane) => lane >= 2 ? (laneBottom[0] + laneTop[1]) / 2 : (laneTop[lane] + laneBottom[lane]) / 2;
@@ -74,7 +77,7 @@ namespace Cheonmyeongrok
         public int wave = 1, gate, essence, soul, rolls, buff, tickCount, spawned, defeated, leaks, nextId, bossTicks, difficulty = 1, nextBounty;
         public bool challenge;
         public int[] hand;
-        public int[] seen = new int[12], wards = new int[2], upgrades = new int[4], specialUpgrades = new int[3];
+        public int[] seen = new int[12], wards = new int[2], upgrades = new int[4], specialUpgrades = new int[3], elementUpgrades = new int[5];
         public double[] chill = new double[2];
         public List<string> claimed = new List<string>();
         public List<string> log = new List<string>();
@@ -312,6 +315,7 @@ namespace Cheonmyeongrok
         {
             if (upgrades == null || upgrades.Length != 4) upgrades = new int[4];
             if (specialUpgrades == null || specialUpgrades.Length != 3) specialUpgrades = new int[3];
+            if (elementUpgrades == null || elementUpgrades.Length != 5) elementUpgrades = new int[5];
             foreach (var beast in beasts.Where(b => b.level <= 0))
             {
                 var growth = GrowthOf(beast.species, data);
@@ -337,11 +341,12 @@ namespace Cheonmyeongrok
             bool special = IsSpecial(beast.species);
             double level = 1 + growth.perLevel * (beast.level - growth.stageStart[beast.tier]);
             int upgraded = (special ? specialUpgrades : upgrades)[beast.tier];
+            int element = elementUpgrades[data.ElementOf(beast.species)];
             int synergy = beast.species < 12 ? SynergyBonus(BranchElements[beast.species], data) : 0;
             health = Round(unit.hp * (special ? data.specialHealth : data.tierHealth)[beast.tier] * level
-                           * (1 + upgraded * data.upgrade.health / 100d));
+                           * (1 + (upgraded * data.upgrade.health + element * data.elementUpgrade.health) / 100d));
             attack = Round(unit.attack * (special ? data.specialAttack : data.tierAttack)[beast.tier] * level
-                           * (1 + (buff + synergy + upgraded * data.upgrade.attack) / 100d));
+                           * (1 + (buff + synergy + upgraded * data.upgrade.attack + element * data.elementUpgrade.attack) / 100d));
             guard = unit.skill.guard;
         }
 
@@ -358,6 +363,20 @@ namespace Cheonmyeongrok
             if (soul < cost) return false;
             soul -= cost;
             levels[stage]++;
+            return true;
+        }
+
+        // ── 정수 오행 업그레이드: 목화토금수 속성별로 그 오행 동물 전부(십이지·신수·영물)의 공격·체력을 올린다. ──
+        public int ElementUpgradeCost(int element, DefenseData data) =>
+            data.elementUpgrade.cost + data.elementUpgrade.step * elementUpgrades[element];
+
+        public bool UpgradeElement(int element, DefenseData data)
+        {
+            if (!Editable || element < 0 || element >= elementUpgrades.Length) return false;
+            int cost = ElementUpgradeCost(element, data);
+            if (essence < cost) return false;
+            essence -= cost;
+            elementUpgrades[element]++;
             return true;
         }
 
