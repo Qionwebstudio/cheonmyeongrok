@@ -230,30 +230,40 @@ namespace Cheonmyeongrok
         // 진영별 세로 이동량: 양진은 위로, 음진은 아래로, 구분선 위의 보스는 그대로
         float Shift(int lane) => lane == 0 ? -split : lane == 1 ? split : 0;
 
+        // 위아래가 붙는 순간(0.55초) 전장 정가운데에서 노란 전기 스파크가 사방으로 찌릿 튀었다 사라진다(약 0.45초).
         void BossSparks(float t, float y, Rect area)
         {
-            if (t < .55f || t > 1.4f || Event.current.type != EventType.Repaint) return;
-            float fade = 1 - (t - .55f) / .85f;
-            // 붙는 순간 한 번 번쩍
-            if (t < .75f) Block(new Rect(0, 0, area.width, area.height), new Color(.75f, 1, 1, .28f * (1 - (t - .55f) / .2f)));
-            // 번개 두 줄: 매 프레임 모양이 바뀌어 찌릿거린다
-            for (int bolt = 0; bolt < 2; bolt++)
+            const float start = .55f, length = .45f;
+            if (t < start || t > start + length || Event.current.type != EventType.Repaint) return;
+            float p = (t - start) / length, fade = 1 - p;
+            var center = new Vector2(area.width / 2, y);
+            // 가운데 빛 번짐
+            float glowRadius = Mathf.Lerp(14, 46, Mathf.Sqrt(p));
+            Fill(new Rect(center.x - glowRadius, center.y - glowRadius, glowRadius * 2, glowRadius * 2), new Color(1, .86f, .25f, .45f * fade), glowRadius);
+            Fill(new Rect(center.x - 9, center.y - 9, 18, 18), new Color(1, 1, .85f, fade), 9);
+            // 지그재그 스파크 줄기: 매 프레임 모양이 바뀌어 찌릿거린다
+            Color glow = new Color(1, .82f, .2f, .45f * fade), core = new Color(1, .98f, .72f, fade);
+            for (int ray = 0; ray < 9; ray++)
             {
-                var points = new List<Vector2>();
-                for (float x = 0; x <= area.width + 30; x += Random.Range(22f, 46f))
-                    points.Add(new Vector2(x, y + Random.Range(-14f, 14f) * (bolt == 0 ? 1 : .6f)));
-                Color glow = new Color(.35f, .95f, 1, .35f * fade), core = new Color(.92f, 1, 1, .95f * fade);
-                for (int i = 0; i + 1 < points.Count; i++)
+                float angle = ray / 9f * Mathf.PI * 2 + Random.Range(-.25f, .25f);
+                float reach = Mathf.Lerp(18, Random.Range(46f, 82f), Mathf.SmoothStep(0, 1, Mathf.Min(1, p * 2.2f)));
+                var dir = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle) * .7f);
+                var normal = new Vector2(-dir.y, dir.x);
+                var from = center + dir * 6;
+                for (int k = 1; k <= 3; k++)
                 {
-                    Segment(points[i], points[i + 1], 7, glow);
-                    Segment(points[i], points[i + 1], 2, core);
-                    // 가끔 짧은 갈래
-                    if (Random.value < .18f)
-                    {
-                        var tip = points[i] + new Vector2(Random.Range(10f, 26f), Random.Range(-26f, 26f));
-                        Segment(points[i], tip, 1.5f, core);
-                    }
+                    var to = center + dir * (6 + reach * k / 3f) + normal * (k < 3 ? Random.Range(-7f, 7f) : 0);
+                    Segment(from, to, 6, glow);
+                    Segment(from, to, 2, core);
+                    from = to;
                 }
+            }
+            // 튀어 나가는 작은 불꽃
+            for (int i = 0; i < 10; i++)
+            {
+                float angle = Random.value * Mathf.PI * 2, distance = Mathf.Lerp(10, 95, p) * Random.Range(.6f, 1f);
+                var spot = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle) * .7f) * distance;
+                Fill(new Rect(spot.x - 1.5f, spot.y - 1.5f, 3, 3), new Color(1, .9f, .4f, fade), 1.5f);
             }
         }
 
@@ -527,7 +537,11 @@ namespace Cheonmyeongrok
                 // 테두리 우선순위: 합성 대기(받는 쪽 금색, 제물 등급 색) > 합칠 대상(금색) > 마우스 올림(등급 색) > 선택됨(금색)
                 Color frame = b.id == pendingTarget ? Gold : b.id == pendingFodder ? TierColor(b.species, b.tier)
                     : b.id == hover && hoverOk ? Gold : b.id == pointed ? TierColor(b.species, b.tier) : b.id == selected ? Gold : Color.clear;
-                DrawUnit(point, b.species, b.tier, b.level, 1, frame, false);
+                // 소환 연출 중이면 빛기둥·고리를 그리고 동물은 '뿅' 커지며 나타난다.
+                float age = summonFx.TryGetValue(b.id, out float born) ? Time.unscaledTime - born : 9;
+                if (age < 0) continue;
+                if (age < 1.1f) SummonFx(point, b, age);
+                DrawUnit(point, b.species, b.tier, b.level, 1, frame, false, PopScale(age));
                 int need = run.XpNeed(b, data);
                 if (editable && need > 0)
                     Meter(new Rect(point.x - 16, point.y + Size(b.species, b.tier) * .42f + 2, 32, 4), b.xp / (float)need, new Color(.55f, .75f, .95f));
@@ -569,8 +583,10 @@ namespace Cheonmyeongrok
                 var target = run.Find(targetId);
                 var fodder = run.Find(id);
                 // 합칠 수 없는 조합(기본 동물 ↔ 삼합·방합 유닛 등)은 아무 일도 일어나지 않는다.
-                // 합칠 수 있으면 바로 합치지 않고 '합성 / 취소' 창을 띄운다.
-                if (run.CanFeed(target, fodder, data)) { pendingTarget = targetId; pendingFodder = id; }
+                // 합칠 수 있으면 '합성 / 취소' 창을 띄운다. 제물이 새끼(기본 동물)면 묻지 않고 바로 합성한다.
+                if (!run.CanFeed(target, fodder, data)) return;
+                if (fodder.tier == 0 && !IsSpecial(fodder.species)) Merge(targetId, id);
+                else { pendingTarget = targetId; pendingFodder = id; }
                 return;
             }
             if (run.Move(id, mouse.x / area.width, mouse.y / area.height, data)) Save();
@@ -847,11 +863,66 @@ namespace Cheonmyeongrok
         string Name(int species) => species < 12 ? AnimalNames[species] : data.UnitAt(species).name;
 
         // frame이 투명이 아니면 그림 윤곽을 따라 그 색으로 테두리를 그린다.
-        void DrawUnit(Vector2 point, int species, int tier, int level, float hp, Color frame, bool live)
+        // ── 소환 연출: 빛기둥이 내리꽂히고(0~0.25초) 땅에 빛 고리가 퍼지며 반짝이가 오른다(~1.1초). 신수는 금빛으로 더 크게. ──
+        readonly Dictionary<int, float> summonFx = new Dictionary<int, float>();
+
+        static float PopScale(float age)
         {
+            if (age < .2f) return 0;
+            if (age < .38f) return 1.18f * Mathf.SmoothStep(0, 1, (age - .2f) / .18f);
+            if (age < .52f) return Mathf.Lerp(1.18f, 1, (age - .38f) / .14f);
+            return 1;
+        }
+
+        void SummonFx(Vector2 point, Beast b, float age)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            bool special = IsSpecial(b.species);
+            Color tone = special ? Gold : Color.Lerp(Tones[data.ElementOf(b.species)], Color.white, .35f);
+            float size = Size(b.species, b.tier), grand = special ? 1.6f : 1;
+            float ground = point.y + size * .38f;
+            // 빛기둥: 위에서 내려와 땅에 닿은 뒤 가늘어지며 사라진다
+            float drop = Mathf.Clamp01(age / .2f), fade = age < .2f ? 1 : Mathf.Clamp01(1 - (age - .2f) / .55f);
+            if (fade > 0)
+            {
+                float width = size * .55f * grand * (age < .2f ? 1 : Mathf.Lerp(1, .25f, (age - .2f) / .55f));
+                float bottom = Mathf.Lerp(0, ground, drop);
+                Fill(new Rect(point.x - width, 0, width * 2, bottom), new Color(tone.r, tone.g, tone.b, .18f * fade), width);
+                Fill(new Rect(point.x - width * .35f, 0, width * .7f, bottom), new Color(1, 1, 1, .55f * fade), width * .35f);
+            }
+            // 땅에 닿는 순간 번쩍 + 퍼지는 빛 고리 두 겹
+            if (age >= .2f)
+            {
+                float ring = (age - .2f) / .9f;
+                for (int k = 0; k < 2; k++)
+                {
+                    float r = Mathf.Clamp01(ring - k * .15f);
+                    if (r <= 0) continue;
+                    float rx = Mathf.Lerp(size * .2f, size * .95f * grand, r), ry = rx * .32f;
+                    Outline(new Rect(point.x - rx, ground - ry, rx * 2, ry * 2), new Color(tone.r, tone.g, tone.b, (1 - r) * .9f), 2.5f, ry);
+                }
+                if (age < .35f)
+                {
+                    float flash = 1 - (age - .2f) / .15f, fr = size * .55f * grand;
+                    Fill(new Rect(point.x - fr, point.y - fr * .8f, fr * 2, fr * 1.6f), new Color(1, 1, 1, .5f * flash), fr);
+                }
+                // 위로 떠오르는 반짝이(동물마다 정해진 자리)
+                for (int i = 0; i < 7; i++)
+                {
+                    float seed = (b.id * 7 + i) * 12.9898f;
+                    float sx = (Mathf.Sin(seed) * .5f) * size * grand, rise = ring * (40 + 30 * Mathf.Abs(Mathf.Sin(seed * 1.7f)));
+                    float alpha = Mathf.Clamp01(1 - ring) * .9f;
+                    Fill(new Rect(point.x + sx - 2, ground - rise - 2, 4, 4), new Color(tone.r, tone.g, tone.b, alpha), 2);
+                }
+            }
+        }
+
+        void DrawUnit(Vector2 point, int species, int tier, int level, float hp, Color frame, bool live, float scale = 1)
+        {
+            if (scale <= .01f) return;
             Color color = GUI.color;
             if (hp <= 0) GUI.color = new Color(color.r, color.g, color.b, color.a * .35f);
-            float size = Size(species, tier);
+            float size = Size(species, tier) * scale;
             var box = UnitBox(point, size);
             string path = ArtPath(species, tier);
             var texture = Load(path);
@@ -1004,7 +1075,13 @@ namespace Cheonmyeongrok
             var go = new Rect(18, 618, 1094, 80);
             if (prepare && Wide(go, "✧ 명식 확정 · 소환", true))
             {
-                selected = -1; notice = ""; run.Summon(data, Draw); Save();
+                selected = -1; notice = "";
+                int firstId = run.nextId;
+                run.Summon(data, Draw);
+                // 새로 소환된 동물마다 0.18초 간격으로 소환 연출을 건다.
+                float now = Time.unscaledTime, delay = 0;
+                foreach (var b in run.beasts.Where(b => b.id >= firstId)) { summonFx[b.id] = now + delay; delay += .18f; }
+                Save();
             }
             if (run.phase == Phase.Arrange)
             {
