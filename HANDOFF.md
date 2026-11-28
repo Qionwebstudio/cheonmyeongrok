@@ -1,9 +1,12 @@
 # HANDOFF
 
 - 날짜: 2026-11-28
-- 작업한 도구: Claude
-- 한 일: Codex가 분리한 왕 그림 `Art/kings/<동물>.png` 12장을 왕 등급에 연결했다. 영수도 전용 그림이 생기기 전까지 왕 그림을 쓴다. 왕 그림이 없으면 성체 그림으로 대신한다. 크기는 왕 68(성체 60), 영수 76. kings 폴더의 .meta도 커밋했다.
-- 검증: Unity 6000.6.10f1 batchmode로 컴파일과 임포트를 했고 오류는 없었다. 화면은 직접 보지 않았다.
-- 다음 할 일 (Codex): seasonal/deer, swallow, squirrel, fox.png, spirits/dokkaebi.png, enemies/bounty.png를 만든다. 영수 전용 그림이 필요하면 `Art/spirits-tier/` 같은 새 폴더 대신 Claude와 경로를 먼저 정한다.
-- 다음 할 일 (Claude): Editor에서 왕 그림 윤곽(밝은 테두리 잔여)과 크기를 확인한다.
-- 알려진 문제: 왕 그림 일부 윤곽에 원본 배경색 테두리가 남을 수 있다. `kings/`의 합본·왕관 그림은 쓰지 않는다. `adults/` .meta는 아직 커밋하지 않았다.
+- 작업한 도구: Codex
+- 한 일: 루트의 아기 십이지 동물 라인업 수정본.png를 원본으로 새끼 12마리를 분리하고 배경·바닥 그림자를 투명하게 제거했다. 원본 RGB 픽셀은 유지했다.
+- 추가 경로: CheonmyeongrokUnity/Assets/Resources/Art/cubs/
+  - rat.png, ox.png, tiger.png, rabbit.png
+  - dragon.png, snake.png, horse.png, goat.png
+  - monkey.png, rooster.png, dog.png, pig.png
+- 검증: 12장을 어두운 배경에 합성해 형태와 분리 상태를 확인했다.
+- 다음 할 일: Claude가 새끼 등급에 Art/cubs/<동물> 이미지를 연결하고 Unity에서 표시를 확인한다.
+- 알려진 문제: 일부 윤곽에 원본 배경색이 섞인 밝은 가장자리가 남을 수 있다. Unity Editor에서 화면은 확인하지 못했다.
