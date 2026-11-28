@@ -7,16 +7,15 @@ namespace Cheonmyeongrok
     [Serializable] public sealed class DefenseData
     {
         public int waves, gateHp, rerolls, rerollEssence, laneLimit, fuseEssence;
-        public double tick;
-        public double[] tierAttack, tierHealth;
+        public double tick, zoneLeft, zoneRight;
+        public double[] tierAttack, tierHealth, laneTop, laneBottom;
         public int[] xpNeed, fodderXp, synergy;
-        public Position[] positions;
         public Unit[] animals, divine, seasonal, spirits;
         public EnemyTypes enemies;
         public Quest[] quests;
         public BountyRule bounty;
 
-        [Serializable] public sealed class Position { public double x, y; }
+        public double LaneCenter(int lane) => (laneTop[lane] + laneBottom[lane]) / 2;
         [Serializable] public sealed class Unit { public string id, name, role; public int hp, attack, element; public double period; public Skill skill; }
         [Serializable] public sealed class Skill
         {
@@ -53,6 +52,8 @@ namespace Cheonmyeongrok
         // 토 영물 도깨비 = 왕 개 + 성체 소 + 성체 원숭이 + 정수
         public const int Dokkaebi = 20, Dog = 10, Ox = 1, Monkey = 8;
         static readonly int[] LanePattern = { 0, 1, 1, 0, 0 };
+        // 같은 오행의 반대 음양 지지: 子↔亥, 丑↔辰, 寅↔卯, 巳↔午, 未↔戌, 申↔酉
+        static readonly int[] OppositeBranch = { 11, 4, 3, 2, 1, 6, 5, 10, 9, 8, 7, 0 };
 
         public enum Phase { Prepare, Arrange, Fight, Clear, Won, Lost }
         public enum Part { Stem, Branch, All }
@@ -71,14 +72,14 @@ namespace Cheonmyeongrok
         public List<Ally> allies = new List<Ally>();
         public List<Enemy> enemies = new List<Enemy>();
 
-        // 보유 동물. 리스트 순서가 진영 안의 자리 순서다(앞쪽이 먼저).
-        [Serializable] public sealed class Beast { public int id, species, tier, xp, lane; }
+        // 보유 동물. x, y는 전장 비율 좌표이며 소환할 때 진영의 소환 구간 안에서 무작위로 정한다.
+        [Serializable] public sealed class Beast { public int id, species, tier, xp, lane; public double x, y; }
 
         // 전투 중 개체. 전투를 시작할 때 보유 동물로부터 만든다.
         [Serializable] public sealed class Ally
         {
-            public int slot, lane, species, tier, casts, cycle;
-            public double hp, maxHp, attack, period, cooldown;
+            public int lane, species, tier, casts, cycle;
+            public double x, y, hp, maxHp, attack, period, cooldown;
         }
 
         [Serializable] public sealed class Enemy
@@ -108,10 +109,10 @@ namespace Cheonmyeongrok
         public bool FreeRoll(DefenseData data) => rolls < data.rerolls;
         public bool CanRoll(DefenseData data) => phase == Phase.Prepare && (FreeRoll(data) || essence >= data.rerollEssence);
 
-        // column -1이면 행 전체. 천간·지지 리롤은 상대 글자의 음양에 맞는 후보에서 균등 추첨한다.
+        // column -1이면 행 전체, Part.All은 기둥(또는 네 기둥) 전체. 천간·지지 리롤은 상대 글자의 음양에 맞는 후보에서 균등 추첨한다.
         public bool Roll(int column, Part part, DefenseData data, Func<int, int> draw)
         {
-            if (!CanRoll(data) || column < -1 || column >= hand.Length || part == Part.All && column >= 0) return false;
+            if (!CanRoll(data) || column < -1 || column >= hand.Length) return false;
             if (!FreeRoll(data)) essence -= data.rerollEssence;
             for (int i = 0; i < hand.Length; i++)
             {
@@ -126,6 +127,16 @@ namespace Cheonmyeongrok
             }
             rolls++;
             return true;
+        }
+
+        // 음양 전환(무료, 리롤 횟수에 세지 않음): 천간의 음양을 뒤집고 지지를 같은 오행의 반대 음양으로 바꾼다.
+        public bool Flip(int column)
+        {
+            if (phase != Phase.Prepare || column < 0 || column >= hand.Length) return false;
+            int stem = Stem(hand[column]) ^ 1, branch = OppositeBranch[Branch(hand[column])];
+            for (int candidate = stem; candidate < 60; candidate += 10)
+                if (Branch(candidate) == branch) { hand[column] = candidate; return true; }
+            return false;
         }
 
         // 삼합·방합이 있으면 특수 종 번호와 참여 기둥을 돌려준다. 4기둥으로는 둘이 동시에 성립하지 않는다.
@@ -150,10 +161,16 @@ namespace Cheonmyeongrok
         }
 
         // ── 소환 ──
-        public void Summon(DefenseData data)
+        public void Summon(DefenseData data, Func<int, int> draw)
         {
             if (phase != Phase.Prepare) return;
             log.Clear();
+            void Add(int species, int tier, int lane)
+            {
+                var beast = new Beast { id = nextId++, species = species, tier = tier, lane = lane };
+                Place(beast, data, draw);
+                beasts.Add(beast);
+            }
             int special = Combo(out var pillars);
             if (special >= 0)
             {
@@ -194,9 +211,20 @@ namespace Cheonmyeongrok
             phase = Phase.Arrange;
         }
 
-        void Add(int species, int tier, int lane) => beasts.Add(new Beast { id = nextId++, species = species, tier = tier, lane = lane });
+        // 진영의 소환 구간(왼쪽 약 1/3) 안에서 무작위 위치를 정한다.
+        static void Place(Beast beast, DefenseData data, Func<int, int> draw)
+        {
+            beast.x = data.zoneLeft + draw(1001) / 1000.0 * (data.zoneRight - data.zoneLeft);
+            beast.y = data.laneTop[beast.lane] + draw(1001) / 1000.0 * (data.laneBottom[beast.lane] - data.laneTop[beast.lane]);
+        }
 
-        // ── 정비: 육성, 합성, 배치, 현상금 도전 ──
+        // 위치가 없는 예전 저장의 동물에게 위치를 준다.
+        public void EnsurePlaced(DefenseData data, Func<int, int> draw)
+        {
+            foreach (var beast in beasts.Where(b => b.x <= 0)) Place(beast, data, draw);
+        }
+
+        // ── 정비: 육성, 합성, 현상금 도전 ──
         // 제물은 기본 동물(0–11)만, 영수는 제물로 쓸 수 없다. 같은 종 제물은 성체 이상 구간에서 +1 XP.
         public bool Feed(int targetId, int fodderId, DefenseData data)
         {
@@ -231,14 +259,6 @@ namespace Cheonmyeongrok
             dog.species = Dokkaebi;
             dog.xp = 0;
             essence -= data.fuseEssence;
-            return true;
-        }
-
-        public bool Swap(int firstId, int secondId)
-        {
-            int a = beasts.FindIndex(b => b.id == firstId), b2 = beasts.FindIndex(b => b.id == secondId);
-            if (phase != Phase.Arrange || a < 0 || b2 < 0 || beasts[a].lane != beasts[b2].lane) return false;
-            (beasts[a], beasts[b2]) = (beasts[b2], beasts[a]);
             return true;
         }
 
@@ -284,7 +304,7 @@ namespace Cheonmyeongrok
                 int r = rank[b.lane]++;
                 allies.Add(new Ally
                 {
-                    slot = b.lane * data.laneLimit + r, lane = b.lane, species = b.species, tier = b.tier, hp = hp, maxHp = hp,
+                    x = b.x, y = b.y, lane = b.lane, species = b.species, tier = b.tier, hp = hp, maxHp = hp,
                     attack = Round(unit.attack * data.tierAttack[b.tier] * (1 + (buff + synergy) / 100d)),
                     period = unit.period / (1 + haste[b.lane]), cycle = Math.Max(2, 4 - quicken[b.lane]),
                     cooldown = .12 + r % 4 * .05
@@ -346,9 +366,9 @@ namespace Cheonmyeongrok
                     i++;
                     continue;
                 }
-                var defender = allies.Where(a => a.hp > 0 && a.lane == enemy.lane && data.positions[a.slot].x <= enemy.x + .01)
-                    .OrderByDescending(a => data.positions[a.slot].x).FirstOrDefault();
-                double stop = defender == null ? .035 : data.positions[defender.slot].x + .067;
+                var defender = allies.Where(a => a.hp > 0 && a.lane == enemy.lane && a.x <= enemy.x + .01)
+                    .OrderByDescending(a => a.x).FirstOrDefault();
+                double stop = defender == null ? .02 : defender.x + .05;
                 double speed = card.speed * (1 + Math.Min(level, 18) * .010) * (enemy.slowLeft > 0 ? 1 - enemy.slow : 1) * (1 - chill[enemy.lane]);
                 if (enemy.slowLeft > 0) { enemy.slowLeft -= dt; if (enemy.slowLeft <= 0) enemy.slow = 0; }
                 if (enemy.x > stop + .004) enemy.x = Math.Max(stop, enemy.x - speed * dt);
