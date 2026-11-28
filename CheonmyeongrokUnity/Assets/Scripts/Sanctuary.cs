@@ -152,15 +152,32 @@ namespace Cheonmyeongrok
             GUI.BeginGroup(area);
             clipDepth++;
             var r = new Rect(0, 0, area.width, area.height);
-            // 전장 배경: 새 세계 시안 5번 수정 동굴(없으면 예전 배경)
-            if (!Paint(r, "backgrounds/crystal-cave", ScaleMode.ScaleAndCrop)) Paint(r, "battlefield", ScaleMode.ScaleAndCrop);
-            Block(r, new Color(0, .04f, .06f, .12f));
             float divider = (float)data.LaneCenter(Center) * area.height;
-            Block(new Rect(1, divider - 1, area.width - 2, 2), new Color(.92f, .79f, .51f, .45f));
+            // 보스(구분선 위의 적)가 새로 나타나면 등장 연출을 시작한다.
+            var boss = run.phase == Phase.Fight ? run.enemies.FirstOrDefault(e => e.lane == Center) : null;
+            if (boss != null && boss != lastBoss) bossFxStart = Time.unscaledTime;
+            lastBoss = boss;
+            float fx = bossFxStart < 0 ? -1 : Time.unscaledTime - bossFxStart;
+            split = SplitAmount(fx);
+            // 전장 배경: 새 세계 시안 5번 수정 동굴(없으면 예전 배경). 등장 연출 중에는 위아래 반쪽이 벌어진다.
+            string background = Load("backgrounds/crystal-cave") != null ? "backgrounds/crystal-cave" : "battlefield";
+            if (split <= 0) Paint(r, background, ScaleMode.ScaleAndCrop);
+            else
+            {
+                GUI.BeginClip(new Rect(0, 0, r.width, divider));
+                Paint(new Rect(0, -split, r.width, r.height), background, ScaleMode.ScaleAndCrop);
+                GUI.EndClip();
+                GUI.BeginClip(new Rect(0, divider, r.width, r.height - divider));
+                Paint(new Rect(0, -divider + split, r.width, r.height), background, ScaleMode.ScaleAndCrop);
+                GUI.EndClip();
+            }
+            Block(r, new Color(0, .04f, .06f, .12f));
+            // 보스가 전장에 있는 동안은 음양 구분선을 숨긴다.
+            if (boss == null) Block(new Rect(1, divider - 1, area.width - 2, 2), new Color(.92f, .79f, .51f, .45f));
             for (int lane = 0; lane < 2; lane++)
             {
                 int count = run.LaneCount(lane);
-                var tag = new Rect(10, (float)data.laneTop[lane] * area.height - (lane == 0 ? 30 : 20), 92, 24);
+                var tag = new Rect(10, (float)data.laneTop[lane] * area.height - (lane == 0 ? 30 : 20) + Shift(lane), 92, 24);
                 Fill(tag, new Color(.04f, .06f, .09f, .7f), 12);
                 Label(tag, $"{LaneNames[lane]} {count}/{data.laneLimit}", 14, count > data.laneLimit ? Warn : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
@@ -173,7 +190,7 @@ namespace Cheonmyeongrok
                 foreach (var enemy in run.enemies)
                 {
                     float x = (float)enemy.x * area.width;
-                    float y = (float)data.LaneCenter(enemy.lane) * area.height;
+                    float y = (float)data.LaneCenter(enemy.lane) * area.height + Shift(enemy.lane);
                     float size = enemy.lane == Center ? 132 : 92;
                     var box = new Rect(x - size / 2, y - size * .55f, size, size);
                     if (!Paint(box, "enemies/" + enemy.type)) Placeholder(box, enemy.type == "bounty" ? "賞" : "鬼", new Color32(120, 60, 60, 255));
@@ -188,11 +205,66 @@ namespace Cheonmyeongrok
                 if (aimed != null && GUI.enabled) AllyCard(aimed, area);
             }
             else DrawRoster(area);
+            BossSparks(fx, divider, area);
             clipDepth--;
             GUI.EndGroup();
             // 그룹 밖(화면 좌표)에서 그려야 글씨가 선명하다.
             DrawHud(area);
             DrawStats(area);
+        }
+
+        // ── 보스 등장 연출: 위(양진)·아래(음진)가 벌어졌다가(0~0.3초) 잠시 멈춘 뒤 다시 붙고(0.45~0.6초),
+        //    붙는 순간부터 경계를 따라 번개가 찌릿거리며 사라진다(0.55~1.4초). 화면 시간 기준이라 배속과 무관하다. ──
+        Enemy lastBoss;
+        float bossFxStart = -1, split;
+        const float SplitMax = 24;
+
+        static float SplitAmount(float t)
+        {
+            if (t < 0 || t > .6f) return 0;
+            if (t < .3f) return SplitMax * Mathf.SmoothStep(0, 1, t / .3f);
+            if (t < .45f) return SplitMax;
+            return SplitMax * (1 - Mathf.SmoothStep(0, 1, (t - .45f) / .15f));
+        }
+
+        // 진영별 세로 이동량: 양진은 위로, 음진은 아래로, 구분선 위의 보스는 그대로
+        float Shift(int lane) => lane == 0 ? -split : lane == 1 ? split : 0;
+
+        void BossSparks(float t, float y, Rect area)
+        {
+            if (t < .55f || t > 1.4f || Event.current.type != EventType.Repaint) return;
+            float fade = 1 - (t - .55f) / .85f;
+            // 붙는 순간 한 번 번쩍
+            if (t < .75f) Block(new Rect(0, 0, area.width, area.height), new Color(.75f, 1, 1, .28f * (1 - (t - .55f) / .2f)));
+            // 번개 두 줄: 매 프레임 모양이 바뀌어 찌릿거린다
+            for (int bolt = 0; bolt < 2; bolt++)
+            {
+                var points = new List<Vector2>();
+                for (float x = 0; x <= area.width + 30; x += Random.Range(22f, 46f))
+                    points.Add(new Vector2(x, y + Random.Range(-14f, 14f) * (bolt == 0 ? 1 : .6f)));
+                Color glow = new Color(.35f, .95f, 1, .35f * fade), core = new Color(.92f, 1, 1, .95f * fade);
+                for (int i = 0; i + 1 < points.Count; i++)
+                {
+                    Segment(points[i], points[i + 1], 7, glow);
+                    Segment(points[i], points[i + 1], 2, core);
+                    // 가끔 짧은 갈래
+                    if (Random.value < .18f)
+                    {
+                        var tip = points[i] + new Vector2(Random.Range(10f, 26f), Random.Range(-26f, 26f));
+                        Segment(points[i], tip, 1.5f, core);
+                    }
+                }
+            }
+        }
+
+        // a에서 b까지 두께 width의 선(회전한 얇은 사각형)
+        static void Segment(Vector2 a, Vector2 b, float width, Color color)
+        {
+            var d = b - a;
+            Matrix4x4 old = GUI.matrix;
+            GUIUtility.RotateAroundPivot(Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg, a);
+            Block(new Rect(a.x, a.y - width / 2, d.magnitude, width), color);
+            GUI.matrix = old;
         }
 
         // ── 전장 위 정보줄: 성문·소울·정수·처치·보스까지 + 라운드 띠(지난·이번·다음 라운드) ──
@@ -353,7 +425,7 @@ namespace Cheonmyeongrok
         // 전투 중 아군: 근거리는 앞으로 찌르듯 움직이고, 원거리는 투사체를 날린다.
         void DrawAlly(Ally ally, Rect area)
         {
-            var point = new Vector2((float)ally.x * area.width, (float)ally.y * area.height);
+            var point = new Vector2((float)ally.x * area.width, (float)ally.y * area.height + Shift(ally.lane));
             float t = (float)(ally.strike / .25);
             bool melee = ally.range < .15;
             if (melee && t > 0) point.x += 7 * t * (ally.tx >= ally.x ? 1 : -1);
@@ -529,18 +601,18 @@ namespace Cheonmyeongrok
             Label(new Rect(x, y, 120, 20), title, 12, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
             text.fontSize = 12;
             text.fontStyle = FontStyle.Bold;
-            float cx = x + text.CalcSize(new GUIContent(title)).x + 5, cy = y + 3;
+            float cx = x + text.CalcSize(new GUIContent(title)).x + 4, cy = y + 5;
             bool yang = lane == 0;
-            Chip(new Rect(cx, cy, 15, 15), yang ? "양" : "음", yang ? Color.white : Color.black, yang ? Color.black : Color.white);
+            Chip(new Rect(cx, cy, 11, 11), yang ? "양" : "음", yang ? Color.white : Color.black, yang ? Color.black : Color.white);
             int element = data.ElementOf(species);
-            Chip(new Rect(cx + 18, cy, 15, 15), "목화토금수"[element].ToString(), TileTones[element], Color.white);
+            Chip(new Rect(cx + 13, cy, 11, 11), "목화토금수"[element].ToString(), TileTones[element], Color.white);
         }
 
         void Chip(Rect r, string glyph, Color fill, Color ink)
         {
-            Fill(r, fill, 3);
-            Outline(r, new Color(.5f, .5f, .5f, .6f), 1, 3);
-            Label(r, glyph, 10, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Fill(r, fill, 2);
+            Outline(r, new Color(.5f, .5f, .5f, .6f), 1, 2);
+            Label(r, glyph, 8, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
         static string Delta(int amount) => amount > 0 ? $"  <color=#8EE07A>+{amount}</color>" : "";
