@@ -291,6 +291,12 @@ namespace Cheonmyeongrok
         Texture2D wheel;
         readonly int[] wheelCounts = { -1, -1, -1, -1, -1 };
 
+        // 룰렛 원만 작게 둔다. 누르면 옆에 오행별 %가 열리고, 다시 누르면 닫힌다.
+        bool showWheelInfo;
+        const float WheelDiameter = 76;
+
+        Rect WheelRect(Rect area) => new Rect(area.xMax - 12 - WheelDiameter, area.yMax - 12 - WheelDiameter, WheelDiameter, WheelDiameter);
+
         void DrawElementWheel(Rect area)
         {
             var counts = run.summoned;
@@ -298,40 +304,35 @@ namespace Cheonmyeongrok
             int total = 0, top = 0;
             for (int i = 0; i < 5; i++) { total += counts[i]; if (counts[i] > counts[top]) top = i; }
 
-            var panel = new Rect(area.xMax - 196, area.yMax - 222, 186, 212);
-            Fill(panel, new Color(.05f, .07f, .10f, .82f), 12);
-            Outline(panel, new Color(.92f, .79f, .51f, .35f), 1.5f, 12);
-            Label(new Rect(panel.x + 12, panel.y + 4, 120, 22), "소환 오행", 13, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(panel.xMax - 82, panel.y + 4, 70, 22), $"{total}마리", 12, Muted, TextAnchor.MiddleRight);
-
-            const float d = 164;
-            var disc = new Rect(panel.center.x - d / 2, panel.y + 32, d, d);
+            var disc = WheelRect(area);
             if (Event.current.type == EventType.Repaint) GUI.DrawTexture(disc, ElementWheel(counts), ScaleMode.StretchToFill, true);
             var center = disc.center;
-            float radius = d / 2;
+            float radius = WheelDiameter / 2;
+            if (total > 0)
+            {
+                // 바늘: 가장 많이 소환한 오행 칸을 가리킨다.
+                float needle = (top + .5f) / 5 * Mathf.PI * 2;
+                var tip = center + new Vector2(Mathf.Sin(needle), -Mathf.Cos(needle)) * radius * .88f;
+                Segment(center, tip, 4, Ink);
+                Segment(center, tip, 2, Gold);
+                Fill(new Rect(center.x - 7, center.y - 7, 14, 14), Gold, 7);
+                Outline(new Rect(center.x - 7, center.y - 7, 14, 14), Ink, 2, 7);
+            }
+            if (Hit(disc)) showWheelInfo = !showWheelInfo;
+            if (!showWheelInfo) return;
+
+            // 오행별 비율 목록(룰렛 왼쪽)
+            var info = new Rect(disc.x - 96, disc.yMax - 118, 88, 118);
+            Fill(info, new Color(.05f, .07f, .10f, .92f), 8);
+            Outline(info, new Color(.92f, .79f, .51f, .35f), 1.5f, 8);
             for (int i = 0; i < 5; i++)
             {
-                // 칸 가운데 각도(위쪽부터 시계 방향)
-                float angle = (i + .5f) / 5 * Mathf.PI * 2;
-                var dir = new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle));
-                var at = center + dir * radius * .7f;
-                int percent = total == 0 ? 0 : Mathf.RoundToInt(counts[i] * 100f / total);
-                Label(new Rect(at.x - 26, at.y - 17, 52, 18), ElementNames[i].ToString(), 13, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-                Label(new Rect(at.x - 26, at.y - 1, 52, 18), total == 0 ? "-" : percent + "%", 12, i == top && total > 0 ? Gold : Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+                var row = new Rect(info.x + 10, info.y + 6 + i * 21.5f, info.width - 20, 20);
+                Fill(new Rect(row.x, row.y + 5, 10, 10), Tones[i], 2);
+                string value = total == 0 ? "-" : Mathf.RoundToInt(counts[i] * 100f / total) + "%";
+                Label(new Rect(row.x + 16, row.y, 20, row.height), ElementNames[i].ToString(), 12, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Label(new Rect(row.x + 30, row.y, row.width - 30, row.height), value, 12, i == top && total > 0 ? Gold : Paper, TextAnchor.MiddleRight, FontStyle.Bold);
             }
-            if (total == 0)
-            {
-                Label(new Rect(center.x - 30, center.y - 12, 60, 24), "소환 전", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-                return;
-            }
-            // 바늘: 가장 많이 소환한 오행 칸을 가리킨다.
-            float needle = (top + .5f) / 5 * Mathf.PI * 2;
-            var tip = center + new Vector2(Mathf.Sin(needle), -Mathf.Cos(needle)) * radius * .9f;
-            Segment(center, tip, 5, Ink);
-            Segment(center, tip, 3, Gold);
-            Fill(new Rect(center.x - 22, center.y - 22, 44, 44), new Color(.05f, .07f, .10f, .95f), 22);
-            Outline(new Rect(center.x - 22, center.y - 22, 44, 44), Tones[top], 2.5f, 22);
-            Label(new Rect(center.x - 22, center.y - 22, 44, 44), ElementNames[top].ToString(), 20, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
         // 룰렛 판 그림. 소환 수가 바뀔 때만 다시 만든다(매 프레임 만들지 않음).
@@ -345,7 +346,7 @@ namespace Cheonmyeongrok
 
             int most = Mathf.Max(1, counts.Max());
             var fill = new float[5];
-            const float hole = .26f;
+            const float hole = .18f;
             // 넓이가 비율에 맞도록 반지름은 제곱근으로 정한다.
             for (int i = 0; i < 5; i++) fill[i] = hole + (1 - hole) * Mathf.Sqrt(counts[i] / (float)most);
             var pixels = new Color32[WheelSize * WheelSize];
@@ -364,7 +365,7 @@ namespace Cheonmyeongrok
                 Color color = r <= fill[seg] && counts[seg] > 0 ? Color.Lerp(tone, Color.white, .12f) : new Color(tone.r * .32f, tone.g * .32f, tone.b * .32f, 1);
                 // 칸 경계선과 바깥 테두리
                 float edge = Mathf.Min(angle - seg * step, (seg + 1) * step - angle) * r * half;
-                if (edge < 1.6f || r > .955f) color = ink;
+                if (edge < 2.4f || r > .94f) color = ink;   // 작게 줄여 그리므로 선을 조금 굵게
                 float alpha = Mathf.Clamp01((1 - r) * half);   // 바깥 가장자리를 부드럽게
                 pixels[py * WheelSize + px] = new Color(color.r, color.g, color.b, alpha);
             }
@@ -611,7 +612,8 @@ namespace Cheonmyeongrok
         {
             var screen = mouse + area.position;
             return StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
-                || CombosButton(area).Contains(screen) || showCombos && CombosPanel(area).Contains(screen);
+                || CombosButton(area).Contains(screen) || showCombos && CombosPanel(area).Contains(screen)
+                || WheelRect(area).Contains(screen);
         }
 
         static void StatBar(Rect r, float ratio, Color color)
