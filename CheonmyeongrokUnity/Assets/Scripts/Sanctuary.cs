@@ -284,12 +284,15 @@ namespace Cheonmyeongrok
             return y;
         }
 
-        // ── 소환 오행 룰렛: 전장 오른쪽 아래. 판을 목화토금수 5칸으로 나누고,
-        //    칸마다 지금까지 소환한 비율만큼 안쪽부터 색이 차오른다(가장 많은 오행이 꽉 참). 바늘은 가장 많은 오행을 가리킨다. ──
+        // ── 소환 오행 룰렛: 전장 오른쪽 아래. 위쪽부터 시계 방향으로 목화토금수 칸을 두고,
+        //    칸의 넓이가 지금까지 소환한 비율과 같다. 비율이 바뀌면 구분선이 부드럽게 움직여 넓이가 늘고 준다.
+        //    소환 전에는 다섯 칸을 똑같이 어둡게 그린다. 바늘은 가장 많은 오행을 가리킨다. ──
         const string ElementNames = "목화토금수";
-        const int WheelSize = 256;
+        const int WheelSize = 128;   // 화면에는 76px로 그리므로 128이면 충분(움직이는 동안 매 프레임 다시 그리므로 작게)
         Texture2D wheel;
-        readonly int[] wheelCounts = { -1, -1, -1, -1, -1 };
+        float[] wheelShown;                                   // 지금 화면에 그린 비율(목표 비율로 다가간다)
+        readonly float[] wheelBuilt = { -1, -1, -1, -1, -1 };  // 텍스처를 만든 비율
+        bool wheelBuiltEmpty;
 
         // 룰렛 원만 작게 둔다. 누르면 옆에 오행별 %가 열리고, 다시 누르면 닫힌다.
         bool showWheelInfo;
@@ -304,14 +307,28 @@ namespace Cheonmyeongrok
             int total = 0, top = 0;
             for (int i = 0; i < 5; i++) { total += counts[i]; if (counts[i] > counts[top]) top = i; }
 
+            // 목표 비율(소환 전이면 똑같이 5등분)로 보이는 비율을 부드럽게 옮긴다.
+            if (wheelShown == null) { wheelShown = new float[5]; for (int i = 0; i < 5; i++) wheelShown[i] = total == 0 ? .2f : counts[i] / (float)total; }
+            if (Event.current.type == EventType.Repaint)
+            {
+                float k = 1 - Mathf.Exp(-Time.unscaledDeltaTime * 5);
+                for (int i = 0; i < 5; i++)
+                {
+                    float goal = total == 0 ? .2f : counts[i] / (float)total;
+                    wheelShown[i] = Mathf.Abs(goal - wheelShown[i]) < .002f ? goal : Mathf.Lerp(wheelShown[i], goal, k);
+                }
+            }
+
             var disc = WheelRect(area);
-            if (Event.current.type == EventType.Repaint) GUI.DrawTexture(disc, ElementWheel(counts), ScaleMode.StretchToFill, true);
+            if (Event.current.type == EventType.Repaint) GUI.DrawTexture(disc, ElementWheel(wheelShown, total == 0), ScaleMode.StretchToFill, true);
             var center = disc.center;
             float radius = WheelDiameter / 2;
             if (total > 0)
             {
-                // 바늘: 가장 많이 소환한 오행 칸을 가리킨다.
-                float needle = (top + .5f) / 5 * Mathf.PI * 2;
+                // 바늘: 가장 많이 소환한 오행 칸의 가운데를 가리킨다.
+                float before = 0;
+                for (int i = 0; i < top; i++) before += wheelShown[i];
+                float needle = (before + wheelShown[top] / 2) * Mathf.PI * 2;
                 var tip = center + new Vector2(Mathf.Sin(needle), -Mathf.Cos(needle)) * radius * .88f;
                 Segment(center, tip, 4, Ink);
                 Segment(center, tip, 2, Gold);
@@ -335,22 +352,30 @@ namespace Cheonmyeongrok
             }
         }
 
-        // 룰렛 판 그림. 소환 수가 바뀔 때만 다시 만든다(매 프레임 만들지 않음).
-        Texture2D ElementWheel(int[] counts)
-        {
-            bool same = wheel != null;
-            for (int i = 0; i < 5 && same; i++) same = wheelCounts[i] == counts[i];
-            if (same) return wheel;
-            for (int i = 0; i < 5; i++) wheelCounts[i] = counts[i];
-            if (wheel == null) wheel = new Texture2D(WheelSize, WheelSize, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        // 룰렛 판 그림. 비율이 바뀌었을 때만 다시 만든다(구분선이 움직이는 동안만 매 프레임).
+        Color32[] wheelPixels;
+        readonly float[] wheelEdges = new float[6];
 
-            int most = Mathf.Max(1, counts.Max());
-            var fill = new float[5];
-            const float hole = .18f;
-            // 넓이가 비율에 맞도록 반지름은 제곱근으로 정한다.
-            for (int i = 0; i < 5; i++) fill[i] = hole + (1 - hole) * Mathf.Sqrt(counts[i] / (float)most);
-            var pixels = new Color32[WheelSize * WheelSize];
-            float half = WheelSize / 2f, step = Mathf.PI * 2 / 5;
+        Texture2D ElementWheel(float[] shares, bool empty)
+        {
+            bool same = wheel != null && wheelBuiltEmpty == empty;
+            for (int i = 0; i < 5 && same; i++) same = wheelBuilt[i] == shares[i];
+            if (same) return wheel;
+            for (int i = 0; i < 5; i++) wheelBuilt[i] = shares[i];
+            wheelBuiltEmpty = empty;
+            if (wheel == null) wheel = new Texture2D(WheelSize, WheelSize, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            if (wheelPixels == null) wheelPixels = new Color32[WheelSize * WheelSize];
+            var pixels = wheelPixels;
+
+            // 칸 경계 각도(위쪽 0에서 시계 방향, 라디안)
+            float sum = 0;
+            for (int i = 0; i < 5; i++) sum += shares[i];
+            sum = Mathf.Max(sum, 1e-4f);
+            wheelEdges[0] = 0;
+            for (int i = 0; i < 5; i++) wheelEdges[i + 1] = wheelEdges[i] + shares[i] / sum * Mathf.PI * 2;
+            wheelEdges[5] = Mathf.PI * 2;
+
+            float half = WheelSize / 2f;
             Color ink = Ink;
             for (int py = 0; py < WheelSize; py++)
             for (int px = 0; px < WheelSize; px++)
@@ -360,12 +385,13 @@ namespace Cheonmyeongrok
                 if (r > 1) { pixels[py * WheelSize + px] = new Color32(0, 0, 0, 0); continue; }
                 float angle = Mathf.Atan2(dx, dy);
                 if (angle < 0) angle += Mathf.PI * 2;
-                int seg = Mathf.Min(4, (int)(angle / step));
+                int seg = 4;
+                while (seg > 0 && angle < wheelEdges[seg]) seg--;
                 Color tone = Tones[seg];
-                Color color = r <= fill[seg] && counts[seg] > 0 ? Color.Lerp(tone, Color.white, .12f) : new Color(tone.r * .32f, tone.g * .32f, tone.b * .32f, 1);
-                // 칸 경계선과 바깥 테두리
-                float edge = Mathf.Min(angle - seg * step, (seg + 1) * step - angle) * r * half;
-                if (edge < 2.4f || r > .94f) color = ink;   // 작게 줄여 그리므로 선을 조금 굵게
+                Color color = empty ? new Color(tone.r * .35f, tone.g * .35f, tone.b * .35f, 1) : Color.Lerp(tone, Color.white, .12f);
+                // 구분선(넓이가 0인 칸은 선 하나로 겹친다)과 바깥 테두리
+                float edge = Mathf.Min(angle - wheelEdges[seg], wheelEdges[seg + 1] - angle) * r * half;
+                if (edge < 1.2f || r > .92f) color = ink;
                 float alpha = Mathf.Clamp01((1 - r) * half);   // 바깥 가장자리를 부드럽게
                 pixels[py * WheelSize + px] = new Color(color.r, color.g, color.b, alpha);
             }
