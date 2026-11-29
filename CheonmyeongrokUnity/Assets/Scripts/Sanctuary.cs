@@ -466,7 +466,7 @@ namespace Cheonmyeongrok
             float t = (float)(ally.strike / .25);
             bool melee = ally.range < .15;
             if (melee && t > 0) point.x += 7 * t * (ally.tx >= ally.x ? 1 : -1);
-            DrawUnit(point, ally.species, ally.tier, ally.level, (float)(ally.hp / ally.maxHp), Color.clear, true);
+            DrawUnit(point, ally.species, ally.tier, ally.level, (float)(ally.hp / ally.maxHp), Color.clear, true, 1, t > 0 ? 1 - t : -1);
             if (!melee && t > 0 && ally.hp > 0)
             {
                 var to = new Vector2((float)ally.tx * area.width, (float)ally.ty * area.height);
@@ -921,7 +921,8 @@ namespace Cheonmyeongrok
             }
         }
 
-        void DrawUnit(Vector2 point, int species, int tier, int level, float hp, Color frame, bool live, float scale = 1)
+        // attack: 공격 연출 진행도(0~1). 0 이상이고 그 동물의 공격 모션 그림이 있으면 정지 그림 대신 모션 프레임을 그린다.
+        void DrawUnit(Vector2 point, int species, int tier, int level, float hp, Color frame, bool live, float scale = 1, float attack = -1)
         {
             if (scale <= .01f) return;
             Color color = GUI.color;
@@ -946,11 +947,47 @@ namespace Cheonmyeongrok
                     var ring = new Rect(fit.x - OutlinePad * k, fit.y - OutlinePad * k, fit.width + OutlinePad * 2 * k, fit.height + OutlinePad * 2 * k);
                     DrawTexture(ring, silhouette, flip, new Color(frame.r, frame.g, frame.b, frame.a * GUI.color.a));
                 }
-                DrawTexture(fit, texture, flip, GUI.color);
+                if (attack < 0 || !DrawMotion(path, fit, texture, attack)) DrawTexture(fit, texture, flip, GUI.color);
             }
             GUI.color = color;
             Label(new Rect(point.x + size * .12f, box.y - 6, 44, 14), "Lv" + level, 10, TierColor(species, tier), TextAnchor.MiddleLeft, FontStyle.Bold);
             if (live) Meter(new Rect(point.x - 16, box.yMax + 2, 32, 4), hp, new Color(.40f, .82f, .48f));
+        }
+
+        // ── 공격 모션: Art/motions/<동물id>-<단계>-attack-<번호>.png ──
+        // 모션 그림은 정지 그림과 같은 배율(픽셀 크기)로 그려져 있고, 오른쪽(적 방향)을 본다.
+        // 정지 그림과 모션 그림의 발 중앙·발바닥 위치(그림 픽셀 좌표, 정지 그림은 좌우 반전 후)를 맞춰 그린다.
+        sealed class Motion
+        {
+            public string[] frames;     // 순서대로 재생할 프레임 그림
+            public Vector2 baseFoot;    // 정지 그림(반전 후)의 발 위치
+            public Vector2 frameFoot;   // 모션 프레임의 발 위치
+        }
+
+        // 키는 정지 그림 경로. 새 모션을 추가하면 여기에 한 줄 넣는다.
+        static readonly Dictionary<string, Motion> Motions = new Dictionary<string, Motion>
+        {
+            // 호랑이왕: 2번 들어올림 → 4번 금빛 내려치기 (1·3번은 쓰지 않음)
+            ["kings/tiger"] = new Motion
+            {
+                frames = new[] { "motions/tiger-king-attack-2", "motions/tiger-king-attack-4" },
+                baseFoot = new Vector2(204.5f, 323), frameFoot = new Vector2(200, 405),
+            },
+        };
+
+        // 프레임 비율: 앞 40%는 들어올림처럼 준비 동작, 나머지는 타격 동작에 쓴다(프레임이 2장일 때).
+        bool DrawMotion(string path, Rect fit, Texture still, float progress)
+        {
+            if (!Motions.TryGetValue(path, out var motion)) return false;
+            int count = motion.frames.Length;
+            int index = count == 2 ? (progress < .4f ? 0 : 1) : Mathf.Min(count - 1, (int)(progress * count));
+            var texture = Load(motion.frames[index]);
+            if (texture == null) return false;
+            float k = fit.width / still.width;
+            float footX = fit.x + motion.baseFoot.x * k, footY = fit.y + motion.baseFoot.y * k;
+            var rect = new Rect(footX - motion.frameFoot.x * k, footY - motion.frameFoot.y * k, texture.width * k, texture.height * k);
+            DrawTexture(rect, texture, false, GUI.color);
+            return true;
         }
 
         void Placeholder(Rect box, string glyph, Color tone)
