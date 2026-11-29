@@ -1,13 +1,13 @@
 # HANDOFF
 
 - 날짜: 2026-11-29
-- 작업한 도구: Claude
-- 한 일
-  - 명식판 정리: 공명 줄·소환 예정·큰 버튼·정보 줄을 없애고 기둥 칸만 남김(화면 폭 400, 높이 약 180). 명식판 오른쪽에 동그란 '소환' 버튼(전투 중엔 멈춤·배속 동그라미).
-  - 라운드 시작: 정비 단계에 전장 오른쪽(몬스터 입구, 구분선 높이)에 원 안의 해골 버튼. 진영 마리 수 초과면 눌러도 아무 일 없음. 방어 성공 뒤 1.5초 후 자동으로 다음 라운드 명식.
-  - 진영 세로 범위 양 0.22–0.38, 음 0.46–0.62. 동물 크기 새끼 68·성체 98·왕 124·영수 138.
-  - 앞서: 전장 전체 화면 + 명식판 옆 버튼(업그레이드·현상금·영물 합성·오행 편성), 오행 룰렛(비율 넓이·한자), 숨쉬기, 진화·성체 이상 소환 시 등급 색 빛기둥, 호랑이왕 공격 모션.
-- 검증: Unity 내장 dotnet 컴파일 오류 0개. Unity 화면은 확인하지 못했다.
-- 다음 할 일 (Claude): 화면 확인 뒤 배치·크기 조정.
-- 다음 할 일 (Codex): `ArtConcepts/2026-11-29_십이지속성디자인/zodiac-elemental-sheet.png`(십이지 속성 디자인 합본) 사용자 확인 대기. 확정되면 개별 투명 PNG로 분리.
-- 알려진 문제: 동물이 커져 진영 안에서 겹칠 수 있다. Android 빌드 모듈 미설치.
+- 작업한 도구: Codex · 내장 image_gen 배경 제거 + System.Drawing 개별 분리
+- 한 일: 사용자 확정 영수 12종을 배경·칸 테두리 없이 개별 투명 PNG로 분리했다. 별자리·달·잎·불꽃·구름·수정·물결 등 장식은 유지했다.
+- 최종본 위치: ArtConcepts/references/ (사용자 지정)
+- 파일: rat-spirit.png, ox-spirit.png, tiger-spirit.png, rabbit-spirit.png, dragon-spirit.png, snake-spirit.png
+- 파일: horse-spirit.png, goat-spirit.png, monkey-spirit.png, rooster-spirit.png, dog-spirit.png, pig-spirit.png
+- 규격: 각 400×384 RGBA 투명 PNG, 투명 여백 포함. 알파 채널 및 회색 배경 합성으로 확인했다.
+- 기준 합본: ArtConcepts/references/zodiac-spirit-sheet.png (승인된 배경 있는 원본 합본)
+- 보관: ArtConcepts/2026-11-29_십이지속성디자인/zodiac-spirit-transparent-sheet.png, zodiac-spirit-cutout-preview.png
+- 다음 할 일: Claude가 필요 시 게임용 폴더에 복사해 영수 등급으로 연결한다. 이번에는 사용자 지정 references에만 저장했다.
+- 알려진 문제: 생성형 배경 제거로 미세 문양 차이가 있을 수 있다. Unity 화면은 확인하지 못했다.
