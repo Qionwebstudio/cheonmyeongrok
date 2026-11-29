@@ -20,7 +20,7 @@ namespace Cheonmyeongrok
         // 레벨 성장: stageStart[i] 레벨에 i단계로 진화, xpPerLevel[i]는 그 단계에서 한 레벨에 필요한 경험치, perLevel은 단계 안 레벨당 능력치 증가율
         [Serializable] public sealed class Growth { public int[] stageStart, xpPerLevel; public int maxLevel; public double perLevel; }
         // 소울 업그레이드: 단계(새끼·성체·왕·영수)별 첫 비용 cost, 신수(삼합·방합) 1–3단계 첫 비용 specialCost,
-        // 한 번 할 때마다 비용 × growth, 한 번당 공격·체력 +attack%·+health%
+        // 한 번 할 때마다 비용 + 첫 비용 × growth, 한 번당 공격·체력 +attack%·+health%
         [Serializable] public sealed class UpgradeRule { public int[] cost, specialCost; public double growth; public int attack, health; }
         // 정수 오행 업그레이드: 첫 비용 cost, 한 번 할 때마다 +step, 한 번당 그 오행 동물 공격·체력 +attack%·+health%
         [Serializable] public sealed class ElementRule { public int cost, step, attack, health; }
@@ -375,6 +375,8 @@ namespace Cheonmyeongrok
             if (upgrades == null || upgrades.Length != 4) upgrades = new int[4];
             if (specialUpgrades == null || specialUpgrades.Length != 3) specialUpgrades = new int[3];
             if (elementUpgrades == null || elementUpgrades.Length != 5) elementUpgrades = new int[5];
+            // 레벨당 경험치가 줄었을 때 남는 경험치를 레벨로 바꾼다(진화 레벨에 닿으면 진화).
+            foreach (var b in beasts) GainXp(b, 0, data);
             // 보스별 쿨타임이 없던 예전 저장은 예전 공통 대기 라운드로 채운다.
             if (bountyReady == null || bountyReady.Length != data.bounty.hp.Length)
                 bountyReady = Enumerable.Repeat(Math.Max(data.bounty.start, nextBounty), data.bounty.hp.Length).ToArray();
@@ -434,9 +436,10 @@ namespace Cheonmyeongrok
         }
 
         // ── 소울 업그레이드: 기본 동물은 새끼·성체·왕·영수, 신수(삼합·방합)는 1–3단계별로 공격·체력을 올린다. 할 때마다 비용이 늘어난다. ──
+        // 비용은 할 때마다 첫 비용 × growth씩 일정하게 늘어난다(곱으로 불어나지 않게 해 수입이 일정하면 구매 간격도 일정하다).
         public int UpgradeCost(int stage, bool special, DefenseData data) =>
             Round((special ? data.upgrade.specialCost : data.upgrade.cost)[stage]
-                  * Math.Pow(data.upgrade.growth, (special ? specialUpgrades : upgrades)[stage]));
+                  * (1 + data.upgrade.growth * (special ? specialUpgrades : upgrades)[stage]));
 
         public bool Upgrade(int stage, bool special, DefenseData data)
         {
