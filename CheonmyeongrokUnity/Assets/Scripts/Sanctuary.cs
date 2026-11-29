@@ -157,16 +157,21 @@ namespace Cheonmyeongrok
         // 오른쪽 위(전투 통계 버튼 왼쪽): 디자인 전환 · 도감 · 새 원정
         static readonly Rect[] TopRects = { new Rect(1202, 8, 96, 40), new Rect(1128, 8, 66, 40), new Rect(1032, 8, 88, 40) };
 
-        // 명식판 왼쪽 아이콘 버튼: 위 업그레이드(네모 안 위 화살표), 아래 현상금 보스(해골).
+        // 명식판 왼쪽 아이콘 버튼(좌우로 나란히, 아래쪽 맞춤): 업그레이드(굵은 위 화살표), 현상금 보스(해골과 엇갈린 뼈).
         // 누르면 명식판 위로 칸이 열린다(한 번에 하나). 쓸 수 있는 것이 있으면 금색 점.
         enum Dock { None, Upgrade, Bounty }
         Dock dock;
         const float DockSize = 58, DockGap = 10;
+        // 현상금 보스를 지금 도전할 수 없을 때 아이콘 바로 위에 잠깐(1초) 뜨는 안내
+        string dockToast = "";
+        float dockToastAt = -9;
+        const float ToastTime = 1f;
 
         static Rect DockButton(Dock d)
         {
-            float top = BoardRect.center.y - DockSize - DockGap / 2;
-            return new Rect(BoardRect.x - 14 - DockSize, d == Dock.Upgrade ? top : top + DockSize + DockGap, DockSize, DockSize);
+            float x = BoardRect.x - 14 - DockSize;
+            if (d == Dock.Upgrade) x -= DockSize + DockGap;
+            return new Rect(x, BoardRect.yMax - DockSize, DockSize, DockSize);
         }
 
         // 열린 칸: 명식판 위 가운데(안내 줄보다 위). 왼쪽 아래 진영의 동물을 가리지 않게 한다.
@@ -180,17 +185,86 @@ namespace Cheonmyeongrok
         {
             bool upgradeReady = run.Editable && (run.soul >= Enumerable.Range(0, 4).Min(i => run.UpgradeCost(i, false, data)) || run.essence >= run.ElementUpgradeCost(0, data));
             var up = DockIcon(Dock.Upgrade, upgradeReady);
-            // 네모 안 위 화살표
-            Outline(new Rect(up.x + 14, up.y + 14, up.width - 28, up.height - 28), dock == Dock.Upgrade ? Gold : Cream, 2.5f, 5);
-            Label(new Rect(up.x, up.y - 1, up.width, up.height), "↑", 26, dock == Dock.Upgrade ? Gold : Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-            var skull = DockIcon(Dock.Bounty, run.Editable && run.BountyAvailable(data));
-            Label(skull, "☠", 30, run.challenge ? Gold : dock == Dock.Bounty ? Gold : Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-            if (run.challenge) Label(new Rect(skull.x, skull.yMax - 18, skull.width - 6, 16), run.difficulty.ToString(), 11, Gold, TextAnchor.MiddleRight, FontStyle.Bold);
+            UpArrow(up.center, dock == Dock.Upgrade ? Gold : Cream);
+            bool canBounty = run.Editable && run.BountyAvailable(data);
+            var skull = DockIcon(Dock.Bounty, canBounty);
+            SkullAndBones(skull.center, run.challenge || dock == Dock.Bounty ? Gold : Cream);
+            if (run.challenge) Label(new Rect(skull.x, skull.yMax - 18, skull.width - 5, 16), run.difficulty.ToString(), 12, Gold, TextAnchor.MiddleRight, FontStyle.Bold);
+            // 지금 도전할 수 없으면 칸을 열지 않고 아이콘 위에 이유를 1초 보여 준다.
+            if (dock == Dock.Bounty && !canBounty)
+            {
+                int next = Mathf.Max(data.bounty.start, run.nextBounty);
+                dockToast = run.bounty == Bounty.Active ? $"현상금 보스 남은 시간 {data.bounty.limit - run.bossTicks * data.tick:0.0}초"
+                    : run.bounty == Bounty.Waiting ? "라운드 적을 모두 잡으면 나옵니다"
+                    : !run.Editable ? "명식·정비 단계에서 도전할 수 있습니다"
+                    : $"{next}라운드부터 도전할 수 있습니다";
+                dockToastAt = Time.unscaledTime;
+                dock = Dock.None;
+            }
+            float shown = Time.unscaledTime - dockToastAt;
+            if (shown < ToastTime)
+            {
+                float alpha = Mathf.Clamp01((ToastTime - shown) / .2f);
+                var bar = new Rect(skull.center.x - 130, skull.y - 36, 260, 28);
+                Fill(bar, new Color(.04f, .06f, .09f, .92f * alpha), 14);
+                Outline(bar, new Color(.92f, .79f, .51f, .5f * alpha), 1.5f, 14);
+                Label(bar, dockToast, 13, new Color(Gold.r, Gold.g, Gold.b, alpha), TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
 
             if (dock == Dock.None) return;
             var panel = DockPanel(dock);
             if (dock == Dock.Upgrade) DrawUpgrades(panel);
             else DrawBountyPanel(panel);
+        }
+
+        // 굵은 위 화살표: 진한 외곽선 위에 밝은 선을 겹쳐 선명하게
+        static void UpArrow(Vector2 c, Color color)
+        {
+            Vector2 tip = c + new Vector2(0, -17), bottom = c + new Vector2(0, 17);
+            Vector2 left = c + new Vector2(-14, -2), right = c + new Vector2(14, -2);
+            Color ink = Ink;
+            foreach (var (w, tone) in new[] { (14f, ink), (8f, color) })
+            {
+                Segment(bottom, tip + new Vector2(0, 4), w, tone);
+                Segment(tip, left, w, tone);
+                Segment(tip, right, w, tone);
+                Fill(new Rect(tip.x - w / 2, tip.y - w / 2, w, w), tone, w / 2);
+                Fill(new Rect(left.x - w / 2, left.y - w / 2, w, w), tone, w / 2);
+                Fill(new Rect(right.x - w / 2, right.y - w / 2, w, w), tone, w / 2);
+                Fill(new Rect(bottom.x - w / 2, bottom.y - w / 2, w, w), tone, w / 2);
+            }
+        }
+
+        // 해골과 엇갈린 뼈(현상금 보스)
+        static void SkullAndBones(Vector2 c, Color bone)
+        {
+            Color ink = Ink;
+            var cross = c + new Vector2(0, 6);
+            // 대각선으로 엇갈린 두 뼈(양 끝에 둥근 마디)
+            foreach (var d in new[] { new Vector2(1, 1), new Vector2(1, -1) })
+            {
+                Vector2 a = cross - d * 15, b = cross + d * 15, n = new Vector2(-d.y, d.x) * .5f;
+                Segment(a, b, 9, ink);
+                foreach (var end in new[] { a, b })
+                    foreach (var side in new[] { n * 3.5f, -n * 3.5f })
+                        Fill(new Rect(end.x + side.x - 5.5f, end.y + side.y - 5.5f, 11, 11), ink, 5.5f);
+                Segment(a, b, 5, bone);
+                foreach (var end in new[] { a, b })
+                    foreach (var side in new[] { n * 3.5f, -n * 3.5f })
+                        Fill(new Rect(end.x + side.x - 3.5f, end.y + side.y - 3.5f, 7, 7), bone, 3.5f);
+            }
+            // 해골: 둥근 머리 + 턱
+            var head = new Rect(c.x - 13, c.y - 20, 26, 24);
+            Fill(new Rect(head.x - 2.5f, head.y - 2.5f, head.width + 5, head.height + 5), ink, 14);
+            Fill(new Rect(c.x - 9.5f, c.y - 1, 19, 12), ink, 4);
+            Fill(head, bone, 12);
+            Fill(new Rect(c.x - 7, c.y + 1, 14, 8), bone, 3);
+            // 눈·코·이
+            Fill(new Rect(c.x - 9, c.y - 12, 7, 7), ink, 3.5f);
+            Fill(new Rect(c.x + 2, c.y - 12, 7, 7), ink, 3.5f);
+            Fill(new Rect(c.x - 1.5f, c.y - 4, 3, 4), ink, 1.5f);
+            Block(new Rect(c.x - 3, c.y + 3, 1.5f, 5), ink);
+            Block(new Rect(c.x + 1.5f, c.y + 3, 1.5f, 5), ink);
         }
 
         // 아이콘 버튼 바탕. 열려 있으면 금색 테두리.
@@ -1048,7 +1122,11 @@ namespace Cheonmyeongrok
             int gain = 0, toHealth = health, toAttack = attack;
             if (fodder != null) after = run.FeedPreview(b, fodder, data, out gain, out toHealth, out toAttack);
 
-            var r = CardRect(At(b, area), Size(b.species, b.tier), h, area);
+            // 왕 개(영수 포함)는 정보창 아래에 영물(토 도깨비) 합성 재료 줄을 붙인다.
+            bool fuse = fodder == null && run.Editable && b.species == Dog && b.tier >= 2;
+            var r = CardRect(At(b, area), Size(b.species, b.tier), h + (fuse ? FuseStripHeight + 4 : 0), area);
+            if (fuse) FuseStrip(new Rect(r.x, r.y + h + 4, r.width, FuseStripHeight));
+            r.height = h;
             CardBase(r, b.species, b.tier);
             Color tone = TierColor(b.species, b.tier);
             float x = r.x + 10, w = r.width - 18, y = r.y;
@@ -1077,6 +1155,54 @@ namespace Cheonmyeongrok
             Label(new Rect(x, y + 72, w, 20), $"<color=#7FD08A>♥</color> 체력 {health}" + Boost(upHealth) + Delta(toHealth - health), 12, Paper);
             Label(new Rect(x, y + 92, w - 58, 20), $"<color=#F08070>⚔</color> 공격 {attack}" + Boost(upAttack) + Delta(toAttack - attack), 12, Paper);
             Label(new Rect(r.xMax - 62, y + 92, 56, 20), $"<color=#8FB8F0>◈</color> {guard * 100:0}%", 12, Paper, TextAnchor.MiddleRight);
+        }
+
+        // ── 영물 합성 줄: [왕 개] + [성체 소] + [성체 원숭이] + [정수] → 합성 버튼. 그림으로만 보여 주고,
+        //    갖춘 재료는 선명하게, 모자란 재료는 어둡게 그린다. 모두 갖추면 오른쪽 '합성' 버튼이 켜진다. ──
+        const float FuseStripHeight = 40;
+
+        void FuseStrip(Rect r)
+        {
+            Fill(r, new Color(.05f, .07f, .10f, .94f), 8);
+            Outline(r, new Color(.92f, .79f, .51f, .4f), 1.5f, 8);
+            bool ox = run.beasts.Any(x => x.species == Ox && x.tier >= 1);
+            bool monkey = run.beasts.Any(x => x.species == Monkey && x.tier >= 1);
+            bool essence = run.essence >= data.fuseEssence;
+            const float icon = 28, plus = 9;   // 정보창 폭(200) 안에 들어가도록
+            float x = r.x + 6, y = r.y + (r.height - icon) / 2;
+            FuseIcon(new Rect(x, y, icon, icon), ArtPath(Dog, 2), true);
+            x += icon; Label(new Rect(x, y, plus, icon), "+", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold); x += plus;
+            FuseIcon(new Rect(x, y, icon, icon), ArtPath(Ox, 1), ox);
+            x += icon; Label(new Rect(x, y, plus, icon), "+", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold); x += plus;
+            FuseIcon(new Rect(x, y, icon, icon), ArtPath(Monkey, 1), monkey);
+            x += icon; Label(new Rect(x, y, plus, icon), "+", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold); x += plus;
+            // 정수: 금빛 마름모와 개수
+            var gem = new Rect(x, y, icon, icon);
+            Label(new Rect(gem.x, gem.y - 3, gem.width, gem.height), "◆", 20, essence ? Gold : new Color(.35f, .33f, .3f), TextAnchor.MiddleCenter);
+            Label(new Rect(gem.x, gem.y + 15, gem.width - 1, 14), data.fuseEssence.ToString(), 10, essence ? Paper : Muted, TextAnchor.MiddleRight, FontStyle.Bold);
+            // 합성 버튼: 결과(도깨비) 그림이 있으면 그 그림, 없으면 '合'
+            bool ready = run.CanFuse(data);
+            var go = new Rect(r.xMax - 6 - 38, r.y + 4, 38, r.height - 8);
+            bool over = ready && Hover(go);
+            Fill(go, ready ? (over ? new Color32(245, 219, 160, 255) : new Color32(228, 199, 135, 255)) : new Color32(52, 54, 52, 255), 7);
+            Label(go, "合", 18, ready ? (Color)new Color32(42, 33, 20, 255) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (ready && Hit(go) && run.Fuse(data))
+            {
+                Save();
+                selected = -1;
+                Notify("토 도깨비를 합성했습니다.", false);
+            }
+        }
+
+        // 재료 그림: 갖췄으면 선명하게, 없으면 어둡게
+        void FuseIcon(Rect r, string path, bool have)
+        {
+            Fill(r, have ? new Color(1, 1, 1, .08f) : new Color(0, 0, 0, .35f), 6);
+            Outline(r, have ? new Color(.92f, .79f, .51f, .7f) : new Color(1, 1, 1, .12f), 1, 6);
+            var texture = Load(path);
+            if (texture == null) return;
+            DrawTexture(Fit(new Rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4), texture), texture, FacesLeft(path),
+                have ? Color.white : new Color(.28f, .28f, .3f, .85f));
         }
 
         // 진화까지의 레벨 칸 막대: 파랑은 지금, 초록은 합치면 늘어나는 부분(반복해서 차오른다)
