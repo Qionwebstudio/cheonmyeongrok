@@ -21,7 +21,8 @@
 - `Awake`: JSON을 로드하고 `PlayerPrefs`에서 런을 복원한다. 복원값이 비정상이면 새 런을 만든다.
 - `Update`: `unscaledDeltaTime × 배속(1~3)`을 누적해 `data.tick`마다 `run.Tick`을 호출한다.
 - `OnGUI`: 1360×800 가상 캔버스. 전장이 화면 전체(1360×800)를 쓰고, 명식판(폭 400, `BoardRect`)을 화면 가운데 아래에 겹쳐 놓는다. 화면 제목 글씨는 없다.
-  - 명식판 옆 버튼(`DrawDock`/`DockToggle`, `Dock`): 왼쪽 업그레이드·현상금 보스, 오른쪽 영물 합성·오행 편성. 누르면 버튼 위로 칸이 열린다(`DockPanel`, 한 번에 하나). `DrawUpgrades`·`DrawBountyPanel`·`DrawFusePanel`·`DrawSynergyPanel`.
+  - 명식판(폭 460) 왼쪽 아이콘 버튼(`DrawDock`/`DockIcon`, `Dock`): 업그레이드(네모 안 ↑), 현상금 보스(☠). 누르면 명식판 위로 칸이 열린다(`DockPanel`, 한 번에 하나). `DrawUpgrades`·`DrawBountyPanel`. 영물 합성 버튼은 화면에서 뺐다(`DefenseRun.Fuse`는 남아 있음).
+  - 조합 시너지 칸(`DrawSynergy`): 전투 통계 버튼 바로 아래에 늘 보인다. 오행마다 편성한 종 수와 시너지 %. 전투 통계 창은 그 아래에 열린다.
   - `DrawNotice`: 명식판 바로 위 안내·기록 한 줄. 위쪽 오른쪽 버튼(`TopRects`): 새 원정·도감·디자인 전환.
   - `OverInterface`: 명식판·버튼·열린 칸 위에서는 전장 동물을 집지 않는다.
   - 명식판은 기둥 칸까지만(1130×508). 오른쪽 동그란 버튼(`DrawBoardSide`): 명식 단계 '소환', 전투 중 멈춤·배속(`RoundButton`).
@@ -37,7 +38,7 @@
   - `DrawField`: 전장 배경(`backgrounds/crystal-cave`, 없으면 `battlefield`), 성문, 진영별 마리 수, 전투 중 아군(`DrawAlly`)·적. 명식·정비 단계는 `DrawRoster`가 그리며, 드래그 앤 드롭을 `Drop`이 처리한다(빈 곳이면 `Move`, 합칠 수 있으면 `Feed`, 아니면 무시).
   - 윤곽 테두리(`Silhouette`, `TierColor`): 그림 알파를 128px로 줄여 6px 부풀린 흰 실루엣을 처음 쓸 때 한 번 만들어 캐시하고, 테두리 색으로 칠해 그림 뒤에 깐다. 렌더 타깃을 쓰므로 Repaint 중에는 만들지 않는다. 끌고 있거나 마우스를 올린 동물은 등급 색, 합칠 대상·선택은 금색. 새끼 흰색, 성체 연두, 왕 파랑, 영수 보라 / 삼합·방합 1단계 연노랑, 2단계 노랑, 3단계 노랑+보라
   - 동물 크기: `BasicSizes`(새끼 68, 성체 98, 왕 124, 영수 138), `SpecialSizes`(74/96/116), 적 92·구분선 보스 132
-  - 그림 경로(`ArtPath`): 새끼 `cubs/<id>`(없으면 `units/<id>-cub`), 성체 `adults/<id>`, 왕·영수 `kings/<id>`(없으면 성체 그림). `Load`가 텍스처를 캐시한다. `cubs/`·`adults/`·`kings/` 그림은 왼쪽을 보고 그려져 있어 `Paint`가 비율을 유지한 채 좌우를 뒤집어 그린다(`FacesLeft`).
+  - 그림 경로(`ArtPath`): 새끼 `cubs/<id>`(없으면 `units/<id>-cub`), 성체 `adults/<id>`, 왕 `kings/<id>`(없으면 성체 그림), 영수 `spirits/<id>`(없으면 왕 그림). `Load`가 텍스처를 캐시한다. `cubs/`·`adults/`·`kings/`·`spirits/` 그림은 왼쪽을 보고 그려져 있어 `Paint`가 비율을 유지한 채 좌우를 뒤집어 그린다(`FacesLeft`).
 
 ## `Assets/Editor/ArtImport.cs`
 - `AssetPostprocessor`: `Resources/Art/` 그림을 원래 크기로 가져온다(`npotScale = None`, `alphaIsTransparency`). 설정을 바꾸면 `GetVersion()` 값을 올린다.

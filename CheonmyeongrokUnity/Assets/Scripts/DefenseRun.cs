@@ -249,13 +249,17 @@ namespace Cheonmyeongrok
         }
 
         // 위치가 없는 예전 저장의 동물에게 위치를 준다.
-        // 진영 세로 범위가 바뀌었을 때는 범위 안으로 옮긴다.
+        // 진영 범위(세로 범위, 가로 moveLeft–moveRight)가 바뀌었을 때는 범위 안으로 옮긴다.
         public void EnsurePlaced(DefenseData data, Func<int, int> draw)
         {
             foreach (var beast in beasts)
             {
                 if (beast.x <= 0) Place(beast, data, draw);
-                else beast.y = Clamp(beast.y, data.laneTop[beast.lane], data.laneBottom[beast.lane]);
+                else
+                {
+                    beast.x = Clamp(beast.x, data.moveLeft, data.moveRight);
+                    beast.y = Clamp(beast.y, data.laneTop[beast.lane], data.laneBottom[beast.lane]);
+                }
             }
         }
 
@@ -672,7 +676,8 @@ namespace Cheonmyeongrok
             {
                 double step = data.walkSpeed * dt;
                 ally.x = near.x > ally.x ? Math.Min(near.x - .05, ally.x + step) : Math.Max(near.x + .05, ally.x - step);
-                ally.x = Clamp(ally.x, .02, .9);
+                // 아군은 전투 중에도 진영 왼쪽(moveRight까지)을 벗어나지 않는다. 적이 다가오면 그 자리에서 싸운다.
+                ally.x = Clamp(ally.x, .02, data.moveRight);
             }
             Drift(ally, AimY(ally, near, data), data, dt);
             if (ally.cooldown > 0) return;

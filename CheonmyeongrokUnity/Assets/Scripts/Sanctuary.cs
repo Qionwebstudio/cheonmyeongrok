@@ -150,69 +150,59 @@ namespace Cheonmyeongrok
         }
 
         // ── 화면 배치(1360×800 기준) ──
-        // 명식판: 폭 400(디자인 1130×508을 축소) → 화면 가운데 아래. 오른쪽에 동그란 소환 버튼(전투 중엔 멈춤·배속).
-        const float BoardScreenWidth = 400;
+        // 명식판: 폭 460(디자인 1130×508을 축소) → 화면 가운데 아래. 오른쪽에 동그란 소환 버튼(전투 중엔 멈춤·배속).
+        const float BoardScreenWidth = 460;
         static readonly Rect BoardRect = new Rect((Width - BoardScreenWidth) / 2, Height - 8 - BoardScreenWidth * 508 / 1130,
             BoardScreenWidth, BoardScreenWidth * 508 / 1130);
         // 오른쪽 위(전투 통계 버튼 왼쪽): 디자인 전환 · 도감 · 새 원정
         static readonly Rect[] TopRects = { new Rect(1202, 8, 96, 40), new Rect(1128, 8, 66, 40), new Rect(1032, 8, 88, 40) };
 
-        // 명식판 옆 버튼: 왼쪽 업그레이드·현상금 보스, 오른쪽 영물 합성·오행 편성. 누르면 버튼 위로 칸이 열린다(한 번에 하나).
-        enum Dock { None, Upgrade, Bounty, Fuse, Synergy }
+        // 명식판 왼쪽 아이콘 버튼: 위 업그레이드(네모 안 위 화살표), 아래 현상금 보스(해골).
+        // 누르면 명식판 위로 칸이 열린다(한 번에 하나). 쓸 수 있는 것이 있으면 금색 점.
+        enum Dock { None, Upgrade, Bounty }
         Dock dock;
-        const float DockW = 124, DockH = 52, DockGap = 8;
+        const float DockSize = 58, DockGap = 10;
 
         static Rect DockButton(Dock d)
         {
-            bool left = d == Dock.Upgrade || d == Dock.Bounty;
-            int row = d == Dock.Upgrade || d == Dock.Fuse ? 0 : 1;
-            float x = left ? BoardRect.x - 12 - DockW : BoardRect.xMax + 12 + 78 + 12;   // 오른쪽은 동그란 소환 버튼 다음
-            float y = BoardRect.yMax - DockH * 2 - DockGap + row * (DockH + DockGap);
-            return new Rect(x, y, DockW, DockH);
+            float top = BoardRect.center.y - DockSize - DockGap / 2;
+            return new Rect(BoardRect.x - 14 - DockSize, d == Dock.Upgrade ? top : top + DockSize + DockGap, DockSize, DockSize);
         }
 
-        // 열린 칸: 버튼 묶음 바로 위. 왼쪽 버튼의 칸은 오른쪽 끝을, 오른쪽 버튼의 칸은 왼쪽 끝을 버튼에 맞춘다.
+        // 열린 칸: 명식판 위 가운데(안내 줄보다 위). 왼쪽 아래 진영의 동물을 가리지 않게 한다.
         static Rect DockPanel(Dock d)
         {
-            float w = d == Dock.Upgrade || d == Dock.Fuse ? 420 : 360;
-            float h = d == Dock.Upgrade ? 164 : d == Dock.Bounty ? 96 : 84;
-            var anchor = DockButton(d == Dock.Upgrade || d == Dock.Bounty ? Dock.Upgrade : Dock.Fuse);
-            float x = d == Dock.Upgrade || d == Dock.Bounty ? anchor.xMax - w : anchor.x;
-            return new Rect(x, anchor.y - 8 - h, w, h);
+            float w = d == Dock.Upgrade ? 420 : 380, h = d == Dock.Upgrade ? 164 : 96;
+            return new Rect(BoardRect.center.x - w / 2, BoardRect.y - 44 - h, w, h);
         }
 
         void DrawDock()
         {
             bool upgradeReady = run.Editable && (run.soul >= Enumerable.Range(0, 4).Min(i => run.UpgradeCost(i, false, data)) || run.essence >= run.ElementUpgradeCost(0, data));
-            DockToggle(Dock.Upgrade, "업그레이드", $"<color=#B9A7F2>소울 {run.soul}</color>  <color=#E9C982>정수 {run.essence}</color>", upgradeReady);
-            DockToggle(Dock.Bounty, "현상금 보스", run.challenge ? $"<color=#E9C982>도전 켜짐 · 난도 {run.difficulty}</color>" : run.BountyAvailable(data) ? "도전 가능" : "대기 중", run.Editable && run.BountyAvailable(data));
-            DockToggle(Dock.Fuse, "영물 합성", run.CanFuse(data) ? "<color=#E9C982>합성 가능</color>" : "토 도깨비", run.Editable && run.CanFuse(data));
-            int best = 0;
-            for (int e = 0; e < 5; e++) best = Mathf.Max(best, run.SynergyBonus(e, data));
-            DockToggle(Dock.Synergy, "오행 편성", best > 0 ? $"<color=#E9C982>최고 +{best}%</color>" : "시너지 없음", false);
+            var up = DockIcon(Dock.Upgrade, upgradeReady);
+            // 네모 안 위 화살표
+            Outline(new Rect(up.x + 14, up.y + 14, up.width - 28, up.height - 28), dock == Dock.Upgrade ? Gold : Cream, 2.5f, 5);
+            Label(new Rect(up.x, up.y - 1, up.width, up.height), "↑", 26, dock == Dock.Upgrade ? Gold : Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var skull = DockIcon(Dock.Bounty, run.Editable && run.BountyAvailable(data));
+            Label(skull, "☠", 30, run.challenge ? Gold : dock == Dock.Bounty ? Gold : Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (run.challenge) Label(new Rect(skull.x, skull.yMax - 18, skull.width - 6, 16), run.difficulty.ToString(), 11, Gold, TextAnchor.MiddleRight, FontStyle.Bold);
 
             if (dock == Dock.None) return;
             var panel = DockPanel(dock);
-            switch (dock)
-            {
-                case Dock.Upgrade: DrawUpgrades(panel); break;
-                case Dock.Bounty: DrawBountyPanel(panel); break;
-                case Dock.Fuse: DrawFusePanel(panel); break;
-                case Dock.Synergy: DrawSynergyPanel(panel); break;
-            }
+            if (dock == Dock.Upgrade) DrawUpgrades(panel);
+            else DrawBountyPanel(panel);
         }
 
-        // 버튼: 위 줄 이름, 아래 줄 상태. 열려 있으면 금색 테두리, 쓸 수 있는 것이 있으면 금색 점.
-        void DockToggle(Dock d, string title, string state, bool alert)
+        // 아이콘 버튼 바탕. 열려 있으면 금색 테두리.
+        Rect DockIcon(Dock d, bool alert)
         {
             var r = DockButton(d);
             bool open = dock == d;
-            Fill(r, open || Hover(r) ? new Color(.12f, .17f, .24f, .96f) : new Color(.05f, .07f, .11f, .92f), 10);
-            Outline(r, open ? Gold : new Color(.92f, .79f, .51f, .4f), open ? 2 : 1.5f, 10);
-            Label(new Rect(r.x, r.y + 5, r.width, 24), title, 15, open ? Gold : Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(r.x + 2, r.y + 27, r.width - 4, 20), state, 11, Muted, TextAnchor.MiddleCenter);
-            if (alert) Fill(new Rect(r.xMax - 14, r.y + 6, 8, 8), Gold, 4);
+            Fill(r, open || Hover(r) ? new Color(.12f, .17f, .24f, .96f) : new Color(.05f, .07f, .11f, .92f), 12);
+            Outline(r, open ? Gold : new Color(.92f, .79f, .51f, .45f), open ? 2 : 1.5f, 12);
+            if (alert) Fill(new Rect(r.xMax - 13, r.y + 5, 8, 8), Gold, 4);
             if (Hit(r)) dock = open ? Dock.None : d;
+            return r;
         }
 
         // 명식판·버튼·열린 칸·위쪽 버튼 위에서는 전장의 동물을 집지 않는다.
@@ -220,7 +210,7 @@ namespace Cheonmyeongrok
         {
             if (BoardRect.Contains(screen) || SideCircle.Contains(screen) || PauseCircle.Contains(screen) || SpeedCircle.Contains(screen)) return true;
             foreach (var r in TopRects) if (r.Contains(screen)) return true;
-            for (var d = Dock.Upgrade; d <= Dock.Synergy; d++) if (DockButton(d).Contains(screen)) return true;
+            if (DockButton(Dock.Upgrade).Contains(screen) || DockButton(Dock.Bounty).Contains(screen)) return true;
             return dock != Dock.None && DockPanel(dock).Contains(screen);
         }
 
@@ -237,7 +227,7 @@ namespace Cheonmyeongrok
                 message = $"{Name(b.species)} · {TierName(b.species, b.tier)} Lv {b.level} · {unit.role}" + (need > 0 ? $" · 경험치 {b.xp}/{need}" : " · 최대 레벨") + $" · {LaneNames[b.lane]}";
             }
             else if (run.phase == Phase.Arrange) message = "동물을 끌어 옮기거나 합치세요. 준비되면 오른쪽 해골을 눌러 라운드를 시작합니다.";
-            else if (run.phase == Phase.Prepare) message = "명식을 다듬은 뒤 명식판 옆 소환 버튼을 누르면 네 기둥의 동물이 모두 소환됩니다.";
+            else if (run.phase == Phase.Prepare) message = "";
             else
             {
                 message = string.Join("  ·  ", run.log);
@@ -278,29 +268,43 @@ namespace Cheonmyeongrok
             }
         }
 
-        void DrawFusePanel(Rect r)
-        {
-            DockFrame(r, "영물 합성");
-            float x = r.x + 14, w = r.width - 28;
-            bool on = GUI.enabled;
-            GUI.enabled = on && run.Editable && run.CanFuse(data);
-            if (Click(new Rect(x, r.y + 34, w, 40), $"토 도깨비  (왕 개 + 성체 소 + 성체 원숭이 + 정수 {data.fuseEssence})") && run.Fuse(data))
-            {
-                Save(); Notify("토 도깨비를 합성했습니다.", false);
-            }
-            GUI.enabled = on;
-        }
+        // ── 조합 시너지 칸: 전투 통계 버튼 바로 아래, 늘 보인다. 오행마다 편성한 종 수와 시너지(같은 오행 다른 종). ──
+        readonly int[] synergyKinds = new int[5], synergyBonus = new int[5];
+        int synergyRows;
 
-        void DrawSynergyPanel(Rect r)
+        Rect SynergyRect(Rect area)
         {
-            DockFrame(r, "오행 편성 · 같은 오행 다른 종");
-            var parts = new List<string>();
+            synergyRows = 0;
             for (int e = 0; e < 5; e++)
             {
-                int kinds = run.Kinds(e), bonus = run.SynergyBonus(e, data);
-                if (kinds > 0) parts.Add($"{"목화토금수"[e]} {kinds}종" + (bonus > 0 ? $" <color=#E9C982>+{bonus}%</color>" : ""));
+                synergyKinds[e] = run.Kinds(e);
+                synergyBonus[e] = run.SynergyBonus(e, data);
+                if (synergyKinds[e] > 0) synergyRows++;
             }
-            Label(new Rect(r.x + 14, r.y + 32, r.width - 28, 46), parts.Count > 0 ? string.Join("   ", parts) : "아직 편성한 동물이 없습니다.", 14, Paper, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            return new Rect(area.xMax - 10 - 176, area.y + 56, 176, 32 + Mathf.Max(1, synergyRows) * 21);
+        }
+
+        void DrawSynergy(Rect area)
+        {
+            var r = SynergyRect(area);
+            Fill(r, new Color(.05f, .07f, .10f, .88f), 10);
+            Outline(r, new Color(.92f, .79f, .51f, .35f), 1.5f, 10);
+            Label(new Rect(r.x + 12, r.y + 4, r.width - 24, 24), "조합 시너지", 13, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            if (synergyRows == 0)
+            {
+                Label(new Rect(r.x + 12, r.y + 29, r.width - 24, 20), "편성한 동물 없음", 12, Muted);
+                return;
+            }
+            float y = r.y + 29;
+            for (int e = 0; e < 5; e++)
+            {
+                if (synergyKinds[e] == 0) continue;
+                Fill(new Rect(r.x + 12, y + 5, 10, 10), Tones[e], 2);
+                Label(new Rect(r.x + 28, y, 80, 20), $"{"목화토금수"[e]} {synergyKinds[e]}종", 12, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Label(new Rect(r.x + 96, y, r.width - 108, 20), synergyBonus[e] > 0 ? $"+{synergyBonus[e]}%" : "-", 12,
+                    synergyBonus[e] > 0 ? Gold : Muted, TextAnchor.MiddleRight, FontStyle.Bold);
+                y += 21;
+            }
         }
 
         // ── 전장 ──
@@ -369,6 +373,7 @@ namespace Cheonmyeongrok
             DrawHud(area);
             DrawElementWheel(area);
             DrawSkull(area);
+            DrawSynergy(area);
             DrawStats(area);
             DrawCombos(area);
         }
@@ -686,7 +691,8 @@ namespace Cheonmyeongrok
             int rows = Mathf.Max(1, run.allies.Count);
             // 전장 높이의 절반 정도까지만, 나머지는 목록을 끌어서 본다.
             float height = Mathf.Min((area.height - 70) * .5f, 76 + rows * 34);
-            return new Rect(area.xMax - 318, area.y + 56, 308, height);
+            // 조합 시너지 칸 바로 아래에 연다.
+            return new Rect(area.xMax - 318, SynergyRect(area).yMax + 8, 308, height);
         }
 
         void DrawStats(Rect area)
@@ -1215,7 +1221,9 @@ namespace Cheonmyeongrok
             {
                 // 새끼는 새 그림(cubs/), 없으면 예전 그림(units/<id>-cub)
                 if (tier == 0) return Load("cubs/" + id) != null ? "cubs/" + id : "units/" + id + "-cub";
-                // 왕 이상은 왕 그림(kings/), 없으면 성체 그림. 영수 전용 그림이 생기기 전까지 영수도 왕 그림을 쓴다.
+                // 왕은 왕 그림(kings/), 없으면 성체 그림. 영수 그림이 없는 동물은 영수도 왕 그림을 쓴다.
+                // 영수는 영수 그림(spirits/<id>)이 있으면 그것을 쓴다.
+                if (tier >= 3 && Load("spirits/" + id) != null) return "spirits/" + id;
                 if (tier >= 2 && Load("kings/" + id) != null) return "kings/" + id;
                 return "adults/" + id;
             }
@@ -1766,9 +1774,9 @@ namespace Cheonmyeongrok
         }
 
         // 그림이 없으면 false를 돌려준다(자리표시 그림을 그리도록).
-        // 새 십이지 그림(새끼·성체·왕)은 왼쪽을 보고 그려져 있다.
+        // 새 십이지 그림(새끼·성체·왕·영수)은 왼쪽을 보고 그려져 있다.
         static bool FacesLeft(string resource) =>
-            resource.StartsWith("cubs/") || resource.StartsWith("adults/") || resource.StartsWith("kings/");
+            resource.StartsWith("cubs/") || resource.StartsWith("adults/") || resource.StartsWith("kings/") || resource.StartsWith("spirits/");
 
         bool Paint(Rect rect, string resource, ScaleMode mode = ScaleMode.ScaleToFit)
         {
