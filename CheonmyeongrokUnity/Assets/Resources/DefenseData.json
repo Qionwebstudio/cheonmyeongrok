@@ -21,6 +21,7 @@
   "specialAttack": [1.7, 4.95, 14.75],
   "specialHealth": [1.6, 3.6, 8.5],
   "fodderXp": [1, 2, 8],
+  "fodderRefund": 0.5,
   "specialFodderXp": [4, 8, 16],
   "basicGrowth": {"stageStart": [1, 5, 13, 20], "xpPerLevel": [1, 2, 3, 4], "maxLevel": 30, "perLevel": 0.04},
   "specialGrowth": {"stageStart": [1, 5, 9], "xpPerLevel": [1, 2, 4], "maxLevel": 20, "perLevel": 0.04},
@@ -63,7 +64,7 @@
     "warden": {"name": "산문귀", "hp": 189, "attack": 33, "period": 1.25, "speed": 0.085, "breach": 18, "soul": 10},
     "bounty": {"name": "금두꺼비", "hp": 1, "attack": 0, "period": 1, "speed": 0.08, "breach": 0}
   },
-  "bounty": {"start": 1, "cooldown": 3, "limit": 12, "x": 0.9, "stop": 0.5, "hp": [6800, 13000, 19000, 20500, 21000], "attack": [400, 500, 580, 600, 600], "reward": [2, 3, 4, 5, 6], "cooldowns": [3, 4, 5, 6, 7], "penalty": [5, 8, 12, 16, 20]},
+  "bounty": {"start": 1, "cooldown": 3, "limit": 12, "x": 0.9, "stop": 0.5, "hp": [5300, 12900, 20800, 30000, 41000], "attack": [230, 410, 480, 560, 640], "reward": [2, 3, 4, 5, 6], "cooldowns": [3, 4, 5, 6, 7], "penalty": [5, 8, 12, 16, 20]},
   "quests": [
     {"id": "wood","name": "녹림의 벗","goal": "목 동물 2종 수집","members": [2,3],"bonus": 2,"repair": 3},
     {"id": "fire","name": "불꽃의 벗","goal": "화 동물 2종 수집","members": [5,6],"bonus": 2,"repair": 3},

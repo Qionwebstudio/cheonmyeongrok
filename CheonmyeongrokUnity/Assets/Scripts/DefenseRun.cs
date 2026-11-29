@@ -7,7 +7,8 @@ namespace Cheonmyeongrok
     [Serializable] public sealed class DefenseData
     {
         public int waves, gateHp, rerolls, rerollEssence, laneLimit, fuseEssence, bossEvery;
-        public double tick, zoneLeft, zoneRight, moveLeft, moveRight, sight, walkSpeed;
+        // fodderRefund: 제물이 그 단계에서 더 쌓은 경험치 중 받는 쪽에 넘겨주는 비율
+        public double tick, zoneLeft, zoneRight, moveLeft, moveRight, sight, walkSpeed, fodderRefund;
         public double[] tierAttack, tierHealth, specialAttack, specialHealth, laneTop, laneBottom;
         public int[] fodderXp, specialFodderXp, synergy;
         public Growth basicGrowth, specialGrowth;
@@ -320,9 +321,30 @@ namespace Cheonmyeongrok
             return true;
         }
 
-        public int FeedGain(Beast target, Beast fodder, DefenseData data) => IsSpecial(target.species)
-            ? data.specialFodderXp[fodder.tier]
-            : data.fodderXp[fodder.tier] + (fodder.species == target.species && target.tier >= 1 ? 1 : 0);
+        // 제물 경험치 = 단계별 기본값(+같은 종 보너스) + 제물이 그 단계에 막 들어왔을 때보다 더 쌓은 경험치 × fodderRefund.
+        // 많이 키운 동물을 바칠수록 더 많이 준다(그대로 다 주지는 않는다).
+        public int FeedGain(Beast target, Beast fodder, DefenseData data)
+        {
+            int baseGain = IsSpecial(target.species)
+                ? data.specialFodderXp[fodder.tier]
+                : data.fodderXp[fodder.tier] + (fodder.species == target.species && target.tier >= 1 ? 1 : 0);
+            var growth = GrowthOf(fodder.species, data);
+            int invested = TotalXp(fodder.level, fodder.xp, growth) - TotalXp(growth.stageStart[fodder.tier], 0, growth);
+            return baseGain + Math.Max(0, Round(invested * data.fodderRefund));
+        }
+
+        // Lv1·경험치 0에서 (level, xp)까지 쌓은 경험치 총량
+        static int TotalXp(int level, int xp, DefenseData.Growth growth)
+        {
+            int total = xp;
+            for (int lv = 1; lv < level; lv++)
+            {
+                int tier = 0;
+                while (tier + 1 < growth.stageStart.Length && lv >= growth.stageStart[tier + 1]) tier++;
+                total += growth.xpPerLevel[tier];
+            }
+            return total;
+        }
 
         static void GainXp(Beast beast, int gain, DefenseData data)
         {
