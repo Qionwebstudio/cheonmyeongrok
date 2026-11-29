@@ -38,7 +38,8 @@ namespace Cheonmyeongrok
         [Serializable] public sealed class EnemyType { public string name; public int hp, attack, breach, soul; public double period, speed; }
         [Serializable] public sealed class EnemyTypes { public EnemyType wisp, imp, boar, warden, bounty; }
         [Serializable] public sealed class Quest { public string id, name; public int[] members; public bool elements; public int bonus, repair; }
-        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, reward; }
+        // 현상금 보스: 난도별 체력 hp·공격력 attack·보상 reward. 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다.
+        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward; }
 
         // 종 번호: 0–11 십이지, 12–15 사신, 16–19 계절 동물, 20– 영물
         public Unit UnitAt(int species) => species < 12 ? animals[species] : species < 16 ? divine[species - 12]
@@ -584,15 +585,7 @@ namespace Cheonmyeongrok
                     enemies.RemoveAt(i);
                     continue;
                 }
-                if (enemy.type == "bounty")
-                {
-                    // 현상금 보스는 공격하지 않고 구분선을 따라 와서 멈춘다. 시간 제한이 없으므로
-                    // 근거리 동물(진영 앞끝 moveRight + 사거리)도 닿는 곳까지 와서 멈춘다.
-                    double halt = Math.Min(data.bounty.stop, data.moveRight + .05);
-                    enemy.x = Math.Max(halt, enemy.x - card.speed * dt);
-                    i++;
-                    continue;
-                }
+                // 현상금 보스도 일반 적처럼 구분선을 따라 걸어와 가장 앞의 아군(양·음 모두)을 공격한다.
                 bool center = enemy.lane == Center;
                 var defender = allies.Where(a => a.hp > 0 && (center || a.lane == enemy.lane) && a.x <= enemy.x + .01)
                     .OrderByDescending(a => a.x).FirstOrDefault();
@@ -603,6 +596,14 @@ namespace Cheonmyeongrok
                 if (enemy.x > stop + .004) enemy.x = Math.Max(stop, enemy.x - speed * dt);
                 else if (defender == null)
                 {
+                    if (enemy.type == "bounty")
+                    {
+                        // 막아 줄 아군이 없어 성문까지 오면 현상금 보스는 성문을 치지 않고 달아난다(보상 없음).
+                        enemies.RemoveAt(i);
+                        bounty = Bounty.Escaped;
+                        log.Add("현상금 보스가 달아났다");
+                        continue;
+                    }
                     if (!center && wards[enemy.lane] > 0)
                     {
                         wards[enemy.lane]--;
@@ -631,24 +632,15 @@ namespace Cheonmyeongrok
             }
             if (gate <= 0) { phase = Phase.Lost; return; }
 
-            // 현상금 보스는 시간 제한 없이 잡을 때까지 라운드가 이어진다(공격하지 않음). bossTicks는 걸린 시간 기록용.
-            // 싸울 아군이 하나도 남지 않았으면 끝없이 이어지지 않도록 보스가 달아난다.
-            if (bounty == Bounty.Active)
-            {
-                bossTicks++;
-                if (!allies.Any(a => a.hp > 0 && data.UnitAt(a.species).attack > 0))
-                {
-                    enemies.RemoveAll(e => e.type == "bounty");
-                    bounty = Bounty.Escaped;
-                    log.Add("현상금 보스가 달아났다");
-                }
-            }
+            // 현상금 보스는 시간 제한 없이 싸운다. 아군을 모두 쓰러뜨리면 성문 쪽으로 가서 달아난다. bossTicks는 걸린 시간 기록용.
+            if (bounty == Bounty.Active) bossTicks++;
             bool cleared = spawned == total && enemies.Count == 0;
             if (cleared && bounty == Bounty.Waiting)
             {
-                // 라운드 적을 모두 잡으면 현상금 보스가 구분선으로 나온다. 체력은 난도별 고정값이다.
+                // 라운드 적을 모두 잡으면 현상금 보스가 구분선으로 나온다. 체력·공격력은 난도별 고정값이다.
                 int hp = data.bounty.hp[difficulty - 1];
-                enemies.Add(new Enemy { type = "bounty", lane = Center, hp = hp, maxHp = hp, x = data.bounty.x });
+                enemies.Add(new Enemy { type = "bounty", lane = Center, hp = hp, maxHp = hp, x = data.bounty.x, cooldown = .35,
+                    attack = data.bounty.attack[difficulty - 1] });
                 bounty = Bounty.Active;
                 bossTicks = 0;
                 log.Add("현상금 보스 출현");
