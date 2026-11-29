@@ -1,10 +1,10 @@
 # HANDOFF
 
 - 날짜: 2026-11-29
-- 작업한 도구: Codex
-- 한 일: ArtConcepts/references/왕12마리.png의 호랑이왕을 참고해 몽둥이 내려치기 4프레임을 제작했다. 사용자 확인에 따라 king 단계로 저장했다.
-- 경로: CheonmyeongrokUnity/Assets/Resources/Art/motions/tiger-king-attack-1.png ~ tiger-king-attack-4.png
-- 용도: 준비 → 들어올림 → 내려치기 → 타격 후 자세. 4장 모두 기본 이미지와 같은 384×341 투명 PNG.
-- 확인용 합본: ArtConcepts/Motions/tiger-king-attack-preview.png
-- 다음 할 일: 사용자가 그림과 동작을 확인한 뒤 수정하거나 다른 동물 제작을 진행한다. 코드에는 아직 연결하지 않는다.
-- 알려진 문제: 생성형 편집으로 세부 선과 자세별 비율에 차이가 있다. 같은 캔버스에 무기 궤적을 담아 기본 정지 이미지와 몸의 표시 크기는 다를 수 있다. Unity 화면은 확인하지 못했다.
+- 작업한 도구: Codex · 내장 image_gen
+- 한 일: 호랑이왕 공격에 2번과 4번만 사용하도록 선정했다. 2번은 유지하고 4번에 금빛 내려치기 궤적을 추가했다.
+- 최종본: CheonmyeongrokUnity/Assets/Resources/Art/motions/tiger-king-attack-2.png, tiger-king-attack-4.png (각 384×341 투명 PNG)
+- 최종 수정: 사용자 요청에 따라 반투명 몽둥이 잔상 두 개를 제거했다. 금빛 궤적과 손에 든 실제 몽둥이는 유지했다.
+- 보관: ArtConcepts/Motions/tiger-king-attack-4-before-trail.png, tiger-king-attack-4-trail-source.png, tiger-king-attack-4-golden-trail-source.png
+- 다음 할 일: 사용자 확인 후 Claude가 2번과 4번을 공격 모션으로 연결한다. 1·3번은 미사용이며 기존 파일과 meta는 보존했다.
+- 알려진 문제: 생성형 편집으로 세부 선에 차이가 있을 수 있다. Unity 화면은 확인하지 못했다.
