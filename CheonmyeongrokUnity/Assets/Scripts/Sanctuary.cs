@@ -210,7 +210,167 @@ namespace Cheonmyeongrok
             GUI.EndGroup();
             // 그룹 밖(화면 좌표)에서 그려야 글씨가 선명하다.
             DrawHud(area);
+            DrawElementWheel(area);
             DrawStats(area);
+            DrawCombos(area);
+        }
+
+        // ── 조합표: 전장 왼쪽 위 버튼으로 열고 닫는다. 삼합·방합·합 소환 단계·영물·오행 시너지 ──
+        // 지지 조합(삼합·방합)은 전통에서 가져오고, 소환 결과는 게임이 정한 것이다.
+        bool showCombos;
+
+        Rect CombosButton(Rect area) => new Rect(area.x + 10, area.y + 8, 44, 40);
+        Rect CombosPanel(Rect area) => new Rect(area.x + 10, area.y + 56, 372, 404);
+
+        void DrawCombos(Rect area)
+        {
+            var button = CombosButton(area);
+            bool over = Hover(button);
+            Fill(button, over || showCombos ? new Color32(44, 58, 70, 240) : new Color32(16, 20, 28, 235), 8);
+            Outline(button, showCombos ? Gold : new Color(.92f, .79f, .51f, .35f), 1.5f, 8);
+            // 세 점을 잇는 삼각형 아이콘(세 지지가 모여 합을 이룬다)
+            Vector2 a = new Vector2(button.center.x, button.y + 9), b = new Vector2(button.x + 10, button.yMax - 10), c = new Vector2(button.xMax - 10, button.yMax - 10);
+            Segment(a, b, 2, Gold); Segment(b, c, 2, Gold); Segment(c, a, 2, Gold);
+            Fill(new Rect(a.x - 4, a.y - 4, 8, 8), TrioTone, 4);
+            Fill(new Rect(b.x - 4, b.y - 4, 8, 8), SeasonTone, 4);
+            Fill(new Rect(c.x - 4, c.y - 4, 8, 8), Tones[1], 4);
+            if (Hit(button)) showCombos = !showCombos;
+            if (!showCombos) return;
+
+            var panel = CombosPanel(area);
+            Fill(panel, new Color(.05f, .07f, .10f, .95f), 10);
+            Outline(panel, new Color(.92f, .79f, .51f, .45f), 1.5f, 10);
+            float x = panel.x + 14, w = panel.width - 28, y = panel.y + 6;
+            Label(new Rect(x, y, w, 26), "조합표", 15, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(x, y, w, 26), "명식 지지 세 칸이 모이면", 11, Muted, TextAnchor.MiddleRight);
+            y += 30;
+
+            y = ComboSection(x, y, w, "◎ 삼합 → 사신", TrioTone, Trios, 12);
+            y = ComboSection(x, y + 4, w, "◎ 방합 → 계절 동물", SeasonTone, Seasons, 16);
+
+            y += 4;
+            Block(new Rect(x, y, w, 1), new Color(1, 1, 1, .12f));
+            y += 6;
+            Label(new Rect(x, y, w, 20), "합 소환 단계 · 참여 기둥의 공명 수", 12, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(x, y + 20, w, 20), "0–1개 → 1단계   ·   2개 → 2단계   ·   3개 → 3단계", 12, Paper);
+            y += 46;
+            Label(new Rect(x, y, w, 20), "영물 합성", 12, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(x, y + 20, w, 20),
+                $"<color=#{ColorUtility.ToHtmlStringRGB(Tones[2])}>{data.UnitAt(Dokkaebi).name}</color> = 왕 개 + 성체 소 + 성체 원숭이 + 정수 {data.fuseEssence}", 12, Paper);
+            y += 46;
+            Label(new Rect(x, y, w, 20), "오행 편성 시너지 · 같은 오행 다른 종", 12, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            int[] synergy = data.synergy;
+            Label(new Rect(x, y + 20, w, 20), $"2종 공격 +{synergy[Mathf.Min(2, synergy.Length - 1)]}%   ·   3종 이상 +{synergy[synergy.Length - 1]}%", 12, Paper);
+        }
+
+        // 조합 4줄: 한자 지지 · 동물 이름 → 결과 유닛(그 오행 색)
+        float ComboSection(float x, float y, float w, string title, Color tone, int[][] groups, int first)
+        {
+            Label(new Rect(x, y, w, 20), title, 13, tone, TextAnchor.MiddleLeft, FontStyle.Bold);
+            y += 22;
+            for (int i = 0; i < groups.Length; i++)
+            {
+                var group = groups[i];
+                var unit = data.UnitAt(first + i);
+                var row = new Rect(x, y, w, 24);
+                Fill(row, new Color(1, 1, 1, i % 2 == 0 ? .05f : .02f), 5);
+                Label(new Rect(row.x + 8, row.y, 58, row.height), $"{Branches[group[0]]}{Branches[group[1]]}{Branches[group[2]]}", 14, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Label(new Rect(row.x + 66, row.y, 150, row.height), $"{AnimalNames[group[0]]}·{AnimalNames[group[1]]}·{AnimalNames[group[2]]}", 12, Muted);
+                var mark = new Rect(row.xMax - 128, row.y + 6, 12, 12);
+                Fill(mark, Tones[data.ElementOf(first + i)], 3);
+                Label(new Rect(row.xMax - 112, row.y, 108, row.height), $"→ {unit.name}", 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                y += 26;
+            }
+            return y;
+        }
+
+        // ── 소환 오행 룰렛: 전장 오른쪽 아래. 판을 목화토금수 5칸으로 나누고,
+        //    칸마다 지금까지 소환한 비율만큼 안쪽부터 색이 차오른다(가장 많은 오행이 꽉 참). 바늘은 가장 많은 오행을 가리킨다. ──
+        const string ElementNames = "목화토금수";
+        const int WheelSize = 256;
+        Texture2D wheel;
+        readonly int[] wheelCounts = { -1, -1, -1, -1, -1 };
+
+        void DrawElementWheel(Rect area)
+        {
+            var counts = run.summoned;
+            if (counts == null) return;
+            int total = 0, top = 0;
+            for (int i = 0; i < 5; i++) { total += counts[i]; if (counts[i] > counts[top]) top = i; }
+
+            var panel = new Rect(area.xMax - 196, area.yMax - 222, 186, 212);
+            Fill(panel, new Color(.05f, .07f, .10f, .82f), 12);
+            Outline(panel, new Color(.92f, .79f, .51f, .35f), 1.5f, 12);
+            Label(new Rect(panel.x + 12, panel.y + 4, 120, 22), "소환 오행", 13, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(panel.xMax - 82, panel.y + 4, 70, 22), $"{total}마리", 12, Muted, TextAnchor.MiddleRight);
+
+            const float d = 164;
+            var disc = new Rect(panel.center.x - d / 2, panel.y + 32, d, d);
+            if (Event.current.type == EventType.Repaint) GUI.DrawTexture(disc, ElementWheel(counts), ScaleMode.StretchToFill, true);
+            var center = disc.center;
+            float radius = d / 2;
+            for (int i = 0; i < 5; i++)
+            {
+                // 칸 가운데 각도(위쪽부터 시계 방향)
+                float angle = (i + .5f) / 5 * Mathf.PI * 2;
+                var dir = new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle));
+                var at = center + dir * radius * .7f;
+                int percent = total == 0 ? 0 : Mathf.RoundToInt(counts[i] * 100f / total);
+                Label(new Rect(at.x - 26, at.y - 17, 52, 18), ElementNames[i].ToString(), 13, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(at.x - 26, at.y - 1, 52, 18), total == 0 ? "-" : percent + "%", 12, i == top && total > 0 ? Gold : Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+            if (total == 0)
+            {
+                Label(new Rect(center.x - 30, center.y - 12, 60, 24), "소환 전", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                return;
+            }
+            // 바늘: 가장 많이 소환한 오행 칸을 가리킨다.
+            float needle = (top + .5f) / 5 * Mathf.PI * 2;
+            var tip = center + new Vector2(Mathf.Sin(needle), -Mathf.Cos(needle)) * radius * .9f;
+            Segment(center, tip, 5, Ink);
+            Segment(center, tip, 3, Gold);
+            Fill(new Rect(center.x - 22, center.y - 22, 44, 44), new Color(.05f, .07f, .10f, .95f), 22);
+            Outline(new Rect(center.x - 22, center.y - 22, 44, 44), Tones[top], 2.5f, 22);
+            Label(new Rect(center.x - 22, center.y - 22, 44, 44), ElementNames[top].ToString(), 20, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+        }
+
+        // 룰렛 판 그림. 소환 수가 바뀔 때만 다시 만든다(매 프레임 만들지 않음).
+        Texture2D ElementWheel(int[] counts)
+        {
+            bool same = wheel != null;
+            for (int i = 0; i < 5 && same; i++) same = wheelCounts[i] == counts[i];
+            if (same) return wheel;
+            for (int i = 0; i < 5; i++) wheelCounts[i] = counts[i];
+            if (wheel == null) wheel = new Texture2D(WheelSize, WheelSize, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+
+            int most = Mathf.Max(1, counts.Max());
+            var fill = new float[5];
+            const float hole = .26f;
+            // 넓이가 비율에 맞도록 반지름은 제곱근으로 정한다.
+            for (int i = 0; i < 5; i++) fill[i] = hole + (1 - hole) * Mathf.Sqrt(counts[i] / (float)most);
+            var pixels = new Color32[WheelSize * WheelSize];
+            float half = WheelSize / 2f, step = Mathf.PI * 2 / 5;
+            Color ink = Ink;
+            for (int py = 0; py < WheelSize; py++)
+            for (int px = 0; px < WheelSize; px++)
+            {
+                float dx = px + .5f - half, dy = py + .5f - half;   // 텍스처는 아래 줄부터 쌓이므로 dy가 클수록 위쪽
+                float r = Mathf.Sqrt(dx * dx + dy * dy) / half;
+                if (r > 1) { pixels[py * WheelSize + px] = new Color32(0, 0, 0, 0); continue; }
+                float angle = Mathf.Atan2(dx, dy);
+                if (angle < 0) angle += Mathf.PI * 2;
+                int seg = Mathf.Min(4, (int)(angle / step));
+                Color tone = Tones[seg];
+                Color color = r <= fill[seg] && counts[seg] > 0 ? Color.Lerp(tone, Color.white, .12f) : new Color(tone.r * .32f, tone.g * .32f, tone.b * .32f, 1);
+                // 칸 경계선과 바깥 테두리
+                float edge = Mathf.Min(angle - seg * step, (seg + 1) * step - angle) * r * half;
+                if (edge < 1.6f || r > .955f) color = ink;
+                float alpha = Mathf.Clamp01((1 - r) * half);   // 바깥 가장자리를 부드럽게
+                pixels[py * WheelSize + px] = new Color(color.r, color.g, color.b, alpha);
+            }
+            wheel.SetPixels32(pixels);
+            wheel.Apply(false);
+            return wheel;
         }
 
         // ── 보스 등장 연출: 위(양진)·아래(음진)가 벌어졌다가(0~0.3초) 잠시 멈춘 뒤 다시 붙고(0.45~0.6초),
@@ -450,7 +610,8 @@ namespace Cheonmyeongrok
         bool OverStats(Vector2 mouse, Rect area)
         {
             var screen = mouse + area.position;
-            return StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen);
+            return StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
+                || CombosButton(area).Contains(screen) || showCombos && CombosPanel(area).Contains(screen);
         }
 
         static void StatBar(Rect r, float ratio, Color color)

@@ -77,6 +77,8 @@ namespace Cheonmyeongrok
         public int wave = 1, gate, essence, soul, rolls, buff, tickCount, spawned, defeated, leaks, nextId, bossTicks, difficulty = 1, nextBounty;
         public bool challenge;
         public int[] hand;
+        // summoned: 이번 원정에서 지금까지 소환한 동물 수(목화토금수별). 오행 비율 표시용.
+        public int[] summoned;
         public int[] seen = new int[12], wards = new int[2], upgrades = new int[4], specialUpgrades = new int[3], elementUpgrades = new int[5];
         public double[] chill = new double[2];
         public List<string> claimed = new List<string>();
@@ -119,7 +121,7 @@ namespace Cheonmyeongrok
         static int[] Deal(Func<int, int> draw) => Enumerable.Range(0, 4).Select(_ => draw(60)).ToArray();
 
         public static DefenseRun New(DefenseData data, Func<int, int> draw) =>
-            new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start };
+            new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start, summoned = new int[5] };
 
         public double Level(DefenseData data) => 1 + (wave - 1) * 19.0 / Math.Max(1, data.waves - 1);
         public bool BossRound(DefenseData data) => wave % data.bossEvery == 0;
@@ -197,6 +199,7 @@ namespace Cheonmyeongrok
                     level = GrowthOf(species, data).stageStart[tier] };
                 Place(beast, data, draw);
                 beasts.Add(beast);
+                summoned[data.ElementOf(species)]++;
             }
             int special = Combo(out var pillars);
             if (special >= 0)
@@ -363,6 +366,12 @@ namespace Cheonmyeongrok
             if (upgrades == null || upgrades.Length != 4) upgrades = new int[4];
             if (specialUpgrades == null || specialUpgrades.Length != 3) specialUpgrades = new int[3];
             if (elementUpgrades == null || elementUpgrades.Length != 5) elementUpgrades = new int[5];
+            // 소환 오행 기록이 없던 예전 저장은 지금 보유한 동물로 대신 채운다.
+            if (summoned == null || summoned.Length != 5)
+            {
+                summoned = new int[5];
+                foreach (var b in beasts) summoned[data.ElementOf(b.species)]++;
+            }
             foreach (var beast in beasts.Where(b => b.level <= 0))
             {
                 var growth = GrowthOf(beast.species, data);
