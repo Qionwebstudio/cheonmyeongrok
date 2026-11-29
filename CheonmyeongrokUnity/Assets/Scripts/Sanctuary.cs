@@ -28,7 +28,7 @@ namespace Cheonmyeongrok
         }
         const float Width = 1360, Height = 800;
         // 동물 크기: 새끼는 그대로, 성체부터 크게. 삼합·방합 유닛은 3단계.
-        static readonly float[] BasicSizes = { 54, 78, 100, 118 };
+        static readonly float[] BasicSizes = { 60, 86, 124, 138 };
         static readonly float[] SpecialSizes = { 74, 96, 116 };
         static readonly string[] Pillars = { "연주", "월주", "일주", "시주" };
         static readonly string[] PhaseNames = { "명식", "정비", "전투 중", "방어 성공", "원정 승리", "산문 함락" };
@@ -940,6 +940,12 @@ namespace Cheonmyeongrok
             int beforeTier = target.tier, beforeLevel = target.level;
             if (!run.Feed(targetId, fodderId, data)) return;
             Save();
+            // 진화하면 새 등급 색 빛기둥으로 다시 등장한다(성체 초록, 왕 파랑, 영수 보라).
+            if (target.tier > beforeTier)
+            {
+                summonFx[targetId] = Time.unscaledTime;
+                evolveFx.Add(targetId);
+            }
             if (selected == fodderId) selected = -1;
             Notify($"{Name(fodder.species)}을(를) {Name(target.species)}에게 합쳤습니다."
                 + (target.level > beforeLevel ? $"  Lv {beforeLevel} → {target.level}" : "")
@@ -1209,6 +1215,8 @@ namespace Cheonmyeongrok
         // frame이 투명이 아니면 그림 윤곽을 따라 그 색으로 테두리를 그린다.
         // ── 소환 연출: 빛기둥이 내리꽂히고(0~0.25초) 땅에 빛 고리가 퍼지며 반짝이가 오른다(~1.1초). 신수는 금빛으로 더 크게. ──
         readonly Dictionary<int, float> summonFx = new Dictionary<int, float>();
+        // 합성으로 진화해 다시 등장하는 동물. 빛기둥을 오행 색 대신 등급 색으로 그린다.
+        readonly HashSet<int> evolveFx = new HashSet<int>();
 
         static float PopScale(float age)
         {
@@ -1221,9 +1229,9 @@ namespace Cheonmyeongrok
         void SummonFx(Vector2 point, Beast b, float age)
         {
             if (Event.current.type != EventType.Repaint) return;
-            bool special = IsSpecial(b.species);
-            Color tone = special ? Gold : Color.Lerp(Tones[data.ElementOf(b.species)], Color.white, .35f);
-            float size = Size(b.species, b.tier), grand = special ? 1.6f : 1;
+            bool special = IsSpecial(b.species), evolved = evolveFx.Contains(b.id);
+            Color tone = evolved ? TierColor(b.species, b.tier) : special ? Gold : Color.Lerp(Tones[data.ElementOf(b.species)], Color.white, .35f);
+            float size = Size(b.species, b.tier), grand = special || evolved ? 1.6f : 1;
             float ground = point.y + size * .38f;
             // 빛기둥: 위에서 내려와 땅에 닿은 뒤 가늘어지며 사라진다
             float drop = Mathf.Clamp01(age / .2f), fade = age < .2f ? 1 : Mathf.Clamp01(1 - (age - .2f) / .55f);
@@ -1262,18 +1270,18 @@ namespace Cheonmyeongrok
         }
 
         // attack: 공격 연출 진행도(0~1). 0 이상이고 그 동물의 공격 모션 그림이 있으면 정지 그림 대신 모션 프레임을 그린다.
-        // 바람 흔들림: 발밑을 축으로 좌우로 살짝(최대 약 2.5도) 기운다. 동물마다 박자를 달리해 한꺼번에 흔들리지 않게 한다.
-        // 전투 중 아군(hy)과 정비 중 동물(y)이 같은 값을 쓰므로 전투가 시작돼도 박자가 끊기지 않는다.
+        // 숨쉬기: 발밑을 축으로 몸이 아주 살짝 위아래로 늘었다 줄어든다(세로 ±2%, 가로는 반대로 ±1%).
+        // 동물마다 박자를 달리해 한꺼번에 숨쉬지 않게 한다. 전투 중 아군(hy)과 정비 중 동물(y)이 같은 값을 써서 박자가 끊기지 않는다.
         static float SwayPhase(double y, int species) => (float)(y * 53 + species * 1.7);
 
-        static float SwayAngle(float phase)
+        static Vector2 Breath(float phase)
         {
-            float t = Time.unscaledTime;
-            // 느린 흔들림에 작은 떨림을 겹쳐 바람처럼 불규칙하게
-            return 2.2f * Mathf.Sin(t * 1.5f + phase) + .6f * Mathf.Sin(t * 3.7f + phase * 2.3f);
+            // 약 3초에 한 번 들숨·날숨
+            float s = Mathf.Sin(Time.unscaledTime * 2.1f + phase);
+            return new Vector2(1 - .01f * s, 1 + .02f * s);
         }
 
-        // attack: 공격 연출 진행도(0~1). sway: 바람 흔들림 박자(음수면 흔들지 않음). 공격 중이거나 쓰러지면 흔들지 않는다.
+        // attack: 공격 연출 진행도(0~1). sway: 숨쉬기 박자(음수면 숨쉬지 않음). 공격 중이거나 쓰러지면 숨쉬지 않는다.
         void DrawUnit(Vector2 point, int species, int tier, int level, float hp, Color frame, bool live, float scale = 1, float attack = -1, float sway = -1)
         {
             if (scale <= .01f) return;
@@ -1294,7 +1302,7 @@ namespace Cheonmyeongrok
                 bool flip = FacesLeft(path);
                 Matrix4x4 matrix = GUI.matrix;
                 if (sway >= 0 && attack < 0 && hp > 0)
-                    GUIUtility.RotateAroundPivot(SwayAngle(sway), new Vector2(point.x, fit.yMax - fit.height * .04f));
+                    GUIUtility.ScaleAroundPivot(Breath(sway), new Vector2(point.x, fit.yMax - fit.height * .04f));
                 var silhouette = frame.a > 0 ? Silhouette(path) : null;
                 if (silhouette != null)
                 {
