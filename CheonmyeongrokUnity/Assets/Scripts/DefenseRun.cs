@@ -586,8 +586,10 @@ namespace Cheonmyeongrok
                 }
                 if (enemy.type == "bounty")
                 {
-                    // 현상금 보스는 공격하지 않고 구분선을 따라 와서 멈춘다.
-                    enemy.x = Math.Max(data.bounty.stop, enemy.x - card.speed * dt);
+                    // 현상금 보스는 공격하지 않고 구분선을 따라 와서 멈춘다. 시간 제한이 없으므로
+                    // 근거리 동물(진영 앞끝 moveRight + 사거리)도 닿는 곳까지 와서 멈춘다.
+                    double halt = Math.Min(data.bounty.stop, data.moveRight + .05);
+                    enemy.x = Math.Max(halt, enemy.x - card.speed * dt);
                     i++;
                     continue;
                 }
@@ -629,11 +631,17 @@ namespace Cheonmyeongrok
             }
             if (gate <= 0) { phase = Phase.Lost; return; }
 
-            if (bounty == Bounty.Active && ++bossTicks * dt >= data.bounty.limit - 1e-9)
+            // 현상금 보스는 시간 제한 없이 잡을 때까지 라운드가 이어진다(공격하지 않음). bossTicks는 걸린 시간 기록용.
+            // 싸울 아군이 하나도 남지 않았으면 끝없이 이어지지 않도록 보스가 달아난다.
+            if (bounty == Bounty.Active)
             {
-                enemies.RemoveAll(e => e.type == "bounty");
-                bounty = Bounty.Escaped;
-                log.Add("현상금 보스가 달아났다");
+                bossTicks++;
+                if (!allies.Any(a => a.hp > 0 && data.UnitAt(a.species).attack > 0))
+                {
+                    enemies.RemoveAll(e => e.type == "bounty");
+                    bounty = Bounty.Escaped;
+                    log.Add("현상금 보스가 달아났다");
+                }
             }
             bool cleared = spawned == total && enemies.Count == 0;
             if (cleared && bounty == Bounty.Waiting)
@@ -643,7 +651,7 @@ namespace Cheonmyeongrok
                 enemies.Add(new Enemy { type = "bounty", lane = Center, hp = hp, maxHp = hp, x = data.bounty.x });
                 bounty = Bounty.Active;
                 bossTicks = 0;
-                log.Add($"현상금 보스 출현 · {data.bounty.limit:0}초 안에 처치");
+                log.Add("현상금 보스 출현");
                 return;
             }
             if (cleared && bounty != Bounty.Active) phase = wave == data.waves ? Phase.Won : Phase.Clear;

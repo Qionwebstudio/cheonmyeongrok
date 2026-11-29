@@ -188,7 +188,7 @@ namespace Cheonmyeongrok
             if (dock == Dock.Bounty && !canBounty)
             {
                 int next = Mathf.Max(data.bounty.start, run.nextBounty);
-                dockToast = run.bounty == Bounty.Active ? $"현상금 보스 남은 시간 {data.bounty.limit - run.bossTicks * data.tick:0.0}초"
+                dockToast = run.bounty == Bounty.Active ? "현상금 보스를 잡으면 정수를 얻습니다"
                     : run.bounty == Bounty.Waiting ? "라운드 적을 모두 잡으면 나옵니다"
                     : !run.Editable ? "명식·정비 단계에서 도전할 수 있습니다"
                     : $"{next}라운드부터 도전할 수 있습니다";
@@ -299,7 +299,6 @@ namespace Cheonmyeongrok
             else
             {
                 message = string.Join("  ·  ", run.log);
-                if (run.bounty == Bounty.Active) message = $"현상금 보스 남은 시간 {data.bounty.limit - run.bossTicks * data.tick:0.0}초  ·  " + message;
             }
             if (string.IsNullOrEmpty(message)) { noticeShown = ""; return; }
             // 새 메시지가 나오면 1초 동안 보여 주고(마지막 0.25초는 흐려지며) 사라진다.
@@ -342,7 +341,7 @@ namespace Cheonmyeongrok
             else
             {
                 int next = Mathf.Max(data.bounty.start, run.nextBounty);
-                string text = run.bounty == Bounty.Active ? $"현상금 보스 출현 · 남은 시간 {data.bounty.limit - run.bossTicks * data.tick:0.0}초"
+                string text = run.bounty == Bounty.Active ? "현상금 보스 출현 · 잡으면 정수를 얻습니다."
                     : run.bounty == Bounty.Waiting ? "라운드 적을 모두 잡으면 현상금 보스가 나옵니다."
                     : !run.Editable ? "명식·정비 단계에서 도전을 정할 수 있습니다."
                     : $"{next}라운드부터 도전할 수 있습니다.";
