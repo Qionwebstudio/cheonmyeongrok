@@ -4,3 +4,7 @@
 
 - `references/` · 사용자 제공 · 화풍·캐릭터 기준 그림(새끼·성체·왕 각 12마리 합본)
 - `Battle/` · Codex · 전투 배경·전투 화면·새 세계 시안 합본
+- `Motions/` · Codex · 호랑이왕 몽둥이 공격 모션 시안·정렬 전 원본 · 최종본 `Resources/Art/motions/tiger-king-attack-2.png`, `-4.png`
+- `2026-11-29_십이지속성디자인/` · Codex · 십이지 속성 디자인 4×3 합본(검토용)
+- `2026-11-29_명식판시안/` · Codex · 명식판 단독 디자인 시안 12종 3×4 합본(선택 대기)
+- `references/*-spirit.png` · Codex · 십이지 영수 12종 원본 · 최종본 `Resources/Art/spirits/<동물id>.png`

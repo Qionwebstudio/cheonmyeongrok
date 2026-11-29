@@ -137,14 +137,7 @@ namespace Cheonmyeongrok
             DrawBoard(new Rect(BoardRect.x, BoardRect.y, BoardRect.width, 0));
             DrawDock();
             GUI.enabled = enabled;
-            if (TopButton(TopRects[0], caveTheme ? "디자인: 동굴" : "디자인: 기본"))
-            {
-                caveTheme = !caveTheme;
-                PlayerPrefs.SetInt(ThemeKey, caveTheme ? 1 : 0);
-                PlayerPrefs.Save();
-            }
-            if (TopButton(TopRects[1], "도감")) { codex = !codex; confirmReset = false; }
-            if (TopButton(TopRects[2], "새 원정")) { confirmReset = !confirmReset; codex = false; }
+            if (TopButton(TopRects[0], "새 원정")) { confirmReset = !confirmReset; codex = false; }
             if (codex) DrawCodex();
             if (confirmReset) DrawReset();
         }
@@ -154,8 +147,8 @@ namespace Cheonmyeongrok
         const float BoardScreenWidth = 460;
         static readonly Rect BoardRect = new Rect((Width - BoardScreenWidth) / 2, Height - 8 - BoardScreenWidth * 508 / 1130,
             BoardScreenWidth, BoardScreenWidth * 508 / 1130);
-        // 오른쪽 위(전투 통계 버튼 왼쪽): 디자인 전환 · 도감 · 새 원정
-        static readonly Rect[] TopRects = { new Rect(1202, 8, 96, 40), new Rect(1128, 8, 66, 40), new Rect(1032, 8, 88, 40) };
+        // 오른쪽 위: 새 원정(도감은 왼쪽 위 아이콘, 디자인 전환 버튼은 없앴다)
+        static readonly Rect[] TopRects = { new Rect(1032, 8, 88, 40) };
 
         // 명식판 왼쪽 아이콘 버튼(좌우로 나란히, 아래쪽 맞춤): 업그레이드(굵은 위 화살표), 현상금 보스(해골과 엇갈린 뼈).
         // 누르면 명식판 위로 칸이 열린다(한 번에 하나). 쓸 수 있는 것이 있으면 금색 점.
@@ -343,9 +336,13 @@ namespace Cheonmyeongrok
             }
         }
 
-        // ── 조합 시너지 칸: 전투 통계 버튼 바로 아래, 늘 보인다. 오행마다 편성한 종 수와 시너지(같은 오행 다른 종). ──
+        // ── 조합 시너지: 전투 통계 버튼 바로 왼쪽 아이콘(오행 다섯 점)으로 여닫는다. 오행마다 편성한 종 수와 시너지(같은 오행 다른 종).
+        //    전투 통계 창과는 한 번에 하나만 열린다. ──
         readonly int[] synergyKinds = new int[5], synergyBonus = new int[5];
         int synergyRows;
+        bool showSynergy;
+
+        Rect SynergyButton(Rect area) => new Rect(area.xMax - 54 - 8 - 44, area.y + 8, 44, 40);
 
         Rect SynergyRect(Rect area)
         {
@@ -356,11 +353,28 @@ namespace Cheonmyeongrok
                 synergyBonus[e] = run.SynergyBonus(e, data);
                 if (synergyKinds[e] > 0) synergyRows++;
             }
-            return new Rect(area.xMax - 10 - 176, area.y + 56, 176, 32 + Mathf.Max(1, synergyRows) * 21);
+            var button = SynergyButton(area);
+            return new Rect(button.xMax - 176, area.y + 56, 176, 32 + Mathf.Max(1, synergyRows) * 21);
         }
 
         void DrawSynergy(Rect area)
         {
+            var button = SynergyButton(area);
+            bool over = Hover(button);
+            Fill(button, over || showSynergy ? new Color32(44, 58, 70, 240) : new Color32(16, 20, 28, 235), 8);
+            Outline(button, showSynergy ? Gold : new Color(.92f, .79f, .51f, .35f), 1.5f, 8);
+            // 오행 다섯 점을 오각형으로(위부터 목화토금수, 상생 순서)
+            var c = button.center;
+            for (int e = 0; e < 5; e++)
+            {
+                float angle = e / 5f * Mathf.PI * 2;
+                var p = c + new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle)) * 11;
+                Fill(new Rect(p.x - 5, p.y - 5, 10, 10), Ink, 5);
+                Fill(new Rect(p.x - 4, p.y - 4, 8, 8), Color.Lerp(Tones[e], Color.white, .2f), 4);
+            }
+            if (Hit(button)) { showSynergy = !showSynergy; if (showSynergy) showStats = false; }
+            if (!showSynergy) return;
+
             var r = SynergyRect(area);
             Fill(r, new Color(.05f, .07f, .10f, .88f), 10);
             Outline(r, new Color(.92f, .79f, .51f, .35f), 1.5f, 10);
@@ -459,6 +473,30 @@ namespace Cheonmyeongrok
 
         Rect CombosButton(Rect area) => new Rect(area.x + 10, area.y + 8, 44, 40);
         Rect CombosPanel(Rect area) => new Rect(area.x + 10, area.y + 56, 372, 404);
+        // 도감: 조합표 버튼 바로 오른쪽, 같은 크기의 아이콘(펼친 책)
+        Rect CodexButton(Rect area) => new Rect(area.x + 10 + 44 + 8, area.y + 8, 44, 40);
+
+        void DrawCodexButton(Rect area)
+        {
+            var button = CodexButton(area);
+            bool over = Hover(button);
+            Fill(button, over || codex ? new Color32(44, 58, 70, 240) : new Color32(16, 20, 28, 235), 8);
+            Outline(button, codex ? Gold : new Color(.92f, .79f, .51f, .35f), 1.5f, 8);
+            // 펼친 책: 왼쪽·오른쪽 쪽과 가운데 책등, 쪽마다 글줄 두 개
+            var c = button.center;
+            var left = new Rect(c.x - 14, c.y - 10, 13, 20);
+            var right = new Rect(c.x + 1, c.y - 10, 13, 20);
+            Fill(new Rect(left.x - 1.5f, left.y - 1.5f, 31, 23), Ink, 3);
+            Fill(left, Cream, 2);
+            Fill(right, Cream, 2);
+            Block(new Rect(c.x - .75f, c.y - 10, 1.5f, 20), Gold);
+            for (int k = 0; k < 2; k++)
+            {
+                Block(new Rect(left.x + 3, left.y + 6 + k * 5, 7, 1.5f), Muted);
+                Block(new Rect(right.x + 3, right.y + 6 + k * 5, 7, 1.5f), Muted);
+            }
+            if (Hit(button)) { codex = !codex; confirmReset = false; }
+        }
 
         void DrawCombos(Rect area)
         {
@@ -473,6 +511,7 @@ namespace Cheonmyeongrok
             Fill(new Rect(b.x - 4, b.y - 4, 8, 8), SeasonTone, 4);
             Fill(new Rect(c.x - 4, c.y - 4, 8, 8), Tones[1], 4);
             if (Hit(button)) showCombos = !showCombos;
+            DrawCodexButton(area);
             if (!showCombos) return;
 
             var panel = CombosPanel(area);
@@ -769,7 +808,7 @@ namespace Cheonmyeongrok
             // 전장 높이의 절반 정도까지만, 나머지는 목록을 끌어서 본다.
             float height = Mathf.Min((area.height - 70) * .5f, 76 + rows * 34);
             // 조합 시너지 칸 바로 아래에 연다.
-            return new Rect(area.xMax - 318, SynergyRect(area).yMax + 8, 308, height);
+            return new Rect(area.xMax - 318, area.y + 56, 308, height);
         }
 
         void DrawStats(Rect area)
@@ -783,7 +822,7 @@ namespace Cheonmyeongrok
             Color[] colors = { new Color32(232, 118, 106, 255), new Color32(233, 201, 130, 255), new Color32(110, 160, 230, 255) };
             for (int i = 0; i < 3; i++)
                 Fill(new Rect(button.x + 11 + i * 8, button.yMax - 9 - heights[i], 6, heights[i]), colors[i], 1.5f);
-            if (Hit(button)) showStats = !showStats;
+            if (Hit(button)) { showStats = !showStats; if (showStats) showSynergy = false; }
             if (!showStats) return;
 
             var panel = StatsPanel(area);
@@ -885,6 +924,7 @@ namespace Cheonmyeongrok
             var screen = mouse + area.position;
             return StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
                 || CombosButton(area).Contains(screen) || showCombos && CombosPanel(area).Contains(screen)
+                || CodexButton(area).Contains(screen) || SynergyButton(area).Contains(screen) || showSynergy && SynergyRect(area).Contains(screen)
                 || WheelRect(area).Contains(screen) || OverInterface(screen);
         }
 
