@@ -20,13 +20,17 @@
 - `Bootstrap()`(`RuntimeInitializeOnLoadMethod`)가 씬 로드 후 GameObject를 만든다. 씬에 오브젝트를 배치하지 않는다.
 - `Awake`: JSON을 로드하고 `PlayerPrefs`에서 런을 복원한다. 복원값이 비정상이면 새 런을 만든다.
 - `Update`: `unscaledDeltaTime × 배속(1~3)`을 누적해 `data.tick`마다 `run.Tick`을 호출한다.
-- `OnGUI`: 1360×800 가상 캔버스. 왼쪽 전장 894×772(맨 위부터), 오른쪽 열(폭 420)에 명식판·정수 줄·업그레이드·상태판. 화면 제목 글씨는 없다.
+- `OnGUI`: 1360×800 가상 캔버스. 전장이 화면 전체(1360×800)를 쓰고, 명식판(폭 400, `BoardRect`)을 화면 가운데 아래에 겹쳐 놓는다. 화면 제목 글씨는 없다.
+  - 명식판 옆 버튼(`DrawDock`/`DockToggle`, `Dock`): 왼쪽 업그레이드·현상금 보스, 오른쪽 영물 합성·오행 편성. 누르면 버튼 위로 칸이 열린다(`DockPanel`, 한 번에 하나). `DrawUpgrades`·`DrawBountyPanel`·`DrawFusePanel`·`DrawSynergyPanel`.
+  - `DrawNotice`: 명식판 바로 위 안내·기록 한 줄. 위쪽 오른쪽 버튼(`TopRects`): 새 원정·도감·디자인 전환.
+  - `OverInterface`: 명식판·버튼·열린 칸 위에서는 전장 동물을 집지 않는다.
+  - 전장 왼쪽 위 조합표(`DrawCombos`), 오른쪽 아래 소환 오행 룰렛(`DrawElementWheel`: 지름 58, 칸 넓이 = 소환 비율, 구분선이 부드럽게 움직임, 칸 가운데 오행 한자, 누르면 % 목록).
   - `DrawHud`: 전장 위 정보줄(성문·소울·정수·처치·보스까지)과 라운드 띠(지난·이번·다음 라운드, 보스 라운드는 붉게), 단계·현상금 표시. 그룹 밖에서 그려 글씨가 선명하다.
   - `DrawStats`: 전장 오른쪽 위 막대그래프 버튼으로 여닫는 전투 통계. 위쪽 칸(`statsView`)으로 전체·준 피해·받은 피해를 고른다. 창 높이는 전장의 절반까지이고, 목록은 휠·위아래 끌기로 넘긴다(`statsScroll`). 동물마다 준 피해(주황)·받은 피해(파랑) 막대(`Ally.dealt/taken`, 라운드마다 새로 셈).
   - 보스 등장 연출: 구분선 위 적(10라운드 보스·현상금 보스)이 새로 나타나면 `SplitAmount`로 양진·음진(배경·동물·적)이 위아래로 벌어졌다 붙고, 붙는 순간 `BossSparks`가 전장 정가운데에서 노란 전기 스파크(`Segment`)를 튀긴다. 보스가 있는 동안 구분선은 숨긴다. `Time.unscaledTime` 기준.
   - 소환 연출: 명식 확정 때 새 동물 id마다 시작 시각을 `summonFx`에 같은 시각으로 넣고(한꺼번에 등장), `SummonFx`(빛기둥·빛 고리·반짝이, 신수는 금빛으로 크게)와 `PopScale`(뿅 커지며 등장)로 그린다.
   - 합성: 제물이 새끼(기본 동물)면 확인 없이 바로 합성, 그 밖에는 '합성/취소' 창.
-  - 디자인 테마(`caveTheme`, PlayerPrefs `Cheonmyeongrok.Unity.Theme`): 동굴 테마는 오른쪽 열 뒤에 전장 배경을 어둡게 깔고 패널을 반투명 남색+금테로 그린다(`BoardFill`·`PanelFill`·`PanelEdge`·`CellFill`·`TopButton`). 기본 테마는 예전 모습. 화면 위 "디자인" 버튼으로 바꾼다.
+  - 디자인 테마(`caveTheme`, PlayerPrefs `Cheonmyeongrok.Unity.Theme`): 동굴 테마는 패널을 반투명 남색+금테로 그린다(`BoardFill`·`PanelFill`·`PanelEdge`·`CellFill`·`TopButton`). 기본 테마는 예전 모습. 화면 위 "디자인" 버튼으로 바꾼다.
   - `DrawField`: 전장 배경(`backgrounds/crystal-cave`, 없으면 `battlefield`), 성문, 진영별 마리 수, 전투 중 아군(`DrawAlly`)·적. 명식·정비 단계는 `DrawRoster`가 그리며, 드래그 앤 드롭을 `Drop`이 처리한다(빈 곳이면 `Move`, 합칠 수 있으면 `Feed`, 아니면 무시).
   - 윤곽 테두리(`Silhouette`, `TierColor`): 그림 알파를 128px로 줄여 6px 부풀린 흰 실루엣을 처음 쓸 때 한 번 만들어 캐시하고, 테두리 색으로 칠해 그림 뒤에 깐다. 렌더 타깃을 쓰므로 Repaint 중에는 만들지 않는다. 끌고 있거나 마우스를 올린 동물은 등급 색, 합칠 대상·선택은 금색. 새끼 흰색, 성체 연두, 왕 파랑, 영수 보라 / 삼합·방합 1단계 연노랑, 2단계 노랑, 3단계 노랑+보라
   - 동물 크기: `BasicSizes`(새끼 54, 성체 78, 왕 100, 영수 118), `SpecialSizes`(74/96/116), 적 92·구분선 보스 132
@@ -37,10 +41,9 @@
 - 메뉴 `천명록 > 그림 다시 가져오기`: Art 폴더 전체를 강제로 다시 가져온다.
   - `DrawBoard`: 명식판(1130×712 디자인 좌표를 약 0.37배로 축소). 기둥 이름, 음양 알약(음 "☯ 음"/양 "양 ☯"), `BoardTile`(세로 그라데이션·안쪽 테두리·사선 줄무늬·천간 칸 물결무늬), 큰 한자(`HanjaTone`), 오행 배지(`Badge`), 마우스 올린 기둥 금색 테두리, 공명은 두 칸 사이 가운데 "✦ 공명", 삼합·방합 지지 색 번짐, 오른쪽 "명식" 열(전체·행 리롤), 아래 ↓↑ 기둥 리롤, 공명·무료 리롤 줄, 소환 예정, 단계별 큰 버튼, 정수 줄. 아래쪽 y를 돌려준다.
   - 선명한 글씨: `Label`·`Click`은 `GUI.matrix` 배율만큼 글자 크기를 바꿔 실제 화면 픽셀 크기로 그린다(`TextScale`). 그룹 안(`clipDepth > 0`, 전장·도감)에서는 예전 방식.
-  - `DrawUpgrades`/`UpgradeCell`/`ElementCell`: 명식판 아래 업그레이드 칸(1줄 십이지 4칸·소울, 2줄 신수 3칸·소울, 3줄 오행 5칸·정수)
+  - `DrawUpgrades`/`UpgradeCell`/`ElementCell`: '업그레이드' 버튼으로 여는 칸(1줄 십이지 4칸·소울, 2줄 신수 3칸·소울, 3줄 오행 5칸·정수)
   - 합성 확인: `Drop`이 `pendingTarget/pendingFodder`를 정하면 `DrawRoster`가 `ConfirmRect` 위치에 '합성/취소' 창을 그리고, '합성'이면 `Merge`(→ `Feed`)
   - 능력치 창 `BeastCard`/`AllyCard`(전투 중): 레벨, 경험치, 진화까지 레벨 칸 막대(`StageBar`), 진화까지 남은 경험치, 체력·공격·방어. 제목("말 · 성체") 바로 오른쪽에 작은 음양·오행 네모(`CardTitle`/`Chip`, 양 흰 바탕·음 검은 바탕). 끌어서 합칠 대상 위에 있거나 합성 대기 중이면 `FeedPreview` 값으로 늘어나는 양을 초록색으로 보여준다. 합성 확인 창은 능력치 창 반대쪽에 뜬다.
-  - `DrawStatus`: 안내·기록, 도깨비 합성, 현상금 도전·난도, 오행 편성
 - 검증: Unity Editor가 열려 있어도 `Editor/Data/DotNetSdk`의 dotnet으로 규칙 코드 시뮬레이션과, `Managed/UnityEngine/*.dll`을 참조한 컴파일 검사를 할 수 있다(프로젝트 파일은 저장소 밖에 둔다).
   - `DrawCodex`, `DrawReset`
 - `Paint`는 그림이 없으면 false를 돌려주고, 호출부는 `Placeholder`(오행색 원 + 글자)를 그린다. 계절 동물(`seasonal/`), 영물(`spirits/`), 현상금 보스(`enemies/bounty`)는 아직 그림이 없다.

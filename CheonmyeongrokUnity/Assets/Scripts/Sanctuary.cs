@@ -117,33 +117,179 @@ namespace Cheonmyeongrok
             GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - Width * scale) / 2, (Screen.height - Height * scale) / 2),
                 Quaternion.identity, new Vector3(scale, scale, 1));
             Block(new Rect(0, 0, Width, Height), Ink);
-            if (caveTheme)
-            {
-                // 동굴 테마: 오른쪽 열 뒤에도 전장 배경을 어둡게 깔아 왼쪽 전장과 이어지게 한다.
-                var column = new Rect(916, 12, 432, 776);
-                var backdrop = Load("backgrounds/crystal-cave");
-                if (backdrop != null && Event.current.type == EventType.Repaint)
-                    GUI.DrawTexture(column, backdrop, ScaleMode.ScaleAndCrop, true, 0, Color.white, 0, 12);
-                Fill(column, new Color(.01f, .03f, .06f, .6f), 12);
-                Outline(column, new Color(.92f, .79f, .51f, .3f), 1.5f, 12);
-            }
-            if (TopButton(new Rect(924, 24, 96, 35), caveTheme ? "디자인: 동굴" : "디자인: 기본"))
+            bool enabled = GUI.enabled;
+            GUI.enabled = enabled && !codex && !confirmReset;
+            // 전장이 화면 전체를 쓰고, 명식판은 화면 가운데 아래에 겹쳐 놓는다.
+            // 업그레이드·현상금·영물 합성·오행 편성은 명식판 옆 버튼으로 열고 닫는다.
+            DrawField(new Rect(0, 0, Width, Height));
+            DrawNotice();
+            DrawBoard(new Rect(BoardRect.x, BoardRect.y, BoardRect.width, 0));
+            DrawDock();
+            GUI.enabled = enabled;
+            if (TopButton(TopRects[0], caveTheme ? "디자인: 동굴" : "디자인: 기본"))
             {
                 caveTheme = !caveTheme;
                 PlayerPrefs.SetInt(ThemeKey, caveTheme ? 1 : 0);
                 PlayerPrefs.Save();
             }
-            if (TopButton(new Rect(1030, 24, 148, 35), "수호수 도감")) { codex = !codex; confirmReset = false; }
-            if (TopButton(new Rect(1188, 24, 152, 35), "새 원정")) { confirmReset = !confirmReset; codex = false; }
-            bool enabled = GUI.enabled;
-            GUI.enabled = enabled && !codex && !confirmReset;
-            DrawField(new Rect(16, 12, 894, 772));
-            float boardBottom = DrawBoard(new Rect(924, 74, 420, 0));
-            float upgradeBottom = DrawUpgrades(new Rect(924, boardBottom + 8, 420, 164));
-            DrawStatus(new Rect(924, upgradeBottom + 8, 420, 784 - upgradeBottom - 8));
-            GUI.enabled = enabled;
+            if (TopButton(TopRects[1], "도감")) { codex = !codex; confirmReset = false; }
+            if (TopButton(TopRects[2], "새 원정")) { confirmReset = !confirmReset; codex = false; }
             if (codex) DrawCodex();
             if (confirmReset) DrawReset();
+        }
+
+        // ── 화면 배치(1360×800 기준) ──
+        // 명식판: 폭 400(디자인 1130×712를 축소) + 아래 정보줄 42 → 화면 가운데 아래
+        const float BoardScreenWidth = 400;
+        static readonly Rect BoardRect = new Rect((Width - BoardScreenWidth) / 2, Height - 8 - (BoardScreenWidth * 712 / 1130 + 42),
+            BoardScreenWidth, BoardScreenWidth * 712 / 1130 + 42);
+        // 오른쪽 위(전투 통계 버튼 왼쪽): 디자인 전환 · 도감 · 새 원정
+        static readonly Rect[] TopRects = { new Rect(1202, 8, 96, 40), new Rect(1128, 8, 66, 40), new Rect(1032, 8, 88, 40) };
+
+        // 명식판 옆 버튼: 왼쪽 업그레이드·현상금 보스, 오른쪽 영물 합성·오행 편성. 누르면 버튼 위로 칸이 열린다(한 번에 하나).
+        enum Dock { None, Upgrade, Bounty, Fuse, Synergy }
+        Dock dock;
+        const float DockW = 124, DockH = 52, DockGap = 8;
+
+        static Rect DockButton(Dock d)
+        {
+            bool left = d == Dock.Upgrade || d == Dock.Bounty;
+            int row = d == Dock.Upgrade || d == Dock.Fuse ? 0 : 1;
+            float x = left ? BoardRect.x - 12 - DockW : BoardRect.xMax + 12;
+            float y = BoardRect.yMax - DockH * 2 - DockGap + row * (DockH + DockGap);
+            return new Rect(x, y, DockW, DockH);
+        }
+
+        // 열린 칸: 버튼 묶음 바로 위. 왼쪽 버튼의 칸은 오른쪽 끝을, 오른쪽 버튼의 칸은 왼쪽 끝을 버튼에 맞춘다.
+        static Rect DockPanel(Dock d)
+        {
+            float w = d == Dock.Upgrade || d == Dock.Fuse ? 420 : 360;
+            float h = d == Dock.Upgrade ? 164 : d == Dock.Bounty ? 96 : 84;
+            var anchor = DockButton(d == Dock.Upgrade || d == Dock.Bounty ? Dock.Upgrade : Dock.Fuse);
+            float x = d == Dock.Upgrade || d == Dock.Bounty ? anchor.xMax - w : anchor.x;
+            return new Rect(x, anchor.y - 8 - h, w, h);
+        }
+
+        void DrawDock()
+        {
+            bool upgradeReady = run.Editable && (run.soul >= Enumerable.Range(0, 4).Min(i => run.UpgradeCost(i, false, data)) || run.essence >= run.ElementUpgradeCost(0, data));
+            DockToggle(Dock.Upgrade, "업그레이드", $"<color=#B9A7F2>소울 {run.soul}</color>  <color=#E9C982>정수 {run.essence}</color>", upgradeReady);
+            DockToggle(Dock.Bounty, "현상금 보스", run.challenge ? $"<color=#E9C982>도전 켜짐 · 난도 {run.difficulty}</color>" : run.BountyAvailable(data) ? "도전 가능" : "대기 중", run.Editable && run.BountyAvailable(data));
+            DockToggle(Dock.Fuse, "영물 합성", run.CanFuse(data) ? "<color=#E9C982>합성 가능</color>" : "토 도깨비", run.Editable && run.CanFuse(data));
+            int best = 0;
+            for (int e = 0; e < 5; e++) best = Mathf.Max(best, run.SynergyBonus(e, data));
+            DockToggle(Dock.Synergy, "오행 편성", best > 0 ? $"<color=#E9C982>최고 +{best}%</color>" : "시너지 없음", false);
+
+            if (dock == Dock.None) return;
+            var panel = DockPanel(dock);
+            switch (dock)
+            {
+                case Dock.Upgrade: DrawUpgrades(panel); break;
+                case Dock.Bounty: DrawBountyPanel(panel); break;
+                case Dock.Fuse: DrawFusePanel(panel); break;
+                case Dock.Synergy: DrawSynergyPanel(panel); break;
+            }
+        }
+
+        // 버튼: 위 줄 이름, 아래 줄 상태. 열려 있으면 금색 테두리, 쓸 수 있는 것이 있으면 금색 점.
+        void DockToggle(Dock d, string title, string state, bool alert)
+        {
+            var r = DockButton(d);
+            bool open = dock == d;
+            Fill(r, open || Hover(r) ? new Color(.12f, .17f, .24f, .96f) : new Color(.05f, .07f, .11f, .92f), 10);
+            Outline(r, open ? Gold : new Color(.92f, .79f, .51f, .4f), open ? 2 : 1.5f, 10);
+            Label(new Rect(r.x, r.y + 5, r.width, 24), title, 15, open ? Gold : Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(r.x + 2, r.y + 27, r.width - 4, 20), state, 11, Muted, TextAnchor.MiddleCenter);
+            if (alert) Fill(new Rect(r.xMax - 14, r.y + 6, 8, 8), Gold, 4);
+            if (Hit(r)) dock = open ? Dock.None : d;
+        }
+
+        // 명식판·버튼·열린 칸·위쪽 버튼 위에서는 전장의 동물을 집지 않는다.
+        bool OverInterface(Vector2 screen)
+        {
+            if (BoardRect.Contains(screen)) return true;
+            foreach (var r in TopRects) if (r.Contains(screen)) return true;
+            for (var d = Dock.Upgrade; d <= Dock.Synergy; d++) if (DockButton(d).Contains(screen)) return true;
+            return dock != Dock.None && DockPanel(dock).Contains(screen);
+        }
+
+        // 안내·기록 한 줄: 명식판 바로 위
+        void DrawNotice()
+        {
+            string message;
+            bool warn = false;
+            if (notice != "") { message = notice; warn = noticeWarn; }
+            else if (run.Editable && run.Find(selected) is Beast b)
+            {
+                int need = run.XpNeed(b, data);
+                var unit = data.UnitAt(b.species);
+                message = $"{Name(b.species)} · {TierName(b.species, b.tier)} Lv {b.level} · {unit.role}" + (need > 0 ? $" · 경험치 {b.xp}/{need}" : " · 최대 레벨") + $" · {LaneNames[b.lane]}";
+            }
+            else if (run.phase == Phase.Arrange) message = "동물을 끌어 진영 안 원하는 곳으로 옮기세요. 합칠 수 있는 동물 위에 놓으면 끌고 간 쪽이 제물이 됩니다.";
+            else if (run.phase == Phase.Prepare) message = "명식을 다듬은 뒤 확정하면 네 기둥의 동물이 모두 소환됩니다. 음양 전환은 무료입니다.";
+            else
+            {
+                message = string.Join("  ·  ", run.log);
+                if (run.bounty == Bounty.Active) message = $"현상금 보스 남은 시간 {data.bounty.limit - run.bossTicks * data.tick:0.0}초  ·  " + message;
+            }
+            if (string.IsNullOrEmpty(message)) return;
+            var bar = new Rect(BoardRect.center.x - 380, BoardRect.y - 36, 760, 28);
+            Fill(bar, new Color(.04f, .06f, .09f, .78f), 14);
+            Label(new Rect(bar.x + 14, bar.y, bar.width - 28, bar.height), message, 13, warn ? Warn : Gold, TextAnchor.MiddleCenter);
+        }
+
+        void DockFrame(Rect r, string title)
+        {
+            Fill(r, new Color(.05f, .07f, .10f, .95f), 10);
+            Outline(r, new Color(.92f, .79f, .51f, .45f), 1.5f, 10);
+            Label(new Rect(r.x + 14, r.y + 4, r.width - 28, 24), title, 14, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+        }
+
+        void DrawBountyPanel(Rect r)
+        {
+            DockFrame(r, "현상금 보스");
+            float x = r.x + 14, y = r.y + 34, w = r.width - 28;
+            if (run.Editable && run.BountyAvailable(data))
+            {
+                if (Click(new Rect(x, y, 170, 40), run.challenge ? "도전 <b>켜짐</b>" : "도전 꺼짐")) { run.SetChallenge(!run.challenge, run.difficulty, data); Save(); }
+                if (Click(new Rect(x + 182, y, 40, 40), "−")) { run.SetChallenge(run.challenge, run.difficulty - 1, data); Save(); }
+                Label(new Rect(x + 224, y, 84, 40), $"난도 {run.difficulty}", 15, Paper, TextAnchor.MiddleCenter);
+                if (Click(new Rect(x + 310, y, 40, 40), "+")) { run.SetChallenge(run.challenge, run.difficulty + 1, data); Save(); }
+            }
+            else
+            {
+                int next = Mathf.Max(data.bounty.start, run.nextBounty);
+                string text = run.bounty == Bounty.Active ? $"현상금 보스 출현 · 남은 시간 {data.bounty.limit - run.bossTicks * data.tick:0.0}초"
+                    : run.bounty == Bounty.Waiting ? "라운드 적을 모두 잡으면 현상금 보스가 나옵니다."
+                    : !run.Editable ? "명식·정비 단계에서 도전을 정할 수 있습니다."
+                    : $"{next}라운드부터 도전할 수 있습니다.";
+                Label(new Rect(x, y, w, 40), text, 13, Muted, TextAnchor.MiddleLeft, FontStyle.Normal, true);
+            }
+        }
+
+        void DrawFusePanel(Rect r)
+        {
+            DockFrame(r, "영물 합성");
+            float x = r.x + 14, w = r.width - 28;
+            bool on = GUI.enabled;
+            GUI.enabled = on && run.Editable && run.CanFuse(data);
+            if (Click(new Rect(x, r.y + 34, w, 40), $"토 도깨비  (왕 개 + 성체 소 + 성체 원숭이 + 정수 {data.fuseEssence})") && run.Fuse(data))
+            {
+                Save(); Notify("토 도깨비를 합성했습니다.", false);
+            }
+            GUI.enabled = on;
+        }
+
+        void DrawSynergyPanel(Rect r)
+        {
+            DockFrame(r, "오행 편성 · 같은 오행 다른 종");
+            var parts = new List<string>();
+            for (int e = 0; e < 5; e++)
+            {
+                int kinds = run.Kinds(e), bonus = run.SynergyBonus(e, data);
+                if (kinds > 0) parts.Add($"{"목화토금수"[e]} {kinds}종" + (bonus > 0 ? $" <color=#E9C982>+{bonus}%</color>" : ""));
+            }
+            Label(new Rect(r.x + 14, r.y + 32, r.width - 28, 46), parts.Count > 0 ? string.Join("   ", parts) : "아직 편성한 동물이 없습니다.", 14, Paper, TextAnchor.UpperLeft, FontStyle.Normal, true);
         }
 
         // ── 전장 ──
@@ -286,7 +432,7 @@ namespace Cheonmyeongrok
 
         // ── 소환 오행 룰렛: 전장 오른쪽 아래. 위쪽부터 시계 방향으로 목화토금수 칸을 두고,
         //    칸의 넓이가 지금까지 소환한 비율과 같다. 비율이 바뀌면 구분선이 부드럽게 움직여 넓이가 늘고 준다.
-        //    소환 전에는 다섯 칸을 똑같이 어둡게 그린다. 바늘은 가장 많은 오행을 가리킨다. ──
+        //    소환 전에는 다섯 칸을 똑같이 어둡게 그린다. 칸 가운데에 오행 한자를 쓴다. ──
         const string ElementNames = "목화토금수";
         const int WheelSize = 128;   // 화면에는 76px로 그리므로 128이면 충분(움직이는 동안 매 프레임 다시 그리므로 작게)
         Texture2D wheel;
@@ -296,7 +442,7 @@ namespace Cheonmyeongrok
 
         // 룰렛 원만 작게 둔다. 누르면 옆에 오행별 %가 열리고, 다시 누르면 닫힌다.
         bool showWheelInfo;
-        const float WheelDiameter = 76;
+        const float WheelDiameter = 58;
 
         Rect WheelRect(Rect area) => new Rect(area.xMax - 12 - WheelDiameter, area.yMax - 12 - WheelDiameter, WheelDiameter, WheelDiameter);
 
@@ -323,17 +469,22 @@ namespace Cheonmyeongrok
             if (Event.current.type == EventType.Repaint) GUI.DrawTexture(disc, ElementWheel(wheelShown, total == 0), ScaleMode.StretchToFill, true);
             var center = disc.center;
             float radius = WheelDiameter / 2;
-            if (total > 0)
+            // 원이 작아져 바늘은 한자와 겹치므로 없앴다. 가장 많은 오행은 넓이로 드러난다.
+            // 칸 가운데에 오행 한자 한 글자(칸이 너무 좁으면 생략). 소환 전에는 5등분 칸마다 쓴다.
+            float start = 0;
+            for (int i = 0; i < 5; i++)
             {
-                // 바늘: 가장 많이 소환한 오행 칸의 가운데를 가리킨다.
-                float before = 0;
-                for (int i = 0; i < top; i++) before += wheelShown[i];
-                float needle = (before + wheelShown[top] / 2) * Mathf.PI * 2;
-                var tip = center + new Vector2(Mathf.Sin(needle), -Mathf.Cos(needle)) * radius * .88f;
-                Segment(center, tip, 4, Ink);
-                Segment(center, tip, 2, Gold);
-                Fill(new Rect(center.x - 7, center.y - 7, 14, 14), Gold, 7);
-                Outline(new Rect(center.x - 7, center.y - 7, 14, 14), Ink, 2, 7);
+                float share = wheelShown[i];
+                if (share >= .08f)
+                {
+                    float mid = (start + share / 2) * Mathf.PI * 2;
+                    var at = center + new Vector2(Mathf.Sin(mid), -Mathf.Cos(mid)) * radius * (share > .6f ? .5f : .6f);
+                    string glyph = "木火土金水"[i].ToString();
+                    var box = new Rect(at.x - 10, at.y - 10, 20, 20);
+                    Label(new Rect(box.x + 1, box.y + 1, box.width, box.height), glyph, 11, new Color(0, 0, 0, .75f), TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Label(box, glyph, 11, total == 0 ? new Color(1, 1, 1, .6f) : Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                }
+                start += share;
             }
             if (Hit(disc)) showWheelInfo = !showWheelInfo;
             if (!showWheelInfo) return;
@@ -639,7 +790,7 @@ namespace Cheonmyeongrok
             var screen = mouse + area.position;
             return StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
                 || CombosButton(area).Contains(screen) || showCombos && CombosPanel(area).Contains(screen)
-                || WheelRect(area).Contains(screen);
+                || WheelRect(area).Contains(screen) || OverInterface(screen);
         }
 
         static void StatBar(Rect r, float ratio, Color color)
@@ -1530,65 +1681,6 @@ namespace Cheonmyeongrok
 
         static bool Hover(Rect r) => GUI.enabled && r.Contains(Event.current.mousePosition);
         static bool Hit(Rect r) => GUI.Button(r, GUIContent.none, GUIStyle.none);
-
-        // ── 상태판 (명식판 아래): 안내·기록, 합성, 현상금 도전, 오행 편성 ──
-        void DrawStatus(Rect r)
-        {
-            Fill(r, PanelFill, 6);
-            Outline(r, PanelEdge, 1.5f, 6);
-            float x = r.x + 14, w = r.width - 28;
-            string message;
-            bool warn = false;
-            if (notice != "") { message = notice; warn = noticeWarn; }
-            else if (run.Editable && run.Find(selected) is Beast b)
-            {
-                int need = run.XpNeed(b, data);
-                var unit = data.UnitAt(b.species);
-                message = $"{Name(b.species)} · {TierName(b.species, b.tier)} Lv {b.level} · {unit.role}" + (need > 0 ? $" · 경험치 {b.xp}/{need}" : " · 최대 레벨") + $" · {LaneNames[b.lane]}";
-            }
-            else if (run.phase == Phase.Arrange) message = "동물을 끌어 진영 안 원하는 곳으로 옮기세요. 합칠 수 있는 동물 위에 놓으면 끌고 간 쪽이 제물이 됩니다.";
-            else if (run.phase == Phase.Prepare) message = "명식을 다듬은 뒤 확정하면 네 기둥의 동물이 모두 소환됩니다. 음양 전환은 무료입니다.";
-            else
-            {
-                message = string.Join("  ·  ", run.log);
-                if (run.bounty == Bounty.Active) message = $"현상금 보스 남은 시간 {data.bounty.limit - run.bossTicks * data.tick:0.0}초  ·  " + message;
-            }
-            Label(new Rect(x, r.y + 6, w, 44), message, 14, warn ? Warn : Gold, TextAnchor.UpperLeft, FontStyle.Normal, true);
-
-            float y = r.y + 54;
-            if (run.Editable)
-            {
-                bool on = GUI.enabled;
-                GUI.enabled = on && run.CanFuse(data);
-                if (Click(new Rect(x, y, w, 34), $"도깨비 합성  (왕 개 + 성체 소 + 성체 원숭이 + 정수 {data.fuseEssence})") && run.Fuse(data))
-                {
-                    Save(); Notify("토 도깨비를 합성했습니다.", false);
-                }
-                GUI.enabled = on;
-                y += 40;
-                if (run.BountyAvailable(data))
-                {
-                    if (Click(new Rect(x, y, 176, 34), run.challenge ? "현상금 도전 <b>켜짐</b>" : "현상금 도전 꺼짐")) { run.SetChallenge(!run.challenge, run.difficulty, data); Save(); }
-                    if (Click(new Rect(x + 186, y, 38, 34), "−")) { run.SetChallenge(run.challenge, run.difficulty - 1, data); Save(); }
-                    Label(new Rect(x + 226, y, 80, 34), $"난도 {run.difficulty}", 15, Paper, TextAnchor.MiddleCenter);
-                    if (Click(new Rect(x + 308, y, 38, 34), "+")) { run.SetChallenge(run.challenge, run.difficulty + 1, data); Save(); }
-                }
-                else
-                {
-                    int next = Mathf.Max(data.bounty.start, run.nextBounty);
-                    Label(new Rect(x, y, w, 34), $"현상금 도전: {next}라운드부터 가능", 14, Muted);
-                }
-                y += 40;
-            }
-
-            var parts = new List<string>();
-            for (int e = 0; e < 5; e++)
-            {
-                int kinds = run.Kinds(e), bonus = run.SynergyBonus(e, data);
-                if (kinds > 0) parts.Add($"{"목화토금수"[e]} {kinds}종" + (bonus > 0 ? $" <color=#E9C982>+{bonus}%</color>" : ""));
-            }
-            Label(new Rect(x, y, w, 48), "오행 편성   " + (parts.Count > 0 ? string.Join("   ", parts) : "-"), 14, Paper, TextAnchor.UpperLeft, FontStyle.Normal, true);
-        }
 
         void DrawCodex()
         {
