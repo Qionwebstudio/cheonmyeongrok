@@ -629,7 +629,7 @@ namespace Cheonmyeongrok
             float t = (float)(ally.strike / .25);
             bool melee = ally.range < .15;
             if (melee && t > 0) point.x += 7 * t * (ally.tx >= ally.x ? 1 : -1);
-            DrawUnit(point, ally.species, ally.tier, ally.level, (float)(ally.hp / ally.maxHp), Color.clear, true, 1, t > 0 ? 1 - t : -1);
+            DrawUnit(point, ally.species, ally.tier, ally.level, (float)(ally.hp / ally.maxHp), Color.clear, true, 1, t > 0 ? 1 - t : -1, SwayPhase(ally.hy, ally.species));
             if (!melee && t > 0 && ally.hp > 0)
             {
                 var to = new Vector2((float)ally.tx * area.width, (float)ally.ty * area.height);
@@ -704,7 +704,7 @@ namespace Cheonmyeongrok
                 float age = summonFx.TryGetValue(b.id, out float born) ? Time.unscaledTime - born : 9;
                 if (age < 0) continue;
                 if (age < 1.1f) SummonFx(point, b, age);
-                DrawUnit(point, b.species, b.tier, b.level, 1, frame, false, PopScale(age));
+                DrawUnit(point, b.species, b.tier, b.level, 1, frame, false, PopScale(age), -1, SwayPhase(b.y, b.species));
                 int need = run.XpNeed(b, data);
                 if (editable && need > 0)
                     Meter(new Rect(point.x - 16, point.y + Size(b.species, b.tier) * .42f + 2, 32, 4), b.xp / (float)need, new Color(.55f, .75f, .95f));
@@ -1085,7 +1085,19 @@ namespace Cheonmyeongrok
         }
 
         // attack: 공격 연출 진행도(0~1). 0 이상이고 그 동물의 공격 모션 그림이 있으면 정지 그림 대신 모션 프레임을 그린다.
-        void DrawUnit(Vector2 point, int species, int tier, int level, float hp, Color frame, bool live, float scale = 1, float attack = -1)
+        // 바람 흔들림: 발밑을 축으로 좌우로 살짝(최대 약 2.5도) 기운다. 동물마다 박자를 달리해 한꺼번에 흔들리지 않게 한다.
+        // 전투 중 아군(hy)과 정비 중 동물(y)이 같은 값을 쓰므로 전투가 시작돼도 박자가 끊기지 않는다.
+        static float SwayPhase(double y, int species) => (float)(y * 53 + species * 1.7);
+
+        static float SwayAngle(float phase)
+        {
+            float t = Time.unscaledTime;
+            // 느린 흔들림에 작은 떨림을 겹쳐 바람처럼 불규칙하게
+            return 2.2f * Mathf.Sin(t * 1.5f + phase) + .6f * Mathf.Sin(t * 3.7f + phase * 2.3f);
+        }
+
+        // attack: 공격 연출 진행도(0~1). sway: 바람 흔들림 박자(음수면 흔들지 않음). 공격 중이거나 쓰러지면 흔들지 않는다.
+        void DrawUnit(Vector2 point, int species, int tier, int level, float hp, Color frame, bool live, float scale = 1, float attack = -1, float sway = -1)
         {
             if (scale <= .01f) return;
             Color color = GUI.color;
@@ -1103,6 +1115,9 @@ namespace Cheonmyeongrok
             {
                 var fit = Fit(box, texture);
                 bool flip = FacesLeft(path);
+                Matrix4x4 matrix = GUI.matrix;
+                if (sway >= 0 && attack < 0 && hp > 0)
+                    GUIUtility.RotateAroundPivot(SwayAngle(sway), new Vector2(point.x, fit.yMax - fit.height * .04f));
                 var silhouette = frame.a > 0 ? Silhouette(path) : null;
                 if (silhouette != null)
                 {
@@ -1111,6 +1126,7 @@ namespace Cheonmyeongrok
                     DrawTexture(ring, silhouette, flip, new Color(frame.r, frame.g, frame.b, frame.a * GUI.color.a));
                 }
                 if (attack < 0 || !DrawMotion(path, fit, texture, attack)) DrawTexture(fit, texture, flip, GUI.color);
+                GUI.matrix = matrix;
             }
             GUI.color = color;
             Label(new Rect(point.x + size * .12f, box.y - 6, 44, 14), "Lv" + level, 10, TierColor(species, tier), TextAnchor.MiddleLeft, FontStyle.Bold);
