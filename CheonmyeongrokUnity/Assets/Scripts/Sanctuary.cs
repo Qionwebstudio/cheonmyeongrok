@@ -1202,7 +1202,14 @@ namespace Cheonmyeongrok
             Label(new Rect(r.xMax - 96, y + 3, 88, 20), level, 13, tone, TextAnchor.MiddleRight, FontStyle.Bold);
 
             int need = run.XpNeed(b, data);
-            Label(new Rect(x, y + 22, w, 18), (need > 0 ? $"경험치 {b.xp}/{need}" : "최대 레벨") + Delta(gain), 11, Paper);
+            // 합치면 레벨을 넘기는 경우: 넘긴 뒤 레벨에서의 경험치까지 보여 준다(예: 경험치 3/6 +9 → Lv14 0/3).
+            string xpLine = need > 0 ? $"경험치 {b.xp}/{need}" + Delta(gain) : "최대 레벨" + Delta(gain);
+            if (after != null && after.level > b.level)
+            {
+                int afterNeed = run.XpNeed(after, data);
+                xpLine += afterNeed > 0 ? $" <color=#8EE07A>→ Lv{after.level} {after.xp}/{afterNeed}</color>" : $" <color=#8EE07A>→ Lv{after.level} 최대</color>";
+            }
+            Label(new Rect(x, y + 22, w, 18), xpLine, 11, Paper);
             StageBar(new Rect(x, y + 42, w, 9), b, after);
 
             StageRange(b, data, out _, out int end, out bool final);
@@ -1272,17 +1279,50 @@ namespace Cheonmyeongrok
                 have ? Color.white : new Color(.28f, .28f, .3f, .85f));
         }
 
-        // 진화까지의 레벨 칸 막대: 파랑은 지금, 초록은 합치면 늘어나는 부분(반복해서 차오른다)
+        // 진화까지의 레벨 칸 막대(칸 하나 = 레벨 하나): 파랑은 지금, 초록은 합치면 늘어나는 부분(반복해서 차오른다).
+        // 합쳐서 진화하면: 1) 지금 단계 막대가 끝까지 차오르고 2) 진화 뒤 단계의 막대로 바뀌어 넘친 경험치만큼 다시 차오른다.
         void StageBar(Rect r, Beast b, Beast after)
         {
-            StageRange(b, data, out int start, out int end, out _);
-            int per = GrowthOf(b.species, data).xpPerLevel[b.tier];
+            float now = StageProgress(b, b.level, b.xp);
+            bool evolves = after != null && after.tier > b.tier;
+            if (!evolves)
+            {
+                float then = after == null ? now : StageProgress(b, after.level, after.xp);
+                float t = Mathf.Repeat(Time.realtimeSinceStartup, 1.4f) / 1.1f;
+                StageSegments(r, b.species, b.tier, now, now + (then - now) * Mathf.SmoothStep(0, 1, Mathf.Clamp01(t)));
+                return;
+            }
+            const float fill = 1.0f, hold = .25f, cycle = 2.8f;
+            float time = Mathf.Repeat(Time.realtimeSinceStartup, cycle);
+            if (time < fill + hold)
+            {
+                // 1) 지금 단계를 끝까지
+                StageSegments(r, b.species, b.tier, now, now + (1 - now) * Mathf.SmoothStep(0, 1, Mathf.Clamp01(time / fill)));
+                return;
+            }
+            // 2) 진화 뒤 단계: 빈 칸에서 넘친 경험치만큼 차오른다(진화 순간 칸이 잠깐 번쩍인다)
+            float then2 = StageProgress(after, after.level, after.xp);
+            float t2 = Mathf.Clamp01((time - fill - hold) / fill);
+            StageSegments(r, after.species, after.tier, 0, then2 * Mathf.SmoothStep(0, 1, t2));
+            float flash = 1 - Mathf.Clamp01((time - fill - hold) / .3f);
+            if (flash > 0) Fill(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), new Color(1, 1, 1, .45f * flash), 3);
+        }
+
+        // 그 단계 안 진행도(0~1): (레벨, 경험치)를 단계 시작부터 다음 진화(최종 단계면 최대 레벨)까지의 비율로
+        float StageProgress(Beast stageOf, int level, int xp)
+        {
+            StageRange(stageOf, data, out int start, out int end, out _);
+            int per = GrowthOf(stageOf.species, data).xpPerLevel[stageOf.tier];
+            float total = Mathf.Max(1, end - start) * per;
+            return Mathf.Clamp01(((level - start) * per + xp) / total);
+        }
+
+        // 레벨 칸들을 그린다: 파랑(current까지), 초록(shown까지)
+        void StageSegments(Rect r, int species, int tier, float current, float shown)
+        {
+            var probe = new Beast { species = species, tier = tier };
+            StageRange(probe, data, out int start, out int end, out _);
             int segments = Mathf.Max(1, end - start);
-            float total = segments * per;
-            float now = Mathf.Clamp01(((b.level - start) * per + b.xp) / total);
-            float then = after == null ? now : after.tier > b.tier ? 1 : Mathf.Clamp01(((after.level - start) * per + after.xp) / total);
-            float t = Mathf.Repeat(Time.realtimeSinceStartup, 1.4f) / 1.1f;
-            float shown = now + (then - now) * Mathf.SmoothStep(0, 1, Mathf.Clamp01(t));
             float gap = 2, width = (r.width - gap * (segments - 1)) / segments;
             for (int k = 0; k < segments; k++)
             {
@@ -1290,8 +1330,8 @@ namespace Cheonmyeongrok
                 Fill(segment, new Color(1, 1, 1, .10f), 2);
                 float added = Mathf.Clamp01(shown * segments - k);
                 if (added > 0) Fill(new Rect(segment.x, segment.y, segment.width * added, segment.height), new Color(.56f, .88f, .48f), 2);
-                float current = Mathf.Clamp01(now * segments - k);
-                if (current > 0) Fill(new Rect(segment.x, segment.y, segment.width * current, segment.height), new Color(.55f, .75f, .95f), 2);
+                float filled = Mathf.Clamp01(current * segments - k);
+                if (filled > 0) Fill(new Rect(segment.x, segment.y, segment.width * filled, segment.height), new Color(.55f, .75f, .95f), 2);
             }
         }
 
