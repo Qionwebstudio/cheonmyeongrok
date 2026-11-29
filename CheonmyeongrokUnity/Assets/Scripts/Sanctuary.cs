@@ -302,7 +302,7 @@ namespace Cheonmyeongrok
                 message = string.Join("  ·  ", run.log);
             }
             if (string.IsNullOrEmpty(message)) { noticeShown = ""; return; }
-            // 새 메시지가 나오면 1초 동안 보여 주고(마지막 0.25초는 흐려지며) 사라진다.
+            // 새 메시지가 나오면 2초 동안 보여 주고(마지막 0.25초는 흐려지며) 사라진다.
             if (message != noticeShown) { noticeShown = message; noticeAt = Time.unscaledTime; }
             float age = Time.unscaledTime - noticeAt;
             if (age >= NoticeTime) return;
@@ -317,7 +317,7 @@ namespace Cheonmyeongrok
             Label(bar, message, 13, new Color(tone.r, tone.g, tone.b, alpha), TextAnchor.MiddleCenter);
         }
 
-        const float NoticeTime = 1f;
+        const float NoticeTime = 2f;
         string noticeShown = "";
         float noticeAt;
 
