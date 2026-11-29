@@ -38,8 +38,9 @@ namespace Cheonmyeongrok
         [Serializable] public sealed class EnemyType { public string name; public int hp, attack, breach, soul; public double period, speed; }
         [Serializable] public sealed class EnemyTypes { public EnemyType wisp, imp, boar, warden, bounty; }
         [Serializable] public sealed class Quest { public string id, name; public int[] members; public bool elements; public int bonus, repair; }
-        // 현상금 보스: 난도별 체력 hp·공격력 attack·보상 reward. 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다.
-        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward; }
+        // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
+        // 놓쳤을 때 성문 피해 penalty. 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
+        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, cooldowns, penalty; }
 
         // 종 번호: 0–11 십이지, 12–15 사신, 16–19 계절 동물, 20– 영물
         public Unit UnitAt(int species) => species < 12 ? animals[species] : species < 16 ? divine[species - 12]
@@ -76,6 +77,8 @@ namespace Cheonmyeongrok
         public Phase phase;
         public Bounty bounty;
         public int wave = 1, gate, essence, soul, rolls, buff, tickCount, spawned, defeated, leaks, nextId, bossTicks, difficulty = 1, nextBounty;
+        // 현상금 보스 1–5에 각각 다시 도전할 수 있는 라운드(nextBounty는 예전 저장 호환용)
+        public int[] bountyReady;
         public bool challenge;
         public int[] hand;
         // summoned: 이번 원정에서 지금까지 소환한 동물 수(목화토금수별). 오행 비율 표시용.
@@ -122,7 +125,8 @@ namespace Cheonmyeongrok
         static int[] Deal(Func<int, int> draw) => Enumerable.Range(0, 4).Select(_ => draw(60)).ToArray();
 
         public static DefenseRun New(DefenseData data, Func<int, int> draw) =>
-            new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start, summoned = new int[5] };
+            new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start, summoned = new int[5],
+                bountyReady = Enumerable.Repeat(data.bounty.start, data.bounty.hp.Length).ToArray() };
 
         public double Level(DefenseData data) => 1 + (wave - 1) * 19.0 / Math.Max(1, data.waves - 1);
         public bool BossRound(DefenseData data) => wave % data.bossEvery == 0;
@@ -371,6 +375,10 @@ namespace Cheonmyeongrok
             if (upgrades == null || upgrades.Length != 4) upgrades = new int[4];
             if (specialUpgrades == null || specialUpgrades.Length != 3) specialUpgrades = new int[3];
             if (elementUpgrades == null || elementUpgrades.Length != 5) elementUpgrades = new int[5];
+            // 보스별 쿨타임이 없던 예전 저장은 예전 공통 대기 라운드로 채운다.
+            if (bountyReady == null || bountyReady.Length != data.bounty.hp.Length)
+                bountyReady = Enumerable.Repeat(Math.Max(data.bounty.start, nextBounty), data.bounty.hp.Length).ToArray();
+            difficulty = Math.Max(1, Math.Min(data.bounty.hp.Length, difficulty));
             // 소환 오행 기록이 없던 예전 저장은 지금 보유한 동물로 대신 채운다.
             if (summoned == null || summoned.Length != 5)
             {
@@ -473,14 +481,24 @@ namespace Cheonmyeongrok
             return true;
         }
 
-        // 현상금 보스: start 라운드부터 원할 때 도전하고, 도전하면 cooldown 라운드 동안 다시 못 한다.
-        public bool BountyAvailable(DefenseData data) => wave >= data.bounty.start && wave >= nextBounty;
-
-        public void SetChallenge(bool on, int level, DefenseData data)
+        // 현상금 보스: 보스마다 따로 쿨타임을 센다. 보스 k에 도전한 라운드 + cooldowns[k]부터 그 보스에 다시 도전할 수 있다.
+        // 다른 보스는 각자 준비되었으면 언제든 도전할 수 있다(한 라운드에 하나).
+        public int BountyReady(int boss, DefenseData data) => Math.Max(data.bounty.start, bountyReady[boss - 1]);
+        public bool BountyAvailable(int boss, DefenseData data) => boss >= 1 && boss <= bountyReady.Length && wave >= BountyReady(boss, data);
+        public bool BountyAvailable(DefenseData data)
         {
-            if (!Editable || !BountyAvailable(data)) return;
-            challenge = on;
-            difficulty = Math.Max(1, Math.Min(data.bounty.hp.Length, level));
+            for (int boss = 1; boss <= bountyReady.Length; boss++) if (BountyAvailable(boss, data)) return true;
+            return false;
+        }
+
+        // 보스를 고르면 도전이 켜지고, 같은 보스를 다시 고르면 꺼진다.
+        public void SetChallenge(bool on, int boss, DefenseData data)
+        {
+            if (!Editable) return;
+            if (!on) { challenge = false; return; }
+            if (!BountyAvailable(boss, data)) return;
+            challenge = true;
+            difficulty = boss;
         }
 
         // 같은 오행의 서로 다른 기본 동물 종 수
@@ -526,10 +544,10 @@ namespace Cheonmyeongrok
             log.Clear();
             tickCount = spawned = defeated = leaks = bossTicks = 0;
             bounty = Bounty.None;
-            if (challenge && BountyAvailable(data))
+            if (challenge && BountyAvailable(difficulty, data))
             {
                 bounty = Bounty.Waiting;
-                nextBounty = wave + data.bounty.cooldown + 1;
+                bountyReady[difficulty - 1] = wave + data.bounty.cooldowns[difficulty - 1];
             }
             challenge = false;
             phase = Phase.Fight;
@@ -598,10 +616,12 @@ namespace Cheonmyeongrok
                 {
                     if (enemy.type == "bounty")
                     {
-                        // 막아 줄 아군이 없어 성문까지 오면 현상금 보스는 성문을 치지 않고 달아난다(보상 없음).
+                        // 막아 줄 아군이 없어 성문까지 오면 현상금 보스는 성문을 들이받고 달아난다(높은 보스일수록 큰 피해, 보상 없음).
+                        int penalty = data.bounty.penalty[difficulty - 1];
+                        gate = Math.Max(0, gate - penalty);
                         enemies.RemoveAt(i);
                         bounty = Bounty.Escaped;
-                        log.Add("현상금 보스가 달아났다");
+                        log.Add($"현상금 보스가 달아났다 · 성문 -{penalty}");
                         continue;
                     }
                     if (!center && wards[enemy.lane] > 0)

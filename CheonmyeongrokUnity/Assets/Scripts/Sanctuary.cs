@@ -170,7 +170,7 @@ namespace Cheonmyeongrok
         // 열린 칸: 아이콘 바로 위. 오른쪽 끝을 명식판 왼쪽 끝 앞에 맞춰 명식판을 가리지 않는다.
         static Rect DockPanel(Dock d)
         {
-            float w = d == Dock.Upgrade ? 420 : 380, h = d == Dock.Upgrade ? 164 : 96;
+            float w = 420, h = d == Dock.Upgrade ? 164 : 100;
             var icon = DockButton(Dock.Bounty);
             return new Rect(BoardRect.x - 6 - w, icon.y - 8 - h, w, h);
         }
@@ -187,7 +187,8 @@ namespace Cheonmyeongrok
             // 지금 도전할 수 없으면 칸을 열지 않고 아이콘 위에 이유를 1초 보여 준다.
             if (dock == Dock.Bounty && !canBounty)
             {
-                int next = Mathf.Max(data.bounty.start, run.nextBounty);
+                int next = int.MaxValue;
+                for (int boss = 1; boss <= run.bountyReady.Length; boss++) next = Mathf.Min(next, run.BountyReady(boss, data));
                 dockToast = run.bounty == Bounty.Active ? "현상금 보스를 잡으면 정수를 얻습니다"
                     : run.bounty == Bounty.Waiting ? "라운드 적을 모두 잡으면 나옵니다"
                     : !run.Editable ? "명식·정비 단계에서 도전할 수 있습니다"
@@ -329,24 +330,34 @@ namespace Cheonmyeongrok
 
         void DrawBountyPanel(Rect r)
         {
+            // 보스 1–5 버튼: 준비된 보스는 눌러서 도전(다시 누르면 취소), 쿨타임 중이면 다시 도전할 수 있는 라운드를 보여 준다.
             DockFrame(r, "현상금 보스");
-            float x = r.x + 14, y = r.y + 34, w = r.width - 28;
-            if (run.Editable && run.BountyAvailable(data))
+            int count = run.bountyReady.Length;
+            float x = r.x + 14, y = r.y + 32, gap = 6, w = (r.width - 28 - gap * (count - 1)) / count;
+            bool on = GUI.enabled;
+            for (int boss = 1; boss <= count; boss++)
             {
-                if (Click(new Rect(x, y, 170, 40), run.challenge ? "도전 <b>켜짐</b>" : "도전 꺼짐")) { run.SetChallenge(!run.challenge, run.difficulty, data); Save(); }
-                if (Click(new Rect(x + 182, y, 40, 40), "−")) { run.SetChallenge(run.challenge, run.difficulty - 1, data); Save(); }
-                Label(new Rect(x + 224, y, 84, 40), $"난도 {run.difficulty}", 15, Paper, TextAnchor.MiddleCenter);
-                if (Click(new Rect(x + 310, y, 40, 40), "+")) { run.SetChallenge(run.challenge, run.difficulty + 1, data); Save(); }
+                var cell = new Rect(x + (boss - 1) * (w + gap), y, w, 44);
+                bool ready = run.Editable && run.BountyAvailable(boss, data);
+                bool chosen = run.challenge && run.difficulty == boss;
+                GUI.enabled = on && run.Editable && (ready || chosen);
+                Fill(cell, chosen ? new Color(.35f, .26f, .10f, .96f) : CellFill(Hover(cell)), 6);
+                Outline(cell, chosen ? Gold : ready ? new Color(.92f, .79f, .51f, .6f) : new Color(1, 1, 1, .12f), chosen ? 2 : 1, 6);
+                Label(new Rect(cell.x, cell.y + 3, cell.width, 20), $"보스 {boss}", 13, ready || chosen ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                string state = chosen ? "도전" : ready ? "가능" : $"{run.BountyReady(boss, data)}R";
+                Label(new Rect(cell.x, cell.y + 22, cell.width, 18), state, 11, chosen ? Gold : ready ? Paper : Muted, TextAnchor.MiddleCenter);
+                if (Hit(cell)) { run.SetChallenge(!chosen, boss, data); Save(); }
             }
-            else
-            {
-                int next = Mathf.Max(data.bounty.start, run.nextBounty);
-                string text = run.bounty == Bounty.Active ? "현상금 보스 출현 · 잡으면 정수를 얻습니다."
-                    : run.bounty == Bounty.Waiting ? "라운드 적을 모두 잡으면 현상금 보스가 나옵니다."
-                    : !run.Editable ? "명식·정비 단계에서 도전을 정할 수 있습니다."
-                    : $"{next}라운드부터 도전할 수 있습니다.";
-                Label(new Rect(x, y, w, 40), text, 13, Muted, TextAnchor.MiddleLeft, FontStyle.Normal, true);
-            }
+            GUI.enabled = on;
+            // 고른 보스(없으면 안내): 보상과 놓쳤을 때 성문 피해
+            int pick = run.challenge ? run.difficulty : 0;
+            string info = pick > 0
+                ? $"보스 {pick} · 보상 정수 {data.bounty.reward[pick - 1]} · 놓치면 성문 -{data.bounty.penalty[pick - 1]} · 다음 도전 +{data.bounty.cooldowns[pick - 1]}라운드"
+                : run.bounty == Bounty.Active ? "현상금 보스 출현 · 잡으면 정수를 얻습니다."
+                : run.bounty == Bounty.Waiting ? "라운드 적을 모두 잡으면 현상금 보스가 나옵니다."
+                : !run.Editable ? "명식·정비 단계에서 도전을 정할 수 있습니다."
+                : "도전할 보스를 고르세요. 높은 보스일수록 놓쳤을 때 성문 피해가 큽니다.";
+            Label(new Rect(x, y + 48, r.width - 28, 18), info, 11, Muted, TextAnchor.MiddleLeft);
         }
 
         // ── 조합 시너지: 전투 통계 버튼 바로 왼쪽 아이콘(오행 다섯 점)으로 여닫는다. 오행마다 편성한 종 수와 시너지(같은 오행 다른 종).
@@ -805,7 +816,7 @@ namespace Cheonmyeongrok
             Label(new Rect(ribbon.xMax + 8, ribbon.y, 70, ribbon.height), $"/ {data.waves}", 14, Muted);
             // 단계·현상금 표시
             string sub = PhaseNames[(int)run.phase];
-            if (run.challenge || run.bounty == Bounty.Waiting || run.bounty == Bounty.Active) sub += $"  ·  현상금 난도 {run.difficulty}";
+            if (run.challenge || run.bounty == Bounty.Waiting || run.bounty == Bounty.Active) sub += $"  ·  현상금 보스 {run.difficulty}";
             if (run.leaks > 0) sub += $"  ·  누수 {run.leaks}";
             Label(new Rect(cx - 200, ribbon.yMax + 2, 400, 22), sub, 13, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
