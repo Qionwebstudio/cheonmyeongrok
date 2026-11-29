@@ -301,11 +301,25 @@ namespace Cheonmyeongrok
                 message = string.Join("  ·  ", run.log);
                 if (run.bounty == Bounty.Active) message = $"현상금 보스 남은 시간 {data.bounty.limit - run.bossTicks * data.tick:0.0}초  ·  " + message;
             }
-            if (string.IsNullOrEmpty(message)) return;
-            var bar = new Rect(BoardRect.center.x - 380, BoardRect.y - 36, 760, 28);
-            Fill(bar, new Color(.04f, .06f, .09f, .78f), 14);
-            Label(new Rect(bar.x + 14, bar.y, bar.width - 28, bar.height), message, 13, warn ? Warn : Gold, TextAnchor.MiddleCenter);
+            if (string.IsNullOrEmpty(message)) { noticeShown = ""; return; }
+            // 새 메시지가 나오면 1초 동안 보여 주고(마지막 0.25초는 흐려지며) 사라진다.
+            if (message != noticeShown) { noticeShown = message; noticeAt = Time.unscaledTime; }
+            float age = Time.unscaledTime - noticeAt;
+            if (age >= NoticeTime) return;
+            float alpha = Mathf.Clamp01((NoticeTime - age) / .25f);
+            // 바탕은 글자 길이에 딱 맞게(좌우 여백 14)
+            text.fontSize = 13;
+            text.fontStyle = FontStyle.Normal;
+            float width = Mathf.Min(Width - 40, text.CalcSize(new GUIContent(message)).x + 28);
+            var bar = new Rect(BoardRect.center.x - width / 2, BoardRect.y - 36, width, 28);
+            Fill(bar, new Color(.02f, .03f, .05f, .82f * alpha), 14);
+            Color tone = warn ? Warn : Gold;
+            Label(bar, message, 13, new Color(tone.r, tone.g, tone.b, alpha), TextAnchor.MiddleCenter);
         }
+
+        const float NoticeTime = 1f;
+        string noticeShown = "";
+        float noticeAt;
 
         void DockFrame(Rect r, string title)
         {
