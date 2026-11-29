@@ -1,13 +1,10 @@
 # HANDOFF
 
 - 날짜: 2026-11-29
-- 작업한 도구: Claude
-- 한 일
-  - 전투 중 동물이 적을 향해 세로로도 움직인다(`DefenseRun.AimY`·`Drift`). 근거리는 적 줄로, 원거리는 절반만 다가간다. 구분선(가운데)의 적에게는 양·음 진영이 모두 가운데로 모인다. 적이 없거나 시야 밖이면 시작 자리(`Ally.hy`, 새 필드)로 돌아간다.
-  - 능력치 창(보유·전투 중)에서 업그레이드(소울 단계별·정수 오행)로 오른 체력·공격을 금색 `[+n]`으로 표시한다(`DefenseRun.UpgradeGain`).
-  - 그림 보관함 정리: 기준 그림을 `ArtConcepts/references/`로 옮기고, 작업별 `ArtConcepts/<날짜>_<작업명>/` + `INDEX.md` 기록 규칙을 AGENTS.md에 추가. 탐색기에서 `.meta` 숨김(`.vscode/settings.json`).
-  - 이전 작업: 전장 위 정보줄·라운드 띠, 전투 통계 창, 동굴 테마(디자인 전환 버튼), 보스 등장 스파크, 소환 연출, 진영 세로 범위 축소(양 0.33–0.50, 음 0.58–0.75).
-- 검증: Unity 내장 dotnet으로 컴파일했고 오류는 0개였다. Unity 화면은 확인하지 못했다.
-- 다음 할 일 (Claude): 화면 확인 뒤 세로 이동 속도·모이는 간격 조정, 크기·배치 미세 조정, 가로 고정, 미사용 그림 정리.
-- 다음 할 일 (Codex): 수정 동굴 고해상도 단독 배경(`Art/backgrounds/crystal-cave.png`, 전장 비율 약 1.16:1). 남은 그림: seasonal 4종, spirits/dokkaebi, enemies/bounty.
-- 알려진 문제: 가운데로 모이면 동물이 겹칠 수 있다. Android 빌드 모듈 미설치.
+- 작업한 도구: Codex
+- 한 일: ArtConcepts/references/왕12마리.png의 호랑이왕을 참고해 몽둥이 내려치기 4프레임을 제작했다. 사용자 확인에 따라 king 단계로 저장했다.
+- 경로: CheonmyeongrokUnity/Assets/Resources/Art/motions/tiger-king-attack-1.png ~ tiger-king-attack-4.png
+- 용도: 준비 → 들어올림 → 내려치기 → 타격 후 자세. 4장 모두 기본 이미지와 같은 384×341 투명 PNG.
+- 확인용 합본: ArtConcepts/Motions/tiger-king-attack-preview.png
+- 다음 할 일: 사용자가 그림과 동작을 확인한 뒤 수정하거나 다른 동물 제작을 진행한다. 코드에는 아직 연결하지 않는다.
+- 알려진 문제: 생성형 편집으로 세부 선과 자세별 비율에 차이가 있다. 같은 캔버스에 무기 궤적을 담아 기본 정지 이미지와 몸의 표시 크기는 다를 수 있다. Unity 화면은 확인하지 못했다.
