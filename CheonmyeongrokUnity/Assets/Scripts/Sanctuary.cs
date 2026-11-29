@@ -155,10 +155,10 @@ namespace Cheonmyeongrok
         enum Dock { None, Upgrade, Bounty }
         Dock dock;
         const float DockSize = 58, DockGap = 10;
-        // 현상금 보스를 지금 도전할 수 없을 때 아이콘 바로 위에 잠깐(1초) 뜨는 안내
+        // 현상금 보스를 지금 도전할 수 없을 때 아이콘 바로 위에 잠깐(2초) 뜨는 안내
         string dockToast = "";
         float dockToastAt = -9;
-        const float ToastTime = 1f;
+        const float ToastTime = 2f;
 
         static Rect DockButton(Dock d)
         {
