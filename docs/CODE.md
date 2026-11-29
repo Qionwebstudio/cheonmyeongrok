@@ -24,6 +24,8 @@
   - 명식판 옆 버튼(`DrawDock`/`DockToggle`, `Dock`): 왼쪽 업그레이드·현상금 보스, 오른쪽 영물 합성·오행 편성. 누르면 버튼 위로 칸이 열린다(`DockPanel`, 한 번에 하나). `DrawUpgrades`·`DrawBountyPanel`·`DrawFusePanel`·`DrawSynergyPanel`.
   - `DrawNotice`: 명식판 바로 위 안내·기록 한 줄. 위쪽 오른쪽 버튼(`TopRects`): 새 원정·도감·디자인 전환.
   - `OverInterface`: 명식판·버튼·열린 칸 위에서는 전장 동물을 집지 않는다.
+  - 명식판은 기둥 칸까지만(1130×508). 오른쪽 동그란 버튼(`DrawBoardSide`): 명식 단계 '소환', 전투 중 멈춤·배속(`RoundButton`).
+  - 라운드 시작(`DrawSkull`): 정비 단계에 전장 오른쪽 구분선 높이에 원 안의 해골. 진영 마리 수 제한을 넘으면 눌러도 아무 일 없음. 방어 성공 뒤 1.5초면 `Update`가 자동으로 `Advance`.
   - 전장 왼쪽 위 조합표(`DrawCombos`), 오른쪽 아래 소환 오행 룰렛(`DrawElementWheel`: 지름 58, 칸 넓이 = 소환 비율, 구분선이 부드럽게 움직임, 칸 가운데 오행 한자, 누르면 % 목록).
   - `DrawHud`: 전장 위 정보줄(성문·소울·정수·처치·보스까지)과 라운드 띠(지난·이번·다음 라운드, 보스 라운드는 붉게), 단계·현상금 표시. 그룹 밖에서 그려 글씨가 선명하다.
   - `DrawStats`: 전장 오른쪽 위 막대그래프 버튼으로 여닫는 전투 통계. 위쪽 칸(`statsView`)으로 전체·준 피해·받은 피해를 고른다. 창 높이는 전장의 절반까지이고, 목록은 휠·위아래 끌기로 넘긴다(`statsScroll`). 동물마다 준 피해(주황)·받은 피해(파랑) 막대(`Ally.dealt/taken`, 라운드마다 새로 셈).
@@ -34,7 +36,7 @@
   - 디자인 테마(`caveTheme`, PlayerPrefs `Cheonmyeongrok.Unity.Theme`): 동굴 테마는 패널을 반투명 남색+금테로 그린다(`BoardFill`·`PanelFill`·`PanelEdge`·`CellFill`·`TopButton`). 기본 테마는 예전 모습. 화면 위 "디자인" 버튼으로 바꾼다.
   - `DrawField`: 전장 배경(`backgrounds/crystal-cave`, 없으면 `battlefield`), 성문, 진영별 마리 수, 전투 중 아군(`DrawAlly`)·적. 명식·정비 단계는 `DrawRoster`가 그리며, 드래그 앤 드롭을 `Drop`이 처리한다(빈 곳이면 `Move`, 합칠 수 있으면 `Feed`, 아니면 무시).
   - 윤곽 테두리(`Silhouette`, `TierColor`): 그림 알파를 128px로 줄여 6px 부풀린 흰 실루엣을 처음 쓸 때 한 번 만들어 캐시하고, 테두리 색으로 칠해 그림 뒤에 깐다. 렌더 타깃을 쓰므로 Repaint 중에는 만들지 않는다. 끌고 있거나 마우스를 올린 동물은 등급 색, 합칠 대상·선택은 금색. 새끼 흰색, 성체 연두, 왕 파랑, 영수 보라 / 삼합·방합 1단계 연노랑, 2단계 노랑, 3단계 노랑+보라
-  - 동물 크기: `BasicSizes`(새끼 60, 성체 86, 왕 124, 영수 138), `SpecialSizes`(74/96/116), 적 92·구분선 보스 132
+  - 동물 크기: `BasicSizes`(새끼 68, 성체 98, 왕 124, 영수 138), `SpecialSizes`(74/96/116), 적 92·구분선 보스 132
   - 그림 경로(`ArtPath`): 새끼 `cubs/<id>`(없으면 `units/<id>-cub`), 성체 `adults/<id>`, 왕·영수 `kings/<id>`(없으면 성체 그림). `Load`가 텍스처를 캐시한다. `cubs/`·`adults/`·`kings/` 그림은 왼쪽을 보고 그려져 있어 `Paint`가 비율을 유지한 채 좌우를 뒤집어 그린다(`FacesLeft`).
 
 ## `Assets/Editor/ArtImport.cs`

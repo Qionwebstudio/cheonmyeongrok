@@ -28,7 +28,7 @@ namespace Cheonmyeongrok
         }
         const float Width = 1360, Height = 800;
         // 동물 크기: 새끼는 그대로, 성체부터 크게. 삼합·방합 유닛은 3단계.
-        static readonly float[] BasicSizes = { 60, 86, 124, 138 };
+        static readonly float[] BasicSizes = { 68, 98, 124, 138 };
         static readonly float[] SpecialSizes = { 74, 96, 116 };
         static readonly string[] Pillars = { "연주", "월주", "일주", "시주" };
         static readonly string[] PhaseNames = { "명식", "정비", "전투 중", "방어 성공", "원정 승리", "산문 함락" };
@@ -80,8 +80,19 @@ namespace Cheonmyeongrok
 
         static int Draw(int count) => Random.Range(0, count);
 
+        // 라운드를 막으면(방어 성공) 잠깐 결과를 보여 준 뒤 자동으로 다음 라운드 명식으로 넘어간다.
+        const float ClearPause = 1.5f;
+        float clearedAt = -1;
+
         void Update()
         {
+            if (run.phase == Phase.Clear && !codex && !confirmReset)
+            {
+                if (clearedAt < 0) clearedAt = Time.unscaledTime;
+                else if (Time.unscaledTime - clearedAt >= ClearPause) { run.Advance(data, Draw); Save(); clearedAt = -1; }
+                return;
+            }
+            clearedAt = -1;
             if (paused || codex || confirmReset || run.phase != Phase.Fight) return;
             elapsed += Mathf.Min(Time.unscaledDeltaTime, .25f) * speed;
             while (elapsed >= data.tick && run.phase == Phase.Fight)
@@ -139,10 +150,10 @@ namespace Cheonmyeongrok
         }
 
         // ── 화면 배치(1360×800 기준) ──
-        // 명식판: 폭 400(디자인 1130×712를 축소) + 아래 정보줄 42 → 화면 가운데 아래
+        // 명식판: 폭 400(디자인 1130×508을 축소) → 화면 가운데 아래. 오른쪽에 동그란 소환 버튼(전투 중엔 멈춤·배속).
         const float BoardScreenWidth = 400;
-        static readonly Rect BoardRect = new Rect((Width - BoardScreenWidth) / 2, Height - 8 - (BoardScreenWidth * 712 / 1130 + 42),
-            BoardScreenWidth, BoardScreenWidth * 712 / 1130 + 42);
+        static readonly Rect BoardRect = new Rect((Width - BoardScreenWidth) / 2, Height - 8 - BoardScreenWidth * 508 / 1130,
+            BoardScreenWidth, BoardScreenWidth * 508 / 1130);
         // 오른쪽 위(전투 통계 버튼 왼쪽): 디자인 전환 · 도감 · 새 원정
         static readonly Rect[] TopRects = { new Rect(1202, 8, 96, 40), new Rect(1128, 8, 66, 40), new Rect(1032, 8, 88, 40) };
 
@@ -155,7 +166,7 @@ namespace Cheonmyeongrok
         {
             bool left = d == Dock.Upgrade || d == Dock.Bounty;
             int row = d == Dock.Upgrade || d == Dock.Fuse ? 0 : 1;
-            float x = left ? BoardRect.x - 12 - DockW : BoardRect.xMax + 12;
+            float x = left ? BoardRect.x - 12 - DockW : BoardRect.xMax + 12 + 78 + 12;   // 오른쪽은 동그란 소환 버튼 다음
             float y = BoardRect.yMax - DockH * 2 - DockGap + row * (DockH + DockGap);
             return new Rect(x, y, DockW, DockH);
         }
@@ -207,7 +218,7 @@ namespace Cheonmyeongrok
         // 명식판·버튼·열린 칸·위쪽 버튼 위에서는 전장의 동물을 집지 않는다.
         bool OverInterface(Vector2 screen)
         {
-            if (BoardRect.Contains(screen)) return true;
+            if (BoardRect.Contains(screen) || SideCircle.Contains(screen) || PauseCircle.Contains(screen) || SpeedCircle.Contains(screen)) return true;
             foreach (var r in TopRects) if (r.Contains(screen)) return true;
             for (var d = Dock.Upgrade; d <= Dock.Synergy; d++) if (DockButton(d).Contains(screen)) return true;
             return dock != Dock.None && DockPanel(dock).Contains(screen);
@@ -225,8 +236,8 @@ namespace Cheonmyeongrok
                 var unit = data.UnitAt(b.species);
                 message = $"{Name(b.species)} · {TierName(b.species, b.tier)} Lv {b.level} · {unit.role}" + (need > 0 ? $" · 경험치 {b.xp}/{need}" : " · 최대 레벨") + $" · {LaneNames[b.lane]}";
             }
-            else if (run.phase == Phase.Arrange) message = "동물을 끌어 진영 안 원하는 곳으로 옮기세요. 합칠 수 있는 동물 위에 놓으면 끌고 간 쪽이 제물이 됩니다.";
-            else if (run.phase == Phase.Prepare) message = "명식을 다듬은 뒤 확정하면 네 기둥의 동물이 모두 소환됩니다. 음양 전환은 무료입니다.";
+            else if (run.phase == Phase.Arrange) message = "동물을 끌어 옮기거나 합치세요. 준비되면 오른쪽 해골을 눌러 라운드를 시작합니다.";
+            else if (run.phase == Phase.Prepare) message = "명식을 다듬은 뒤 명식판 옆 소환 버튼을 누르면 네 기둥의 동물이 모두 소환됩니다.";
             else
             {
                 message = string.Join("  ·  ", run.log);
@@ -357,6 +368,7 @@ namespace Cheonmyeongrok
             // 그룹 밖(화면 좌표)에서 그려야 글씨가 선명하다.
             DrawHud(area);
             DrawElementWheel(area);
+            DrawSkull(area);
             DrawStats(area);
             DrawCombos(area);
         }
@@ -1367,7 +1379,8 @@ namespace Cheonmyeongrok
 
         // ── 명식판: 1130×712 디자인 좌표로 그린 뒤 영역 폭에 맞춰 스케일한다(글자는 Label이 실제 크기로 다시 그려 선명하다).
         //    반환값은 정수 줄까지 포함한 아래쪽 y. ──
-        const float BoardWidth = 1130, BoardHeight = 712;
+        // 명식판 높이: 기둥 이름·음양·천간·지지·기둥 리롤까지(공명 줄·소환 예정·큰 버튼·정보 줄은 없앴다)
+        const float BoardWidth = 1130, BoardHeight = 508;
         static readonly Color Navy = new Color32(19, 25, 35, 255);
         static readonly Color Line = new Color(.92f, .79f, .51f, .2f);
         static readonly Color Cream = new Color32(236, 228, 210, 255);
@@ -1392,15 +1405,10 @@ namespace Cheonmyeongrok
 
             int special = run.Combo(out var pillars);
             Color comboTone = special >= 0 && special < 16 ? TrioTone : SeasonTone;
-            int resonance = 0, yang = 0;
-            var marks = new System.Text.StringBuilder();
             for (int i = 0; i < run.hand.Length; i++)
             {
                 int card = run.hand[i], stem = Stem(card), branch = Branch(card);
                 bool lit = Resonates(card), joined = pillars.Contains(i);
-                if (lit) resonance++;
-                if (branch % 2 == 0) yang++;
-                marks.Append(lit ? '◆' : '◇');
                 float x = 18 + i * 262, cx = x + 126;
                 var top = new Rect(x, 130, 252, 145);
                 var bottom = new Rect(x, 285, 252, 155);
@@ -1468,58 +1476,80 @@ namespace Cheonmyeongrok
             if (Icon(new Rect(1062, 336, 52, 52), "⇄", 40, IconGold)) Reroll(-1, Part.Branch);
             GUI.enabled = on;
 
-            Block(new Rect(18, 508, 1094, 1.5f), Line);
-            Label(new Rect(24, 512, 600, 44), $"◈  공명 기둥   <color=#E9C982>{marks}</color>  {resonance} / {run.hand.Length}", 28, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(560, 512, 548, 44), run.FreeRoll(data) ? $"↻ 무료 리롤 {data.rerolls - run.rolls} / {data.rerolls}" : $"↻ 다음 리롤 정수 {data.rerollEssence}",
-                26, Paper, TextAnchor.MiddleRight, FontStyle.Bold);
-            Block(new Rect(18, 558, 1094, 1.5f), Line);
-            string tone = special < 16 ? "#BE96FF" : "#6EDCC4";
-            string plan = special >= 0
-                ? $"<color={tone}><b>{ComboName(special)} → {data.UnitAt(special).name} {TierName(special, run.ComboTier(pillars))}</b></color>  + 일반 1마리"
-                : $"<color=#F3E8CE><b>양 {yang}마리</b></color>   <color=#F3E8CE><b>음 {run.hand.Length - yang}마리</b></color>";
-            Label(new Rect(0, 562, BoardWidth, 48), "소환 예정   " + plan, 28, Muted, TextAnchor.MiddleCenter);
-
-            var go = new Rect(18, 618, 1094, 80);
-            if (prepare && Wide(go, "✧ 명식 확정 · 소환", true))
-            {
-                selected = -1; notice = "";
-                int firstId = run.nextId;
-                run.Summon(data, Draw);
-                // 새로 소환된 동물 모두에게 동시에 소환 연출을 건다.
-                float now = Time.unscaledTime;
-                foreach (var b in run.beasts.Where(b => b.id >= firstId)) summonFx[b.id] = now;
-                Save();
-            }
-            if (run.phase == Phase.Arrange)
-            {
-                bool ready = run.CanFight(data);
-                GUI.enabled = on && ready;
-                string caption = ready ? "⚔ 전투 시작" : $"진영마다 {data.laneLimit}마리 이하로 줄이세요";
-                if (Wide(go, caption, true) && run.Start(data))
-                {
-                    selected = -1; dragging = -1; notice = ""; paused = false; elapsed = 0; Save();
-                }
-                GUI.enabled = on;
-            }
-            if (run.phase == Phase.Clear && Wide(go, "다음 라운드", true))
-            {
-                run.Advance(data, Draw); Save();
-            }
-            if (run.phase == Phase.Fight)
-            {
-                if (Wide(new Rect(18, 618, 541, 80), paused ? "재개" : "일시정지", false)) paused = !paused;
-                if (Wide(new Rect(571, 618, 541, 80), $"{speed}배속", false)) speed = speed % 3 + 1;
-            }
-            if (run.phase == Phase.Won || run.phase == Phase.Lost)
-                Label(go, PhaseNames[(int)run.phase], 42, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             GUI.matrix = screen;
+            DrawBoardSide();
+            return area.y + BoardHeight * s;
+        }
 
-            var info = new Rect(area.x, area.y + BoardHeight * s + 8, area.width, 34);
-            Fill(info, PanelFill, 6);
-            Outline(info, PanelEdge, 1.5f, 6);
-            Label(new Rect(info.x + 12, info.y, info.width - 24, info.height),
-                $"정수 {run.essence}  ·  <color=#B9A7F2>소울 {run.soul}</color>  ·  리롤 {run.rolls}회  ·  수집 +{run.buff}%  ·  보유 {run.beasts.Count}", 14, Paper);
-            return info.yMax;
+        // ── 명식판 오른쪽 동그란 버튼: 명식 단계에는 '소환', 전투 중에는 일시정지·배속 ──
+        static Rect SideCircle => new Rect(BoardRect.xMax + 12, BoardRect.center.y - 39, 78, 78);
+        static Rect PauseCircle => new Rect(BoardRect.xMax + 21, BoardRect.y + 18, 60, 60);
+        static Rect SpeedCircle => new Rect(BoardRect.xMax + 21, BoardRect.yMax - 78, 60, 60);
+
+        void DrawBoardSide()
+        {
+            if (run.phase == Phase.Prepare)
+            {
+                var r = SideCircle;
+                bool over = Hover(r);
+                Fill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), new Color(.92f, .79f, .51f, over ? .35f : .18f), r.width / 2 + 4);
+                Fill(r, over ? new Color32(245, 219, 160, 255) : new Color32(228, 199, 135, 255), r.width / 2, Vertical);
+                Outline(r, new Color32(176, 140, 80, 255), 2, r.width / 2);
+                Label(new Rect(r.x, r.y + 12, r.width, 26), "✧", 20, new Color32(42, 33, 20, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(r.x, r.y + 36, r.width, 26), "소환", 18, new Color32(42, 33, 20, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
+                if (Hit(r))
+                {
+                    selected = -1; notice = "";
+                    int firstId = run.nextId;
+                    run.Summon(data, Draw);
+                    // 새로 소환된 동물 모두에게 동시에 소환 연출을 건다.
+                    float now = Time.unscaledTime;
+                    foreach (var b in run.beasts.Where(b => b.id >= firstId)) summonFx[b.id] = now;
+                    Save();
+                }
+            }
+            else if (run.phase == Phase.Fight)
+            {
+                if (RoundButton(PauseCircle, paused ? "▶" : "❚❚", paused ? "재개" : "멈춤")) paused = !paused;
+                if (RoundButton(SpeedCircle, $"×{speed}", "배속")) speed = speed % 3 + 1;
+            }
+        }
+
+        bool RoundButton(Rect r, string glyph, string caption)
+        {
+            bool over = Hover(r);
+            Fill(r, over ? new Color(.12f, .17f, .24f, .96f) : new Color(.05f, .07f, .11f, .92f), r.width / 2);
+            Outline(r, over ? Gold : new Color(.92f, .79f, .51f, .5f), 1.5f, r.width / 2);
+            Label(new Rect(r.x, r.y + 8, r.width, 26), glyph, 18, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(r.x, r.y + 33, r.width, 18), caption, 11, Muted, TextAnchor.MiddleCenter);
+            return Hit(r);
+        }
+
+        // ── 라운드 시작: 몬스터가 들어오는 길 앞(전장 오른쪽, 음양 구분선 높이)에 원 안의 해골.
+        //    소환을 마친 정비 단계에만 나온다. 진영 마리 수 제한을 넘으면 눌러도 아무 일도 일어나지 않는다. ──
+        Rect SkullRect(Rect area)
+        {
+            const float d = 68;
+            float y = (float)data.LaneCenter(Center) * area.height;
+            return new Rect(area.xMax - 30 - d, y - d / 2, d, d);
+        }
+
+        void DrawSkull(Rect area)
+        {
+            if (run.phase != Phase.Arrange) return;
+            var r = SkullRect(area);
+            bool over = Hover(r);
+            float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 3);
+            Fill(new Rect(r.x - 6, r.y - 6, r.width + 12, r.height + 12), new Color(.91f, .34f, .28f, .15f + .2f * pulse), r.width / 2 + 6);
+            Fill(r, over ? new Color(.22f, .08f, .08f, .96f) : new Color(.12f, .05f, .06f, .94f), r.width / 2);
+            Outline(r, new Color(.91f, .40f, .32f, over ? 1 : .8f), 2.5f, r.width / 2);
+            Label(r, "☠", 36, over ? Color.white : new Color(.96f, .88f, .84f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            // 전투 통계 창이 위에 열려 있으면 그 창을 누른 것으로 본다.
+            if (showStats && StatsPanel(area).Overlaps(r)) return;
+            if (Hit(r) && run.CanFight(data) && run.Start(data))
+            {
+                selected = -1; dragging = -1; notice = ""; paused = false; elapsed = 0; Save();
+            }
         }
 
         // ── 업그레이드 칸: 새끼·성체·왕·영수 단계별로 소울을 써서 공격·체력을 올린다. 반환값은 아래쪽 y. ──
