@@ -1229,9 +1229,11 @@ namespace Cheonmyeongrok
         void SummonFx(Vector2 point, Beast b, float age)
         {
             if (Event.current.type != EventType.Repaint) return;
-            bool special = IsSpecial(b.species), evolved = evolveFx.Contains(b.id);
-            Color tone = evolved ? TierColor(b.species, b.tier) : special ? Gold : Color.Lerp(Tones[data.ElementOf(b.species)], Color.white, .35f);
-            float size = Size(b.species, b.tier), grand = special || evolved ? 1.6f : 1;
+            // 빛기둥 색: 진화했거나 성체 이상으로 소환되면(명식 공명 등) 등급 색(성체 초록·왕 파랑·영수 보라),
+            // 삼합·방합 유닛은 금색, 새끼는 오행 색.
+            bool special = IsSpecial(b.species), evolved = evolveFx.Contains(b.id), ranked = !special && b.tier >= 1;
+            Color tone = evolved || ranked ? TierColor(b.species, b.tier) : special ? Gold : Color.Lerp(Tones[data.ElementOf(b.species)], Color.white, .35f);
+            float size = Size(b.species, b.tier), grand = special || evolved ? 1.6f : ranked ? 1.3f : 1;
             float ground = point.y + size * .38f;
             // 빛기둥: 위에서 내려와 땅에 닿은 뒤 가늘어지며 사라진다
             float drop = Mathf.Clamp01(age / .2f), fade = age < .2f ? 1 : Mathf.Clamp01(1 - (age - .2f) / .55f);
