@@ -174,11 +174,12 @@ namespace Cheonmyeongrok
             return new Rect(x, BoardRect.yMax - DockSize, DockSize, DockSize);
         }
 
-        // 열린 칸: 명식판 위 가운데(안내 줄보다 위). 왼쪽 아래 진영의 동물을 가리지 않게 한다.
+        // 열린 칸: 아이콘 바로 위. 오른쪽 끝을 명식판 왼쪽 끝 앞에 맞춰 명식판을 가리지 않는다.
         static Rect DockPanel(Dock d)
         {
             float w = d == Dock.Upgrade ? 420 : 380, h = d == Dock.Upgrade ? 164 : 96;
-            return new Rect(BoardRect.center.x - w / 2, BoardRect.y - 44 - h, w, h);
+            var icon = DockButton(Dock.Bounty);
+            return new Rect(BoardRect.x - 6 - w, icon.y - 8 - h, w, h);
         }
 
         void DrawDock()
@@ -697,12 +698,14 @@ namespace Cheonmyeongrok
         }
 
         // a에서 b까지 두께 width의 선(회전한 얇은 사각형)
+        // GUIUtility.RotateAroundPivot는 화면 배율(GUI.matrix의 scale)이 있으면 회전축이 어긋나 선이 엉뚱한 곳에 그려진다.
+        // 그래서 기존 행렬 '안쪽'에서 직접 회전한다. 그룹·클립 오프셋이 0인 곳(화면 최상위, 전장 그룹)에서만 쓴다.
         static void Segment(Vector2 a, Vector2 b, float width, Color color)
         {
             var d = b - a;
             Matrix4x4 old = GUI.matrix;
-            GUIUtility.RotateAroundPivot(Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg, a);
-            Block(new Rect(a.x, a.y - width / 2, d.magnitude, width), color);
+            GUI.matrix = old * Matrix4x4.TRS(a, Quaternion.Euler(0, 0, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg), Vector3.one);
+            Block(new Rect(0, -width / 2, d.magnitude, width), color);
             GUI.matrix = old;
         }
 
@@ -1450,7 +1453,12 @@ namespace Cheonmyeongrok
                 bool flip = FacesLeft(path);
                 Matrix4x4 matrix = GUI.matrix;
                 if (sway >= 0 && attack < 0 && hp > 0)
-                    GUIUtility.ScaleAroundPivot(Breath(sway), new Vector2(point.x, fit.yMax - fit.height * .04f));
+                {
+                    // 숨쉬기: 발밑(아래 가운데)은 그대로 두고 그림 사각형만 늘였다 줄인다(행렬을 쓰지 않아 배율과 무관).
+                    var breath = Breath(sway);
+                    float w = fit.width * breath.x, h = fit.height * breath.y;
+                    fit = new Rect(fit.center.x - w / 2, fit.yMax - h, w, h);
+                }
                 var silhouette = frame.a > 0 ? Silhouette(path) : null;
                 if (silhouette != null)
                 {
@@ -1781,7 +1789,9 @@ namespace Cheonmyeongrok
                 // 사선 줄무늬(가운데 어두운 띠와 양옆 밝은 선)
                 Matrix4x4 old = GUI.matrix;
                 var pivot = new Vector2(r.width - 34, 34);
-                GUIUtility.RotateAroundPivot(45, pivot);
+                // 클립 안 좌표에 클립 위치(r)를 더한 점을 축으로 기존 행렬 안쪽에서 돌린다(RotateAroundPivot은 배율이 있으면 어긋남).
+                var axis = r.position + pivot;
+                GUI.matrix = old * Matrix4x4.TRS(axis, Quaternion.Euler(0, 0, 45), Vector3.one) * Matrix4x4.TRS(-axis, Quaternion.identity, Vector3.one);
                 Block(new Rect(pivot.x - 80, pivot.y - 7, 160, 14), new Color(0, 0, 0, .22f));
                 Block(new Rect(pivot.x - 80, pivot.y - 13, 160, 2), new Color(1, 1, 1, .10f));
                 Block(new Rect(pivot.x - 80, pivot.y + 11, 160, 2), new Color(1, 1, 1, .10f));
