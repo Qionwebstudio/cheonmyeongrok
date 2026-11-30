@@ -423,8 +423,7 @@ namespace Cheonmyeongrok
         // ── 전장 ──
         void DrawField(Rect area)
         {
-            GUI.BeginGroup(area);
-            clipDepth++;
+            // 전장은 항상 화면 전체(0,0 기준)라 그룹을 쓰지 않는다. 그룹 안에서는 글씨 선명화가 꺼져 흐려지기 때문이다.
             var r = new Rect(0, 0, area.width, area.height);
             float divider = (float)data.LaneCenter(Center) * area.height;
             // 보스(구분선 위의 적)가 새로 나타나면 등장 연출을 시작한다.
@@ -480,9 +479,6 @@ namespace Cheonmyeongrok
             }
             else DrawRoster(area);
             BossSparks(fx, divider, area);
-            clipDepth--;
-            GUI.EndGroup();
-            // 그룹 밖(화면 좌표)에서 그려야 글씨가 선명하다.
             DrawHud(area);
             DrawElementWheel(area);
             DrawSkull(area);
@@ -1173,7 +1169,7 @@ namespace Cheonmyeongrok
                     fontSize = 9, fontStyle = FontStyle.Bold, richText = false
                 };
             chipStyle.normal.textColor = ink;
-            GUI.Label(r, glyph, chipStyle);
+            SharpLabel(r, glyph, chipStyle, 9);
         }
 
         static string Delta(int amount) => amount > 0 ? $"  <color=#8EE07A>+{amount}</color>" : "";
@@ -2058,17 +2054,24 @@ namespace Cheonmyeongrok
             text.normal.textColor = color;
             text.alignment = anchor;
             text.wordWrap = wrap;
+            SharpLabel(rect, value, text, size);
+        }
+
+        // 글자 크기를 화면 배율만큼 바꿔 실제 화면 픽셀 크기로 그린다.
+        void SharpLabel(Rect rect, string value, GUIStyle style, int size)
+        {
             float s = TextScale();
             if (Mathf.Abs(s - 1) < .01f)
             {
-                text.fontSize = size;
-                GUI.Label(rect, value, text);
+                style.fontSize = size;
+                GUI.Label(rect, value, style);
                 return;
             }
             Matrix4x4 old = GUI.matrix;
             GUI.matrix = old * Matrix4x4.Scale(new Vector3(1 / s, 1 / s, 1));
-            text.fontSize = Mathf.Max(1, Mathf.RoundToInt(size * s));
-            GUI.Label(new Rect(rect.x * s, rect.y * s, rect.width * s, rect.height * s), value, text);
+            style.fontSize = Mathf.Max(1, Mathf.RoundToInt(size * s));
+            GUI.Label(new Rect(rect.x * s, rect.y * s, rect.width * s, rect.height * s), value, style);
+            style.fontSize = size;
             GUI.matrix = old;
         }
 
