@@ -81,6 +81,11 @@ namespace Cheonmyeongrok
         // 현상금 보스 1–5에 각각 다시 도전할 수 있는 라운드(nextBounty는 예전 저장 호환용)
         public int[] bountyReady;
         public bool challenge;
+        // 대운: fortunes는 지금까지 고른 대운 번호, fortuneOffer는 지금 고를 후보 3개(없으면 null이나 빈 배열)
+        public List<int> fortunes = new List<int>();
+        public int[] fortuneOffer;
+        // 회두 대운: 이번 라운드에 진영별(양·음) 부활을 이미 썼으면 1
+        public int[] revived = new int[2];
         public int[] hand;
         // summoned: 이번 원정에서 지금까지 소환한 동물 수(목화토금수별). 오행 비율 표시용.
         public int[] summoned;
@@ -106,6 +111,8 @@ namespace Cheonmyeongrok
         [Serializable] public sealed class Enemy
         {
             public string type;
+            // art: 그림 이름(Art/enemies/ 아래). 비어 있으면 type을 그림 이름으로 쓴다. 보스는 십이지 무리 그림을 크게 그린다.
+            public string art;
             // soul·breach: 십이지 무리 적만 쓴다(라운드 합을 30마리에 나눈 몫). 예전 적은 0이고 EnemyType 값을 쓴다.
             public int lane, attack, burnOwner = -1, soul, breach;
             public double hp, maxHp, x, cooldown, slow, slowLeft, burn, burnLeft;
@@ -211,13 +218,66 @@ namespace Cheonmyeongrok
         static int Share(int total, int h) => total * (h + 1) / HordeSize - total * h / HordeSize;
 
         DefenseData.EnemyType CardOf(Enemy enemy, DefenseData data) => IsHorde(enemy.type) ? Horde(data) : data.EnemyAt(enemy.type);
+
+        // 보스 그림: 정규 보스는 그 라운드 동물, 현상금 보스는 판·라운드·난도로 정한 동물. 그림 18종 중 하나를 고른다.
+        string BossArt(int animal, int salt) => $"{HordeAnimals[animal]}-{Mix(hordeSeed, wave * 97 + salt) % HordeVariants + 1:D2}";
+
+        // ── 대운(大運, 2026-12-01 사용자 결정): 10·20·30·40라운드가 시작할 때 셋 중 하나를 골라 판이 끝날 때까지 갖는다.
+        //    이름은 사주의 신살·운에서 빌렸고, 효과는 게임이 만든 것이다. 같은 대운은 다시 나오지 않는다. ──
+        public enum Fortune { LeapMonth, Surrender, Mirror, Courier, Blossom, Patron, Fee, Tyrant, Void, Return }
+        public const int FortuneEvery = 10, FortuneChoices = 3;
+        public static readonly string[] FortuneNames = { "윤달", "귀순", "반조살", "역마살", "도화살", "천을귀인", "복채", "괴강살", "공망", "회두" };
+        public static readonly string[] FortuneHanja = { "閏月", "歸順", "反照", "驛馬", "桃花", "天乙", "卜債", "魁罡", "空亡", "回頭" };
+        public static readonly string[] FortuneLines =
+        {
+            "달력에 없는 달이 끼어든다", "무리의 막내가 고개를 숙인다", "아픔이 거울처럼 되돌아간다", "발밑에 바람이 분다",
+            "적이 넋을 놓고 걷는다", "하늘의 귀인이 성문을 짚는다", "운명값을 곱절로 받는다", "가장 센 자가 더 세진다",
+            "다섯 중 하나는 빈 껍데기", "쓰러진 자가 고개를 돌려 일어선다"
+        };
+        public static readonly string[] FortuneEffects =
+        {
+            "매 라운드 무료 리롤 +1", "라운드를 막을 때마다\n그 라운드 동물 새끼 1마리 합류", "아군이 받은 피해의 40%를\n때린 적에게 되돌림",
+            "아군 공격 속도 +25%", "적 이동 속도 −25%", "성문 +30\n라운드를 막을 때마다 성문 +3", "적 처치 소울 2배",
+            "진영마다 레벨이 가장 높은 1마리\n공격·체력 2배", "적 무리 5마리 중 1마리는\n체력 1", "라운드마다 진영별로\n처음 쓰러진 1마리가 체력 50%로 부활"
+        };
+
+        public bool Has(Fortune f) => fortunes != null && fortunes.Contains((int)f);
+        public bool FortunePending => fortuneOffer != null && fortuneOffer.Length > 0;
+
+        // 아직 고르지 않은 대운 중 3개를 균등 추첨해 후보로 낸다.
+        void OfferFortune(Func<int, int> draw)
+        {
+            fortunes ??= new List<int>();
+            var pool = Enumerable.Range(0, FortuneNames.Length).Where(f => !fortunes.Contains(f)).ToList();
+            var offer = new List<int>();
+            while (offer.Count < FortuneChoices && pool.Count > 0)
+            {
+                int k = draw(pool.Count);
+                offer.Add(pool[k]);
+                pool.RemoveAt(k);
+            }
+            fortuneOffer = offer.Count > 0 ? offer.ToArray() : null;
+        }
+
+        public bool ChooseFortune(int slot, DefenseData data)
+        {
+            if (!FortunePending || slot < 0 || slot >= fortuneOffer.Length) return false;
+            int f = fortuneOffer[slot];
+            fortunes ??= new List<int>();
+            fortunes.Add(f);
+            fortuneOffer = null;
+            if (f == (int)Fortune.Patron) gate += 30;
+            log.Clear();
+            log.Add($"대운 · {FortuneNames[f]}");
+            return true;
+        }
         public int LaneCount(int lane) => beasts.Count(b => b.lane == lane);
         public Beast Find(int id) => beasts.FirstOrDefault(b => b.id == id);
         public bool Editable => phase == Phase.Prepare || phase == Phase.Arrange;
 
         // ── 명식과 리롤 ──
-        public bool FreeRoll(DefenseData data) => rolls < data.rerolls;
-        public bool CanRoll(DefenseData data) => phase == Phase.Prepare && (FreeRoll(data) || essence >= data.rerollEssence);
+        public bool FreeRoll(DefenseData data) => rolls < data.rerolls + (Has(Fortune.LeapMonth) ? 1 : 0);
+        public bool CanRoll(DefenseData data) => phase == Phase.Prepare && !FortunePending && (FreeRoll(data) || essence >= data.rerollEssence);
 
         // column -1이면 행 전체, Part.All은 기둥(또는 네 기둥) 전체. 천간·지지 리롤은 상대 글자의 음양에 맞는 후보에서 균등 추첨한다.
         public bool Roll(int column, Part part, DefenseData data, Func<int, int> draw)
@@ -276,7 +336,7 @@ namespace Cheonmyeongrok
         // ── 소환 ──
         public void Summon(DefenseData data, Func<int, int> draw)
         {
-            if (phase != Phase.Prepare) return;
+            if (phase != Phase.Prepare || FortunePending) return;
             log.Clear();
             void Add(int species, int tier, int lane)
             {
@@ -617,7 +677,7 @@ namespace Cheonmyeongrok
         // ── 전투 ──
         public bool Start(DefenseData data)
         {
-            if (!CanFight(data)) return false;
+            if (FortunePending || !CanFight(data)) return false;
             var haste = new double[2];
             var quicken = new int[2];
             chill = new double[2];
@@ -644,6 +704,18 @@ namespace Cheonmyeongrok
                     cooldown = .12 + order++ % 4 * .05
                 });
             }
+            // 대운: 역마살(공격 속도 +25%), 괴강살(진영마다 레벨이 가장 높은 1마리 공격·체력 2배)
+            if (Has(Fortune.Courier))
+                foreach (var a in allies) a.period /= 1.25;
+            if (Has(Fortune.Tyrant))
+                for (int lane = 0; lane < 2; lane++)
+                {
+                    var top = allies.Where(a => a.lane == lane).OrderByDescending(a => a.level).FirstOrDefault();
+                    if (top == null) continue;
+                    top.attack *= 2;
+                    top.hp = top.maxHp = top.hp * 2;
+                }
+            revived = new int[2];
             enemies.Clear();
             log.Clear();
             tickCount = spawned = defeated = leaks = bossTicks = 0;
@@ -675,13 +747,15 @@ namespace Cheonmyeongrok
                 {
                     var card = data.EnemyAt("warden");
                     int bossHp = Round(card.hp * (1 + (level - 1) * .258) * (1 + level * .037) * (1 + (level - 1) * .22));
-                    enemies.Add(new Enemy { type = "warden", hp = bossHp, maxHp = bossHp, x = 1.035, cooldown = .35, lane = Center,
+                    enemies.Add(new Enemy { type = "warden", art = BossArt(HordeAnimal(), 1), hp = bossHp, maxHp = bossHp, x = 1.035, cooldown = .35, lane = Center,
                         attack = Round(card.attack * (1 + (level - 1) * .215) * 1.24 * (1 + (level - 1) * .19)) });
                     continue;
                 }
                 int h = BossRound(data) && i > BossSlot ? i - 1 : i;
                 var horde = Horde(data);
-                enemies.Add(new Enemy { type = $"{horde.name}-{HordeVariant(h) + 1:D2}", hp = Share(horde.hp, h), maxHp = Share(horde.hp, h), x = 1.035, cooldown = .35,
+                // 공망 대운: 5마리 중 1마리는 체력 1인 빈 껍데기
+                int hordeHp = Has(Fortune.Void) && h % 5 == 4 ? 1 : Share(horde.hp, h);
+                enemies.Add(new Enemy { type = $"{horde.name}-{HordeVariant(h) + 1:D2}", hp = hordeHp, maxHp = hordeHp, x = 1.035, cooldown = .35,
                     lane = lane, attack = horde.attack, soul = Share(horde.soul, h), breach = Share(horde.breach, h) });
             }
             foreach (var ally in allies)
@@ -710,7 +784,7 @@ namespace Cheonmyeongrok
                     else
                     {
                         defeated++;
-                        soul += IsHorde(enemy.type) ? enemy.soul : card.soul;
+                        soul += (IsHorde(enemy.type) ? enemy.soul : card.soul) * (Has(Fortune.Fee) ? 2 : 1);
                     }
                     enemies.RemoveAt(i);
                     continue;
@@ -721,7 +795,8 @@ namespace Cheonmyeongrok
                     .OrderByDescending(a => a.x).FirstOrDefault();
                 double stop = defender == null ? .02 : defender.x + .05;
                 double cold = center ? 0 : chill[enemy.lane];
-                double speed = card.speed * (1 + Math.Min(level, 18) * .010) * (enemy.slowLeft > 0 ? 1 - enemy.slow : 1) * (1 - cold);
+                double speed = card.speed * (1 + Math.Min(level, 18) * .010) * (enemy.slowLeft > 0 ? 1 - enemy.slow : 1) * (1 - cold)
+                    * (Has(Fortune.Blossom) ? .75 : 1);
                 if (enemy.slowLeft > 0) { enemy.slowLeft -= dt; if (enemy.slowLeft <= 0) enemy.slow = 0; }
                 if (enemy.x > stop + .004) enemy.x = Math.Max(stop, enemy.x - speed * dt);
                 else if (defender == null)
@@ -758,6 +833,15 @@ namespace Cheonmyeongrok
                         double hit = Round(enemy.attack * (1 - data.UnitAt(defender.species).skill.guard));
                         defender.taken += Math.Min(hit, defender.hp);
                         defender.hp = Math.Max(0, defender.hp - hit);
+                        // 반조살 대운: 받은 피해의 40%를 때린 적에게 되돌린다(쓰러뜨리면 다음 틱에 처치된다).
+                        if (Has(Fortune.Mirror)) Hurt(defender, enemy, hit * .4);
+                        // 회두 대운: 라운드마다 진영별로 처음 쓰러진 1마리가 체력 50%로 일어선다.
+                        if (defender.hp <= 0 && Has(Fortune.Return) && revived != null && revived[defender.lane] == 0)
+                        {
+                            revived[defender.lane] = 1;
+                            defender.hp = Math.Max(1, Round(defender.maxHp * .5));
+                            log.Add("회두 · 쓰러진 아군이 일어섰다");
+                        }
                     }
                 }
                 i++;
@@ -771,7 +855,7 @@ namespace Cheonmyeongrok
             {
                 // 라운드 적을 모두 잡으면 현상금 보스가 구분선으로 나온다. 체력·공격력은 난도별 고정값이다.
                 int hp = data.bounty.hp[difficulty - 1];
-                enemies.Add(new Enemy { type = "bounty", lane = Center, hp = hp, maxHp = hp, x = data.bounty.x, cooldown = .35,
+                enemies.Add(new Enemy { type = "bounty", art = BossArt(Mix(hordeSeed, wave * 13 + difficulty) % 12, difficulty + 7), lane = Center, hp = hp, maxHp = hp, x = data.bounty.x, cooldown = .35,
                     attack = data.bounty.attack[difficulty - 1] });
                 bounty = Bounty.Active;
                 bossTicks = 0;
@@ -871,13 +955,25 @@ namespace Cheonmyeongrok
         public void Advance(DefenseData data, Func<int, int> draw)
         {
             if (phase != Phase.Clear) return;
+            log.Clear();
+            // 대운: 귀순(막은 라운드 동물 새끼 1마리 합류), 천을귀인(성문 +3)
+            if (Has(Fortune.Surrender))
+            {
+                int animal = HordeAnimal();
+                var cub = new Beast { id = nextId++, species = animal, tier = 0, lane = animal % 2, level = GrowthOf(animal, data).stageStart[0] };
+                Place(cub, data, draw);
+                beasts.Add(cub);
+                summoned[data.ElementOf(animal)]++;
+                log.Add("귀순 · 새끼 1마리 합류");
+            }
+            if (Has(Fortune.Patron)) gate += 3;
             wave++;
             phase = Phase.Prepare;
             hand = Deal(draw);
             rolls = 0;
-            log.Clear();
             challenge = false;
             bounty = Bounty.None;
+            if (wave % FortuneEvery == 0) OfferFortune(draw);
         }
     }
 }

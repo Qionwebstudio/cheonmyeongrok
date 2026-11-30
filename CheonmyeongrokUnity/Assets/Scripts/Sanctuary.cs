@@ -127,6 +127,9 @@ namespace Cheonmyeongrok
             float scale = Mathf.Min(Screen.width / Width, Screen.height / Height);
             GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - Width * scale) / 2, (Screen.height - Height * scale) / 2),
                 Quaternion.identity, new Vector3(scale, scale, 1));
+            // 대운을 고르는 동안에는 대운 화면만 입력을 받는다(다른 버튼보다 먼저 이벤트를 가져간다).
+            if (run.FortunePending) FortuneInput();
+            else fortuneAt = -1;
             Block(new Rect(0, 0, Width, Height), Ink);
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && !codex && !confirmReset;
@@ -140,6 +143,75 @@ namespace Cheonmyeongrok
             if (TopButton(TopRects[0], "새 원정")) { confirmReset = !confirmReset; codex = false; }
             if (codex) DrawCodex();
             if (confirmReset) DrawReset();
+            if (run.FortunePending) DrawFortune();
+        }
+
+        // ── 대운: 10라운드마다 화면 가득 '대운' 글자가 뜨고, 잠시 뒤 화면을 다 덮는 카드 3장 중 하나를 고른다. ──
+        const float BossSize = 340;
+        const float FortuneSplash = 1.8f, FortuneReadyAt = 2.3f;
+        float fortuneAt = -1;
+        bool FortuneReady => fortuneAt >= 0 && Time.unscaledTime - fortuneAt >= FortuneReadyAt;
+
+        static Rect FortuneCard(int k)
+        {
+            const float margin = 26, gap = 22;
+            float w = (Width - margin * 2 - gap * 2) / 3;
+            return new Rect(margin + k * (w + gap), margin, w, Height - margin * 2);
+        }
+
+        void FortuneInput()
+        {
+            if (fortuneAt < 0) fortuneAt = Time.unscaledTime;
+            var e = Event.current;
+            if (e.type == EventType.MouseDown && e.button == 0 && FortuneReady)
+                for (int k = 0; k < run.fortuneOffer.Length; k++)
+                {
+                    if (!FortuneCard(k).Contains(e.mousePosition)) continue;
+                    if (run.ChooseFortune(k, data))
+                    {
+                        Notify(run.log.Count > 0 ? run.log[0] : "대운", false);
+                        Save();
+                    }
+                    break;
+                }
+            if (e.isMouse || e.isKey || e.type == EventType.ScrollWheel) e.Use();
+        }
+
+        void DrawFortune()
+        {
+            if (fortuneAt < 0) fortuneAt = Time.unscaledTime;
+            float t = Time.unscaledTime - fortuneAt;
+            Block(new Rect(0, 0, Width, Height), new Color(.02f, .02f, .04f, Mathf.Clamp01(t * 3) * .93f));
+            if (t < FortuneSplash)
+            {
+                // '대운' 글자: 서서히 나타나 조금씩 커지다가 사라진다.
+                float a = Mathf.Clamp01(t * 2.5f) * Mathf.Clamp01((FortuneSplash - t) * 3);
+                int size = Mathf.RoundToInt(260 * (1 + t * .06f));
+                Label(new Rect(0, 0, Width, Height - 40), "대운", size, new Color(Gold.r, Gold.g, Gold.b, a), TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(0, Height / 2 + 150, Width, 50), "大運", 40, new Color(Paper.r, Paper.g, Paper.b, a * .8f), TextAnchor.MiddleCenter, FontStyle.Bold);
+                return;
+            }
+            var mouse = Event.current.mousePosition;
+            for (int k = 0; k < run.fortuneOffer.Length; k++)
+            {
+                int id = run.fortuneOffer[k];
+                float appear = Mathf.Clamp01((t - FortuneSplash - k * .12f) * 4);
+                var r = FortuneCard(k);
+                r.y += (1 - appear) * 80;
+                bool over = FortuneReady && r.Contains(mouse);
+                Color tone = Tones[id % Tones.Length];
+                Fill(r, new Color(.07f, .08f, .11f, appear), 20);
+                Fill(new Rect(r.x, r.y, r.width, 250), new Color(tone.r, tone.g, tone.b, .28f * appear), 20);
+                Outline(r, new Color(Gold.r, Gold.g, Gold.b, (over ? 1 : .45f) * appear), over ? 5 : 2, 20);
+                Color ink = new Color(Paper.r, Paper.g, Paper.b, appear);
+                Label(new Rect(r.x, r.y + 30, r.width, 170), DefenseRun.FortuneHanja[id], 120, new Color(Gold.r, Gold.g, Gold.b, appear), TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(r.x, r.y + 270, r.width, 70), DefenseRun.FortuneNames[id], 54, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(r.x + 20, r.y + 345, r.width - 40, 40), DefenseRun.FortuneLines[id], 22, new Color(Muted.r, Muted.g, Muted.b, appear), TextAnchor.MiddleCenter);
+                Block(new Rect(r.x + 60, r.y + 410, r.width - 120, 2), new Color(Gold.r, Gold.g, Gold.b, .35f * appear));
+                Label(new Rect(r.x + 24, r.y + 430, r.width - 48, 180), DefenseRun.FortuneEffects[id], 30, ink, TextAnchor.MiddleCenter, FontStyle.Bold, true);
+                if (FortuneReady)
+                    Label(new Rect(r.x, r.yMax - 80, r.width, 50), over ? "▶ 선택" : "선택", 26, over ? Gold : new Color(Muted.r, Muted.g, Muted.b, appear), TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
         }
 
         // ── 화면 배치(1360×800 기준) ──
@@ -464,9 +536,11 @@ namespace Cheonmyeongrok
                 {
                     float x = (float)enemy.x * area.width;
                     float y = (float)data.LaneCenter(enemy.lane) * area.height + Shift(enemy.lane);
-                    float size = enemy.lane == Center ? 132 : 92;
-                    var box = new Rect(x - size / 2, y - size * .55f, size, size);
-                    if (!Paint(box, "enemies/" + enemy.type)) Placeholder(box, enemy.type == "bounty" ? "賞" : "鬼", new Color32(120, 60, 60, 255));
+                    // 정규 보스·현상금 보스는 십이지 무리 그림을 아주 크게(구분선 위로 솟게) 그린다.
+                    bool giant = enemy.type == "warden" || enemy.type == "bounty";
+                    float size = giant ? BossSize : enemy.lane == Center ? 132 : 92;
+                    var box = new Rect(x - size / 2, y - size * (giant ? .78f : .55f), size, size);
+                    if (!Paint(box, "enemies/" + (string.IsNullOrEmpty(enemy.art) ? enemy.type : enemy.art))) Placeholder(box, enemy.type == "bounty" ? "賞" : "鬼", new Color32(120, 60, 60, 255));
                     float bar = size * .6f;
                     Meter(new Rect(x - bar / 2, box.yMax + 2, bar, enemy.lane == Center ? 7 : 5), (float)(enemy.hp / enemy.maxHp),
                         enemy.type == "bounty" ? Gold : new Color(.91f, .34f, .28f));
