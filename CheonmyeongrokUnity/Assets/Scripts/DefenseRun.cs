@@ -106,7 +106,8 @@ namespace Cheonmyeongrok
         [Serializable] public sealed class Enemy
         {
             public string type;
-            public int lane, attack, burnOwner = -1;
+            // soul·breach: 십이지 무리 적만 쓴다(라운드 합을 30마리에 나눈 몫). 예전 적은 0이고 EnemyType 값을 쓴다.
+            public int lane, attack, burnOwner = -1, soul, breach;
             public double hp, maxHp, x, cooldown, slow, slowLeft, burn, burnLeft;
         }
 
@@ -127,11 +128,89 @@ namespace Cheonmyeongrok
 
         public static DefenseRun New(DefenseData data, Func<int, int> draw) =>
             new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start, summoned = new int[5],
-                bountyReady = Enumerable.Repeat(data.bounty.start, data.bounty.hp.Length).ToArray() };
+                bountyReady = Enumerable.Repeat(data.bounty.start, data.bounty.hp.Length).ToArray(), hordeSeed = draw(1000000) };
 
         public double Level(DefenseData data) => 1 + (wave - 1) * 19.0 / Math.Max(1, data.waves - 1);
         public bool BossRound(DefenseData data) => wave % data.bossEvery == 0;
-        public int EncounterCount(DefenseData data) => 3 + (int)Math.Ceiling(Level(data) * .43) + (BossRound(data) ? 1 : 0);
+        // 라운드 적 수: 십이지 무리 30마리 + 정규 보스 라운드면 산문귀 1
+        public int EncounterCount(DefenseData data) => HordeSize + (BossRound(data) ? 1 : 0);
+        // 예전 구성(먹불이·탈깨비·돌엄니 몇 마리 + 보스)의 적 수. 난도 환산에만 쓴다.
+        int LegacyCount(DefenseData data) => 3 + (int)Math.Ceiling(Level(data) * .43) + (BossRound(data) ? 1 : 0);
+        static string LegacyType(int i, int wave) => wave >= 3 && (i + wave) % 4 == 0 ? "boar" : (i + wave) % 3 == 0 ? "imp" : "wisp";
+
+        // ── 십이지 무리(2026-12-01 사용자 결정): 한 라운드에는 한 동물만 30마리 나온다.
+        //    라운드 1–12, 13–24, 25–36, 37–40마다 12동물이 빠짐없이 한 번씩(순서는 판마다 섞음) 나오고,
+        //    그 동물의 그림 18종은 라운드 안에 모두 한 번씩 + 나머지 12마리는 나올 때마다 시작점을 옮겨 고르게 나온다.
+        //    능력치는 그 라운드 예전 구성의 체력 합·초당 공격력 합·소울 합·성문 피해 합·평균 속도를 30마리에 나눠 난도를 예전과 같게 맞춘다. ──
+        public static readonly string[] HordeAnimals = { "rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig" };
+        public const int HordeSize = 30, HordeVariants = 18;
+        // 정규 보스(산문귀)가 나오는 순번(예전 3번째/약 12마리 ≈ 31마리 중 6번째)
+        const int BossSlot = 5;
+        // 판마다 동물 순서를 섞는 씨앗(저장된다. 예전 저장은 0)
+        public int hordeSeed;
+        [NonSerialized] DefenseData.EnemyType hordeCard;
+        [NonSerialized] int hordeWave;
+
+        public static bool IsHorde(string type) => type != null && type.Length > 3 && type[type.Length - 3] == '-';
+
+        static int Mix(int a, int b)
+        {
+            unchecked
+            {
+                uint h = (uint)a * 0x9E3779B1u ^ (uint)b * 0x85EBCA77u;
+                h ^= h >> 15; h *= 0x2C1B3C6Du; h ^= h >> 12; h *= 0x297A2D39u; h ^= h >> 15;
+                return (int)(h & 0x7FFFFFFF);
+            }
+        }
+
+        static int[] Shuffled(int n, int seed)
+        {
+            var list = new int[n];
+            for (int i = 0; i < n; i++) list[i] = i;
+            for (int i = n - 1; i > 0; i--) { int j = Mix(seed, i) % (i + 1); (list[i], list[j]) = (list[j], list[i]); }
+            return list;
+        }
+
+        // 이번 라운드 동물(HordeAnimals 번호)
+        public int HordeAnimal() => Shuffled(12, Mix(hordeSeed, (wave - 1) / 12))[(wave - 1) % 12];
+
+        // 이번 라운드 h번째(0–29) 무리 적의 그림 번호(0–17)
+        int HordeVariant(int h)
+        {
+            int appearance = (wave - 1) / 12, k = Shuffled(HordeSize, Mix(hordeSeed ^ 0x5BD1E995, wave))[h];
+            return k < HordeVariants ? k : (appearance * 12 + k - HordeVariants) % HordeVariants;
+        }
+
+        // 이번 라운드 무리 능력치. hp·soul·breach는 라운드 합(한 마리 몫은 Share), attack·period·speed는 한 마리 값.
+        // 공격력이 정수라 반올림 오차가 생기므로 공격 주기를 조정해 초당 공격력 합을 예전과 똑같이 맞춘다.
+        DefenseData.EnemyType Horde(DefenseData data)
+        {
+            if (hordeCard != null && hordeWave == wave) return hordeCard;
+            double level = Level(data), hp = 0, dps = 0, period = 0, speed = 0;
+            int soulSum = 0, breachSum = 0, n = 0, count = LegacyCount(data);
+            for (int i = 0; i < count; i++)
+            {
+                if (BossRound(data) && i == 2) continue;
+                var card = data.EnemyAt(LegacyType(i, wave));
+                hp += card.hp * (1 + (level - 1) * .258) * (1 + (level - 1) * .22);
+                dps += card.attack * (1 + (level - 1) * .215) * (1 + (level - 1) * .19) / card.period;
+                period += card.period; speed += card.speed; soulSum += card.soul; breachSum += card.breach; n++;
+            }
+            period /= n;
+            int attack = Math.Max(1, Round(dps * period / HordeSize));
+            hordeCard = new DefenseData.EnemyType
+            {
+                name = HordeAnimals[HordeAnimal()], hp = Math.Max(HordeSize, Round(hp)),
+                attack = attack, period = attack * HordeSize / dps, speed = speed / n, soul = soulSum, breach = breachSum
+            };
+            hordeWave = wave;
+            return hordeCard;
+        }
+
+        // 합 total을 30마리에 나눴을 때 h번째 몫(몫의 합 = total)
+        static int Share(int total, int h) => total * (h + 1) / HordeSize - total * h / HordeSize;
+
+        DefenseData.EnemyType CardOf(Enemy enemy, DefenseData data) => IsHorde(enemy.type) ? Horde(data) : data.EnemyAt(enemy.type);
         public int LaneCount(int lane) => beasts.Count(b => b.lane == lane);
         public Beast Find(int id) => beasts.FirstOrDefault(b => b.id == id);
         public bool Editable => phase == Phase.Prepare || phase == Phase.Arrange;
@@ -585,24 +664,32 @@ namespace Cheonmyeongrok
             tickCount++;
             double dt = data.tick, level = Level(data);
             int total = EncounterCount(data);
-            while (spawned < total && Round(spawned * Math.Max(.65, 1.12 - level * .016) * 10) <= tickCount)
+            // 예전 구성이 다 나오는 데 걸리던 시간 안에 30마리(+보스)를 고르게 나눠 내보낸다.
+            double gap = LegacyCount(data) * Math.Max(.65, 1.12 - level * .016) / total;
+            while (spawned < total && Round(spawned * gap * 10) <= tickCount)
             {
                 int i = spawned++;
-                // 정규 보스는 세 번째로 나와 음양 구분선을 따라 온다.
-                bool boss = BossRound(data) && i == 2;
-                string type = boss ? "warden" : wave >= 3 && (i + wave) % 4 == 0 ? "boar" : (i + wave) % 3 == 0 ? "imp" : "wisp";
-                var card = data.EnemyAt(type);
-                int hp = Round(card.hp * (1 + (level - 1) * .258) * (boss ? 1 + level * .037 : 1) * (1 + (level - 1) * .22));
-                enemies.Add(new Enemy { type = type, hp = hp, maxHp = hp, x = 1.035, cooldown = .35,
-                    lane = boss ? Center : LanePattern[i % 5] ^ ((wave - 1) / 2 % 2),
-                    attack = Round(card.attack * (1 + (level - 1) * .215) * (boss ? 1.24 : 1) * (1 + (level - 1) * .19)) });
+                int lane = LanePattern[i % 5] ^ ((wave - 1) / 2 % 2);
+                // 정규 보스(산문귀)는 여섯 번째로 나와 음양 구분선을 따라 온다.
+                if (BossRound(data) && i == BossSlot)
+                {
+                    var card = data.EnemyAt("warden");
+                    int bossHp = Round(card.hp * (1 + (level - 1) * .258) * (1 + level * .037) * (1 + (level - 1) * .22));
+                    enemies.Add(new Enemy { type = "warden", hp = bossHp, maxHp = bossHp, x = 1.035, cooldown = .35, lane = Center,
+                        attack = Round(card.attack * (1 + (level - 1) * .215) * 1.24 * (1 + (level - 1) * .19)) });
+                    continue;
+                }
+                int h = BossRound(data) && i > BossSlot ? i - 1 : i;
+                var horde = Horde(data);
+                enemies.Add(new Enemy { type = $"{horde.name}-{HordeVariant(h) + 1:D2}", hp = Share(horde.hp, h), maxHp = Share(horde.hp, h), x = 1.035, cooldown = .35,
+                    lane = lane, attack = horde.attack, soul = Share(horde.soul, h), breach = Share(horde.breach, h) });
             }
             foreach (var ally in allies)
                 if (ally.hp > 0) Act(ally, data, dt);
             for (int i = 0; i < enemies.Count;)
             {
                 var enemy = enemies[i];
-                var card = data.EnemyAt(enemy.type);
+                var card = CardOf(enemy, data);
                 if (enemy.burnLeft > 0)
                 {
                     double before = enemy.hp;
@@ -623,7 +710,7 @@ namespace Cheonmyeongrok
                     else
                     {
                         defeated++;
-                        soul += card.soul;
+                        soul += IsHorde(enemy.type) ? enemy.soul : card.soul;
                     }
                     enemies.RemoveAt(i);
                     continue;
@@ -657,7 +744,7 @@ namespace Cheonmyeongrok
                         i++;
                         continue;
                     }
-                    gate = Math.Max(0, gate - card.breach);
+                    gate = Math.Max(0, gate - (IsHorde(enemy.type) ? enemy.breach : card.breach));
                     leaks++;
                     enemies.RemoveAt(i);
                     continue;
