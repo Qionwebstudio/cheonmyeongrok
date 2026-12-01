@@ -146,35 +146,94 @@ namespace Cheonmyeongrok
             if (run.FortunePending) DrawFortune();
         }
 
-        // ── 스킬 연출: 얼음 가시(쥐왕). 그림은 pixelfx 시트 Art/effects/ice-spikes.png(1848×1456, 7열, 한 칸 264×112, 91칸, 30fps, 반복 없음,
-        //    기준점 (24, 96) = 가시가 시작하는 땅). 규칙이 남긴 Burst를 가져와 기준점을 대상 앞 땅에 두고 한 번 재생한다. ──
-        const int SpikeColumns = 7, SpikeFrames = 91, SpikeFps = 30;
-        // 시트 원래 크기로 UV를 잡는다(Unity가 2의 거듭제곱 크기로 늘려 가져와도 비율은 같다).
-        const float SpikeW = 264, SpikeH = 112, SpikeSheetW = 1848, SpikeSheetH = 1456, SpikePivotX = 24, SpikePivotY = 96, SpikeScale = .8f;
-        readonly List<(float at, float x, int lane)> spikeFx = new List<(float, float, int)>();
+        // ── 스킬 연출: 규칙이 남긴 Burst(kind = 연출 이름)를 가져와 시트 그림을 한 번 재생한다.
+        //    설정은 Resources/Effects.json에서 읽는다(코드 없이 크기·속도·색·투명도·위치·재생 구간·좌우 뒤집기를 바꾼다).
+        //    에디터에서는 1초마다 다시 읽어, 게임을 켠 채로 json을 고치고 저장하면 바로 반영된다. ──
+        [System.Serializable] public sealed class EffectSetting
+        {
+            public string id, sheet;                       // id: 연출 이름(Burst.kind), sheet: Art/ 아래 그림 경로
+            public int columns, frames, fps, startFrame, endFrame;
+            public float frameWidth, frameHeight, sheetWidth, sheetHeight, pivotX, pivotY;
+            public float scale = 1, speed = 1, alpha = 1, offsetX, offsetY;
+            public float[] tint;                           // [빨강, 초록, 파랑] 0–1. 비우면 원래 색
+            public bool flipX;
+        }
+        [System.Serializable] sealed class EffectBook { public EffectSetting[] effects; }
+        Dictionary<string, EffectSetting> effectBook;
+        float effectBookAt = -9;
+
+        EffectSetting EffectOf(string id)
+        {
+            if (effectBook == null || Application.isEditor && Time.unscaledTime - effectBookAt > 1)
+            {
+                effectBook = new Dictionary<string, EffectSetting>();
+                effectBookAt = Time.unscaledTime;
+                var text = Resources.Load<TextAsset>("Effects");
+                var book = text != null ? JsonUtility.FromJson<EffectBook>(text.text) : null;
+                if (book?.effects != null) foreach (var e in book.effects) if (!string.IsNullOrEmpty(e.id)) effectBook[e.id] = e;
+            }
+            return effectBook.TryGetValue(id, out var setting) ? setting : null;
+        }
+
+        readonly List<(float at, float x, int lane, string id)> skillFx = new List<(float, float, int, string)>();
+
+        // 수련 알림: 아군 머리 위로 1.2초 동안 떠오르며 사라지는 글자("+경험치 n" 하늘색, "레벨 업!" 금색)
+        readonly List<(float at, float x, float y, string text, bool big)> floatText = new List<(float, float, float, string, bool)>();
+
+        void DrawFloatText()
+        {
+            float now = Time.unscaledTime;
+            for (int i = floatText.Count - 1; i >= 0; i--)
+            {
+                var (at, x, y, text, big) = floatText[i];
+                float t = (now - at) / 1.2f;
+                if (t >= 1) { floatText.RemoveAt(i); continue; }
+                float alpha = t < .7f ? 1 : 1 - (t - .7f) / .3f;
+                var rect = new Rect(x - 70, y - 70 - t * 30, 140, 22);
+                Color tone = big ? Gold : new Color32(140, 215, 250, 255);
+                Label(new Rect(rect.x + 1.5f, rect.y + 1.5f, rect.width, rect.height), text, big ? 16 : 13, new Color(0, 0, 0, .6f * alpha), TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(rect, text, big ? 16 : 13, new Color(tone.r, tone.g, tone.b, alpha), TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+        }
 
         void DrawSkillFx(Rect area)
         {
             float now = Time.unscaledTime;
             var bursts = run.Bursts;
             for (int i = 0; i < bursts.Count; i++)
-                if (bursts[i].kind == "ice-spikes") spikeFx.Add((now, (float)bursts[i].x, bursts[i].lane));
-            bursts.Clear();
-            if (spikeFx.Count == 0) return;
-            var sheet = Load("effects/ice-spikes");
-            for (int i = spikeFx.Count - 1; i >= 0; i--)
             {
-                var (at, x, lane) = spikeFx[i];
-                int frame = (int)((now - at) * SpikeFps);
-                if (frame >= SpikeFrames) { spikeFx.RemoveAt(i); continue; }
+                var burst = bursts[i];
+                if (burst.kind == "train" || burst.kind == "levelup")
+                    floatText.Add((now, (float)burst.x * area.width, (float)burst.y * area.height,
+                        burst.kind == "levelup" ? "레벨 업!" : $"+경험치 {burst.amount}", burst.kind == "levelup"));
+                else skillFx.Add((now, (float)burst.x, burst.lane, burst.kind));
+            }
+            bursts.Clear();
+            DrawFloatText();
+            if (skillFx.Count == 0) return;
+            for (int i = skillFx.Count - 1; i >= 0; i--)
+            {
+                var (at, x, lane, id) = skillFx[i];
+                var fx = EffectOf(id);
+                if (fx == null || fx.frames <= 0 || fx.columns <= 0) { skillFx.RemoveAt(i); continue; }
+                int last = fx.endFrame > 0 ? Mathf.Min(fx.endFrame, fx.frames - 1) : fx.frames - 1;
+                int frame = fx.startFrame + (int)((now - at) * fx.fps * Mathf.Max(.05f, fx.speed));
+                if (frame > last) { skillFx.RemoveAt(i); continue; }
+                var sheet = Load(fx.sheet);
                 if (sheet == null || Event.current.type != EventType.Repaint) continue;
-                // 시트 좌표(왼쪽 위 기준) → UV(왼쪽 아래 기준)
-                int col = frame % SpikeColumns, row = frame / SpikeColumns;
-                var uv = new Rect(col * SpikeW / SpikeSheetW, 1 - (row + 1) * SpikeH / SpikeSheetH, SpikeW / SpikeSheetW, SpikeH / SpikeSheetH);
-                // 기준점(가시가 시작하는 땅)을 적 발밑 높이에 맞춘다.
-                float groundX = x * area.width, groundY = (float)data.LaneCenter(lane) * area.height + Shift(lane) + 30;
-                var rect = new Rect(groundX - SpikePivotX * SpikeScale, groundY - SpikePivotY * SpikeScale, SpikeW * SpikeScale, SpikeH * SpikeScale);
+                // 시트 좌표(왼쪽 위 기준) → UV(왼쪽 아래 기준). 시트 원래 크기로 잡아 Unity가 크기를 바꿔 가져와도 맞는다.
+                float sw = fx.sheetWidth > 0 ? fx.sheetWidth : sheet.width, sh = fx.sheetHeight > 0 ? fx.sheetHeight : sheet.height;
+                int col = frame % fx.columns, row = frame / fx.columns;
+                var uv = new Rect(col * fx.frameWidth / sw, 1 - (row + 1) * fx.frameHeight / sh, fx.frameWidth / sw, fx.frameHeight / sh);
+                float pivotX = fx.flipX ? fx.frameWidth - fx.pivotX : fx.pivotX;
+                if (fx.flipX) uv = new Rect(uv.xMax, uv.y, -uv.width, uv.height);
+                // 기준점을 대상 앞 땅(적 발밑 높이)에 두고 offset만큼 옮긴다.
+                float groundX = x * area.width + fx.offsetX, groundY = (float)data.LaneCenter(lane) * area.height + Shift(lane) + fx.offsetY;
+                var rect = new Rect(groundX - pivotX * fx.scale, groundY - fx.pivotY * fx.scale, fx.frameWidth * fx.scale, fx.frameHeight * fx.scale);
+                Color old = GUI.color;
+                GUI.color = fx.tint != null && fx.tint.Length >= 3 ? new Color(fx.tint[0], fx.tint[1], fx.tint[2], fx.alpha) : new Color(1, 1, 1, fx.alpha);
                 GUI.DrawTextureWithTexCoords(rect, sheet, uv, true);
+                GUI.color = old;
             }
         }
 
@@ -1160,6 +1219,9 @@ namespace Cheonmyeongrok
                 int need = run.XpNeed(b, data);
                 if (editable && need > 0)
                     Meter(new Rect(point.x - 16, point.y + Size(b.species, b.tier) * .42f + 2, 32, 4), b.xp / (float)need, new Color(.55f, .75f, .95f));
+                // 그 아래 얇은 하늘색 줄: 수련치(다 차면 경험치 1)
+                if (editable && need > 0 && b.train > 0)
+                    Meter(new Rect(point.x - 16, point.y + Size(b.species, b.tier) * .42f + 7, 32, 2), (float)(b.train / data.trainPerXp), new Color32(140, 215, 250, 255));
             }
             if (held != null)
             {
@@ -1333,15 +1395,16 @@ namespace Cheonmyeongrok
 
             int need = run.XpNeed(b, data);
             // 합치면 레벨을 넘기는 경우: 넘긴 뒤 레벨에서의 경험치까지 보여 준다(예: 경험치 3/6 +9 → Lv14 0/3).
-            // 수련치(적 처치로 쌓이는 경험치 조각)가 있으면 함께 보여 준다.
-            string xpLine = (need > 0 ? $"경험치 {b.xp}/{need}" + Delta(gain) : "최대 레벨" + Delta(gain))
-                + (need > 0 && b.train > 0 ? $"  <color=#9FD3F0>수련 {b.train:0.0}/{data.trainPerXp:0}</color>" : "");
+            // 경험치 줄. 수련치(적 처치로 쌓이는 경험치 조각)는 같은 줄 오른쪽에 하늘색으로 따로 보여 준다.
+            string xpLine = need > 0 ? $"경험치 {b.xp}/{need}" + Delta(gain) : "최대 레벨" + Delta(gain);
             if (after != null && after.level > b.level)
             {
                 int afterNeed = run.XpNeed(after, data);
                 xpLine += afterNeed > 0 ? $" <color=#8EE07A>→ Lv{after.level} {after.xp}/{afterNeed}</color>" : $" <color=#8EE07A>→ Lv{after.level} 최대</color>";
             }
             Label(new Rect(x, y + 22, w, 18), xpLine, 11, Paper);
+            if (need > 0 && after == null && !IsSpecial(b.species))
+                Label(new Rect(x, y + 22, w, 18), $"수련 {b.train:0.0}/{data.trainPerXp:0}", 11, new Color32(140, 215, 250, 255), TextAnchor.MiddleRight, FontStyle.Bold);
             StageBar(new Rect(x, y + 42, w, 9), b, after);
 
             StageRange(b, data, out _, out int end, out bool final);
@@ -1523,7 +1586,7 @@ namespace Cheonmyeongrok
         // 전투 중 아군의 능력치 창(체력은 현재값)
         void AllyCard(Ally a, Rect area)
         {
-            const float h = 64;
+            const float h = 84;
             var point = new Vector2((float)a.x * area.width, (float)a.y * area.height);
             var r = CardRect(point, Size(a.species, a.tier), h, area);
             CardBase(r, a.species, a.tier);
@@ -1534,6 +1597,15 @@ namespace Cheonmyeongrok
             Label(new Rect(x, r.y + 23, w, 20), $"<color=#7FD08A>♥</color> 체력 {Mathf.CeilToInt((float)a.hp)}/{a.maxHp:0}" + Boost(upHealth), 12, Paper);
             Label(new Rect(x, r.y + 42, w - 58, 20), $"<color=#F08070>⚔</color> 공격 {a.attack:0}" + Boost(upAttack), 12, Paper);
             Label(new Rect(r.xMax - 62, r.y + 42, 56, 20), $"<color=#8FB8F0>◈</color> {data.UnitAt(a.species).skill.guard * 100:0}%", 12, Paper, TextAnchor.MiddleRight);
+            // 전투 중에도 보유 동물의 경험치·수련치를 보여 준다(수련으로 바로 오른다).
+            var owner = run.Find(a.owner);
+            if (owner != null)
+            {
+                int need = run.XpNeed(owner, data);
+                string line = need > 0 ? $"Lv {owner.level} · 경험치 {owner.xp}/{need}" : IsSpecial(owner.species) ? "신수 · 수련 없음" : "최대 레벨";
+                Label(new Rect(x, r.y + 61, w, 18), line, 11, Paper);
+                if (need > 0) Label(new Rect(x, r.y + 61, w, 18), $"수련 {owner.train:0.0}/{data.trainPerXp:0}", 11, new Color32(140, 215, 250, 255), TextAnchor.MiddleRight, FontStyle.Bold);
+            }
         }
 
         static Vector2 At(Beast b, Rect area) => new Vector2((float)b.x * area.width, (float)b.y * area.height);

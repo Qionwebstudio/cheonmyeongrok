@@ -1,0 +1,18 @@
+{
+  "_설명": "스킬 연출 설정. 저장하면 게임을 켠 채로도 1초 안에 반영된다(에디터). id = 연출 이름, sheet = Art/ 아래 그림 경로(확장자 없이). scale 크기 배율, speed 재생 속도 배율, alpha 투명도(0–1), tint [빨강, 초록, 파랑](0–1, 지우면 원래 색), offsetX·offsetY 위치 이동(화면 px, +는 오른쪽·아래), startFrame·endFrame 재생 구간(0부터, endFrame 0이면 끝까지), flipX 좌우 뒤집기. columns·frames·fps·frameWidth·frameHeight·sheetWidth·sheetHeight·pivotX·pivotY는 pixelfx json의 값을 그대로 옮긴다.",
+  "effects": [
+    {
+      "id": "ice-spikes",
+      "_어디에": "쥐왕(왕 이상) 강화 공격 때 대상 앞 땅",
+      "sheet": "effects/ice-spikes",
+      "columns": 7, "frames": 91, "fps": 30,
+      "frameWidth": 264, "frameHeight": 112, "sheetWidth": 1848, "sheetHeight": 1456,
+      "pivotX": 24, "pivotY": 96,
+      "scale": 0.8, "speed": 1, "alpha": 1,
+      "tint": [1, 1, 1],
+      "offsetX": 0, "offsetY": 30,
+      "startFrame": 0, "endFrame": 0,
+      "flipX": false
+    }
+  ]
+}

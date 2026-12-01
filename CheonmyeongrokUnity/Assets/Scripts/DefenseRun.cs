@@ -15,6 +15,8 @@ namespace Cheonmyeongrok
         public int fodderBonus;
         // 수련: 적 처치 때 나눠 주는 수련치(일반 적 trainKill, 정규·현상금 보스 trainBoss), trainPerXp 수련치 = 경험치 1
         public double trainKill, trainBoss, trainPerXp;
+        // 라운드 적 난도 배율(2026-12-01, 공명 기둥만 소환으로 아군이 약해져 낮춤): 십이지 무리·정규 보스의 체력 × enemyHealth, 공격 × enemyAttack
+        public double enemyHealth = 1, enemyAttack = 1;
         public Growth basicGrowth, specialGrowth;
         public UpgradeRule upgrade;
         public Unit[] animals, divine, seasonal, spirits;
@@ -228,10 +230,11 @@ namespace Cheonmyeongrok
                 period += card.period; speed += card.speed; soulSum += card.soul; breachSum += card.breach; n++;
             }
             period /= n;
+            dps *= data.enemyAttack;
             int attack = Math.Max(1, Round(dps * period / HordeSize));
             hordeCard = new DefenseData.EnemyType
             {
-                name = HordeAnimals[HordeAnimal()], hp = Math.Max(HordeSize, Round(hp)),
+                name = HordeAnimals[HordeAnimal()], hp = Math.Max(HordeSize, Round(hp * data.enemyHealth)),
                 attack = attack, period = attack * HordeSize / dps, speed = speed / n, soul = soulSum, breach = breachSum
             };
             hordeWave = wave;
@@ -841,9 +844,9 @@ namespace Cheonmyeongrok
                 if (BossRound(data) && i == BossSlot)
                 {
                     var card = data.EnemyAt("warden");
-                    int bossHp = Round(card.hp * (1 + (level - 1) * .258) * (1 + level * .037) * (1 + (level - 1) * .22));
+                    int bossHp = Round(card.hp * (1 + (level - 1) * .258) * (1 + level * .037) * (1 + (level - 1) * .22) * data.enemyHealth);
                     enemies.Add(new Enemy { type = "warden", art = BossArt(HordeAnimal(), 1), hp = bossHp, maxHp = bossHp, x = 1.035, cooldown = .35, lane = Center,
-                        attack = Round(card.attack * (1 + (level - 1) * .215) * 1.24 * (1 + (level - 1) * .19)) });
+                        attack = Round(card.attack * (1 + (level - 1) * .215) * 1.24 * (1 + (level - 1) * .19) * data.enemyAttack) });
                     continue;
                 }
                 int h = BossRound(data) && i > BossSlot ? i - 1 : i;
@@ -1071,8 +1074,8 @@ namespace Cheonmyeongrok
                 Hurt(ally, foe, Math.Max(1, Round(damage * spread)));
         }
 
-        // 화면 연출용 스킬 발동 기록(저장하지 않음). 화면이 그릴 때 가져가고 비운다. x는 연출 기준점(가시가 시작하는 땅), lane은 줄.
-        public sealed class Burst { public string kind; public double x; public int lane; }
+        // 화면 연출용 스킬 발동 기록(저장하지 않음). 화면이 그릴 때 가져가고 비운다. x·lane은 얼음 가시 기준점(가시가 시작하는 땅)·줄, "train"은 수련으로 오른 경험치(x·y 아군 자리, amount 경험치).
+        public sealed class Burst { public string kind; public double x, y; public int lane, amount; }
         [NonSerialized] List<Burst> bursts;
         public List<Burst> Bursts => bursts ??= new List<Burst>();
 
@@ -1113,12 +1116,17 @@ namespace Cheonmyeongrok
                 var growth = GrowthOf(beast.species, data);
                 if (beast.level >= growth.maxLevel) { beast.train = 0; continue; }
                 beast.train += points * foe.hitDamage[k] / total;
+                int gained = 0, before = beast.level;
                 while (beast.train >= data.trainPerXp && beast.level < growth.maxLevel)
                 {
                     beast.train -= data.trainPerXp;
                     GainXp(beast, 1, data);
                     trainedXp++;
+                    gained++;
                 }
+                // 화면에 "+경험치"(레벨이 오르면 "레벨 업")를 아군 머리 위로 띄운다.
+                if (gained > 0)
+                    Bursts.Add(new Burst { kind = beast.level > before ? "levelup" : "train", x = allies[who].x, y = allies[who].y, amount = gained });
             }
         }
 
