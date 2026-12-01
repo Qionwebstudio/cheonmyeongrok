@@ -17,6 +17,8 @@ namespace Cheonmyeongrok
         public double fodderAbsorb;
         // sameSpeciesAbsorb: 같은 종 제물일 때 흡수 비율 배수(2 = 두 배)
         public double sameSpeciesAbsorb = 1;
+        // evolveBoost: 진화로 오르는 체력·공격은 그 단계에서 합성으로 오른 양의 이 배수 이상(2 = 두 배)
+        public double evolveBoost;
         // 처치 경험치(막타): 일반 적 killXp, 정규·현상금 보스 bossXp. sameSpeciesXp는 같은 종 제물 보너스 경험치
         public int killXp, bossXp, sameSpeciesXp;
         // 라운드 적 난도 배율(2026-12-01, 공명 기둥만 소환으로 아군이 약해져 낮춤): 십이지 무리·정규 보스의 체력 × enemyHealth, 공격 × enemyAttack
@@ -125,7 +127,8 @@ namespace Cheonmyeongrok
         // bonus: 단련(제물을 먹을 때마다 쌓이는 체력·공격 % 보너스, 진화해도 유지). 예전 저장은 0.
         // train: 예전 수련치(지금은 쓰지 않음, 예전 저장을 옮길 때만 경험치로 바꾼다).
         // bonusAttack·bonusHealth: 흡수(제물 기본 능력치의 fodderAbsorb만큼 영구로 더한 공격·체력). 예전 저장은 0.
-        [Serializable] public sealed class Beast { public int id, species, tier, level, xp, lane, bonus, bonusAttack, bonusHealth; public double x, y, train; }
+        // stageHealth·stageAttack: 지금 진화 단계에서 합성으로 오른 체력·공격 합(진화 보너스 계산용, 진화하면 0).
+        [Serializable] public sealed class Beast { public int id, species, tier, level, xp, lane, bonus, bonusAttack, bonusHealth, stageHealth, stageAttack; public double x, y, train; }
 
         // 전투 중 개체. 전투를 시작할 때 보유 동물로부터 만든다. strike·tx·ty는 공격 연출용, dealt·taken은 이번 라운드 통계(준·받은 피해).
         [Serializable] public sealed class Ally
@@ -409,6 +412,7 @@ namespace Cheonmyeongrok
             var made = got[0];
             essence -= EssenceOf(recipe, data);
             made.species = recipe.result;
+            made.stageHealth = made.stageAttack = 0;
             made.xp = 0;
             if (IsSpecial(recipe.result))
             {
@@ -532,14 +536,38 @@ namespace Cheonmyeongrok
             var target = Find(targetId);
             var fodder = Find(fodderId);
             if (!Editable || !CanFeed(target, fodder, data)) return false;
+            FeedInto(target, fodder, data);
+            return true;
+        }
+
+        // 합성 한 번: 경험치·단련·흡수를 주고, 진화하면 진화 보너스를 채운다. target은 실제 동물이거나 미리보기용 복사본이다.
+        // 제물은 이 안에서 목록에서 빠진다(오행 시너지를 제물이 빠진 뒤로 계산).
+        void FeedInto(Beast target, Beast fodder, DefenseData data)
+        {
             int gain = FeedGain(target, fodder, data);
             Absorbed(target, fodder, data, out int absorbHealth, out int absorbAttack);
             beasts.Remove(fodder);
+            StatsOf(target, data, out int health0, out int attack0, out _);
+            int tier0 = target.tier;
             GainXp(target, gain, data);
             target.bonus += data.fodderBonus;
             target.bonusHealth += absorbHealth;
             target.bonusAttack += absorbAttack;
-            return true;
+            StatsOf(target, data, out int health1, out int attack1, out _);
+            if (target.tier > tier0) EvolveBoost(target, health1 - health0, attack1 - attack0, absorbHealth, absorbAttack, data);
+            else { target.stageHealth += health1 - health0; target.stageAttack += attack1 - attack0; }
+        }
+
+        // ── 진화 보너스(2026-12-01 사용자 결정): 진화할 때 오르는 체력·공격은 그 단계에서 합성으로 오른 양(stageHealth·stageAttack)의
+        //    evolveBoost배(2배) 이상이어야 한다. 진화로 오른 양(jump)이 모자라면 그만큼 흡수 값에 더 얹고, 단계 기록을 비운다.
+        //    extra: 진화를 일으킨 이번 합성의 흡수분(이것은 그대로 더해 준다). ──
+        void EvolveBoost(Beast beast, int jumpHealth, int jumpAttack, int extraHealth, int extraAttack, DefenseData data)
+        {
+            int needHealth = Round(beast.stageHealth * data.evolveBoost) + extraHealth;
+            int needAttack = Round(beast.stageAttack * data.evolveBoost) + extraAttack;
+            if (jumpHealth < needHealth) beast.bonusHealth += needHealth - jumpHealth;
+            if (jumpAttack < needAttack) beast.bonusAttack += needAttack - jumpAttack;
+            beast.stageHealth = beast.stageAttack = 0;
         }
 
         // 흡수(사용자 규칙): 제물의 지금 체력·공격(정보창 값 그대로) × 비율을 받는 쪽에 영구로 더한다.
@@ -596,14 +624,11 @@ namespace Cheonmyeongrok
         {
             gain = FeedGain(target, fodder, data);
             var after = new Beast { id = target.id, species = target.species, tier = target.tier, level = target.level,
-                xp = target.xp, lane = target.lane, x = target.x, y = target.y, bonus = target.bonus + data.fodderBonus };
-            Absorbed(target, fodder, data, out int absorbHealth, out int absorbAttack);
-            after.bonusHealth = target.bonusHealth + absorbHealth;
-            after.bonusAttack = target.bonusAttack + absorbAttack;
-            GainXp(after, gain, data);
-            // 제물이 빠진 뒤의 오행 시너지로 계산한다.
+                xp = target.xp, lane = target.lane, x = target.x, y = target.y, bonus = target.bonus,
+                bonusHealth = target.bonusHealth, bonusAttack = target.bonusAttack, stageHealth = target.stageHealth, stageAttack = target.stageAttack };
+            // 실제 합성과 같은 계산을 복사본에 하고, 빠졌던 제물을 제자리에 돌려놓는다.
             int index = beasts.IndexOf(fodder);
-            if (index >= 0) beasts.RemoveAt(index);
+            FeedInto(after, fodder, data);
             StatsOf(after, data, out health, out attack, out _);
             if (index >= 0) beasts.Insert(index, fodder);
             return after;
@@ -1135,8 +1160,15 @@ namespace Cheonmyeongrok
             var ally = allies[who];
             var beast = Find(ally.owner);
             if (beast == null || IsSpecial(beast.species) || beast.level >= GrowthOf(beast.species, data).maxLevel) return;
-            int before = beast.level;
+            int before = beast.level, tier0 = beast.tier;
+            StatsOf(beast, data, out int health0, out int attack0, out _);
             GainXp(beast, amount, data);
+            // 처치 경험치로 진화해도 그 단계 합성분의 2배 이상 오르게 진화 보너스를 채운다.
+            if (beast.tier > tier0)
+            {
+                StatsOf(beast, data, out int health1, out int attack1, out _);
+                EvolveBoost(beast, health1 - health0, attack1 - attack0, 0, 0, data);
+            }
             trainedXp += amount;
             Bursts.Add(new Burst { kind = "exp", x = foe.x, lane = foe.lane, tx = ally.x, ty = ally.y, amount = amount });
             if (beast.level > before) Bursts.Add(new Burst { kind = "levelup", x = ally.x, y = ally.y });
