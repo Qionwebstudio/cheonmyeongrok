@@ -7,6 +7,6 @@
 - 한 일(Claude, 최근): 조합 UI를 조합식 줄로 통일(`DefenseRun.Recipes`·`Gather`·`CanMake`·`Make`, Sanctuary `RecipeRow`·`RecipeSlot`). `[결과] = [★베이스] + [재료]…`, 모은 칸 밝게·없는 칸 어둡게. 베이스 조건(종·등급, 예: 뱀 왕)을 채운 동물을 누를 때만 정보창 아래 자동 표시(사용자 규칙), 다 모이면 금테 숨쉬기·빛 띠·'合' 딱지 이펙트 후 줄 눌러 조합. 왼쪽 위 조합표는 탭(삼합/방합) + 같은 줄(그 자리에서 조합 가능). 토 도깨비 조합식은 사용자 결정으로 지움(예전 저장의 도깨비는 남음).
 - 한 일(Claude, 최근): 쥐왕 스킬 "얼음 가시". 쥐 왕 이상이 4번째 공격마다 대상 앞 땅에 가시 → 같은 줄 대상~+0.14 적 모두 공격력×1.5 피해·감속 60% 2초(DefenseData 쥐 skill.spikes 등, `DefenseRun.Cast`·`Bursts`). 연출은 사용자 제공 pixelfx 시트 `Resources/Art/effects/ice-spikes.png`(91칸 30fps, Sanctuary `DrawSkillFx`). 원본·json은 `ArtConcepts/2026-12-01_쥐왕얼음가시/`.
 - 한 일(Claude): AGENTS.md(확정·테스트값·미결정·폐기한 안·목표·밸런스 참고치), docs/RULES.md를 코드와 맞춤.
-- 한 일(Codex): 쥐 4단계 참고 그림 분리 → `ArtConcepts/references/rat/rat-cub·adult·king·spirit.png`(게임 연결은 아직).
+- 한 일(Claude, 최근): Codex 쥐 4단계 그림(`ArtConcepts/references/rat/`)을 게임 그림으로 교체 — 여백 자르고 긴 변 400px로 `Resources/Art/cubs·adults·kings·spirits/rat.png` 덮어씀. 예전 그림은 `ArtConcepts/2026-12-01_쥐그림교체/이전/`. 그림은 왼쪽을 보고 게임이 오른쪽으로 뒤집어 그린다.
 - 다음 할 일: Unity 화면 확인(명식판 "×2 성체" 표시, 조합식 줄·이펙트·조합표 탭, 업그레이드 신수 칸). 미결정 항목(빈손 보완, 경험치 재조정 등) 결정. 현상금 보스 체력·영수 목표를 새 소환 규칙에 맞게 다시 계산.
 - 알려진 문제: pixelfx 그림의 상업 출시 라이선스 확인 필요. Unity 배치 모드 컴파일 통과·시험 프로그램(소환·조합·Migrate·얼음 가시)만 확인, 화면 미확인. 현상금 보스 체력과 영수 목표는 예전 소환 규칙 기준. 작업 트리에 `ArtConcepts/2026-11-30_상대몬스터분리/` 파일 삭제가 커밋 안 된 채 남아 있음(누가 지웠는지 확인 필요, 이번 커밋에서 제외).
