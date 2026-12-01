@@ -84,6 +84,11 @@ namespace Cheonmyeongrok
         public int wave = 1, gate, essence, soul, rolls, buff, tickCount, spawned, defeated, leaks, nextId, bossTicks, difficulty = 1, nextBounty;
         // 현상금 보스 1–5에 각각 다시 도전할 수 있는 라운드(nextBounty는 예전 저장 호환용)
         public int[] bountyReady;
+        // 현상금 보스 중복 도전(2026-12-01 사용자 결정): challenges[k-1] = 1이면 이번 라운드에 보스 k에 도전한다(여럿 가능).
+        // bountyBosses는 이번 전투에 나올 보스 번호들, bountyKills는 이번 전투에서 잡은 수. challenge·difficulty는 예전 저장 호환용.
+        public int[] challenges = new int[5];
+        public List<int> bountyBosses = new List<int>();
+        public int bountyKills;
         public bool challenge;
         // 대운: fortunes는 지금까지 고른 대운 번호, fortuneOffer는 지금 고를 후보 3개(없으면 null이나 빈 배열)
         public List<int> fortunes = new List<int>();
@@ -118,7 +123,8 @@ namespace Cheonmyeongrok
             // art: 그림 이름(Art/enemies/ 아래). 비어 있으면 type을 그림 이름으로 쓴다. 보스는 십이지 무리 그림을 크게 그린다.
             public string art;
             // soul·breach: 십이지 무리 적만 쓴다(라운드 합을 30마리에 나눈 몫). 예전 적은 0이고 EnemyType 값을 쓴다.
-            public int lane, attack, burnOwner = -1, soul, breach;
+            // boss: 현상금 보스 번호(1–5, 아니면 0). 예전 저장의 현상금 보스는 0이라 difficulty로 대신한다.
+            public int lane, attack, burnOwner = -1, soul, breach, boss;
             public double hp, maxHp, x, cooldown, slow, slowLeft, burn, burnLeft;
         }
 
@@ -594,6 +600,14 @@ namespace Cheonmyeongrok
             if (bountyReady == null || bountyReady.Length != data.bounty.hp.Length)
                 bountyReady = Enumerable.Repeat(Math.Max(data.bounty.start, nextBounty), data.bounty.hp.Length).ToArray();
             difficulty = Math.Max(1, Math.Min(data.bounty.hp.Length, difficulty));
+            // 중복 도전 이전 저장: 고른 보스 하나(challenge·difficulty)를 새 목록으로 옮긴다.
+            if (challenges == null || challenges.Length != data.bounty.hp.Length)
+            {
+                challenges = new int[data.bounty.hp.Length];
+                if (challenge) challenges[difficulty - 1] = 1;
+            }
+            bountyBosses ??= new List<int>();
+            if ((bounty == Bounty.Waiting || bounty == Bounty.Active) && bountyBosses.Count == 0) bountyBosses.Add(difficulty);
             // 소환 오행 기록이 없던 예전 저장은 지금 보유한 동물로 대신 채운다.
             if (summoned == null || summoned.Length != 5)
             {
@@ -688,7 +702,7 @@ namespace Cheonmyeongrok
 
 
         // 현상금 보스: 보스마다 따로 쿨타임을 센다. 보스 k에 도전한 라운드 + cooldowns[k]부터 그 보스에 다시 도전할 수 있다.
-        // 다른 보스는 각자 준비되었으면 언제든 도전할 수 있다(한 라운드에 하나).
+        // 준비된 보스는 같은 라운드에 여럿을 함께 도전할 수 있다(중복 도전, 라운드 적을 다 잡은 뒤 한꺼번에 나온다).
         public int BountyReady(int boss, DefenseData data) => Math.Max(data.bounty.start, bountyReady[boss - 1]);
         public bool BountyAvailable(int boss, DefenseData data) => boss >= 1 && boss <= bountyReady.Length && wave >= BountyReady(boss, data);
         public bool BountyAvailable(DefenseData data)
@@ -697,14 +711,31 @@ namespace Cheonmyeongrok
             return false;
         }
 
-        // 보스를 고르면 도전이 켜지고, 같은 보스를 다시 고르면 꺼진다.
+        // 보스를 고르면 그 보스 도전이 켜지고, 다시 고르면 꺼진다. 준비된 보스는 여럿을 함께 고를 수 있다(중복 도전).
         public void SetChallenge(bool on, int boss, DefenseData data)
         {
-            if (!Editable) return;
-            if (!on) { challenge = false; return; }
-            if (!BountyAvailable(boss, data)) return;
-            challenge = true;
-            difficulty = boss;
+            if (!Editable || boss < 1 || boss > bountyReady.Length) return;
+            if (challenges == null || challenges.Length != bountyReady.Length) challenges = new int[bountyReady.Length];
+            if (on && !BountyAvailable(boss, data)) return;
+            challenges[boss - 1] = on ? 1 : 0;
+            challenge = Challenges().Count > 0;
+            if (on) difficulty = boss;
+        }
+
+        public bool Challenged(int boss) => challenges != null && boss >= 1 && boss <= challenges.Length && challenges[boss - 1] == 1;
+
+        // 지금 고른 보스 번호들(작은 번호부터)
+        public List<int> Challenges()
+        {
+            var list = new List<int>();
+            for (int boss = 1; challenges != null && boss <= challenges.Length; boss++) if (challenges[boss - 1] == 1) list.Add(boss);
+            return list;
+        }
+
+        void ClearChallenges()
+        {
+            if (challenges != null) Array.Clear(challenges, 0, challenges.Length);
+            challenge = false;
         }
 
         // 같은 오행의 서로 다른 기본 동물 종 수
@@ -761,13 +792,19 @@ namespace Cheonmyeongrok
             enemies.Clear();
             log.Clear();
             tickCount = spawned = defeated = leaks = bossTicks = 0;
+            // 고른 현상금 보스(여럿 가능)마다 쿨타임을 걸고, 라운드 적을 다 잡으면 한꺼번에 나온다.
             bounty = Bounty.None;
-            if (challenge && BountyAvailable(difficulty, data))
+            bountyBosses ??= new List<int>();
+            bountyBosses.Clear();
+            bountyKills = 0;
+            for (int boss = 1; boss <= bountyReady.Length; boss++)
             {
-                bounty = Bounty.Waiting;
-                bountyReady[difficulty - 1] = wave + data.bounty.cooldowns[difficulty - 1];
+                if (!Challenged(boss) || !BountyAvailable(boss, data)) continue;
+                bountyBosses.Add(boss);
+                bountyReady[boss - 1] = wave + data.bounty.cooldowns[boss - 1];
             }
-            challenge = false;
+            if (bountyBosses.Count > 0) bounty = Bounty.Waiting;
+            ClearChallenges();
             phase = Phase.Fight;
             return true;
         }
@@ -818,10 +855,11 @@ namespace Cheonmyeongrok
                 {
                     if (enemy.type == "bounty")
                     {
-                        int reward = data.bounty.reward[difficulty - 1];
+                        int boss = enemy.boss > 0 ? enemy.boss : difficulty;
+                        int reward = data.bounty.reward[boss - 1];
                         essence += reward;
-                        bounty = Bounty.Killed;
-                        log.Add($"현상금 보스 처치 · 정수 +{reward}");
+                        bountyKills++;
+                        log.Add($"현상금 보스 {boss} 처치 · 정수 +{reward}");
                     }
                     else
                     {
@@ -846,11 +884,11 @@ namespace Cheonmyeongrok
                     if (enemy.type == "bounty")
                     {
                         // 막아 줄 아군이 없어 성문까지 오면 현상금 보스는 성문을 들이받고 달아난다(높은 보스일수록 큰 피해, 보상 없음).
-                        int penalty = data.bounty.penalty[difficulty - 1];
+                        int boss = enemy.boss > 0 ? enemy.boss : difficulty;
+                        int penalty = data.bounty.penalty[boss - 1];
                         gate = Math.Max(0, gate - penalty);
                         enemies.RemoveAt(i);
-                        bounty = Bounty.Escaped;
-                        log.Add($"현상금 보스가 달아났다 · 성문 -{penalty}");
+                        log.Add($"현상금 보스 {boss}가 달아났다 · 성문 -{penalty}");
                         continue;
                     }
                     if (!center && wards[enemy.lane] > 0)
@@ -891,17 +929,26 @@ namespace Cheonmyeongrok
             if (gate <= 0) { phase = Phase.Lost; return; }
 
             // 현상금 보스는 시간 제한 없이 싸운다. 아군을 모두 쓰러뜨리면 성문 쪽으로 가서 달아난다. bossTicks는 걸린 시간 기록용.
-            if (bounty == Bounty.Active) bossTicks++;
+            // 나온 보스가 모두 잡히거나 달아나면 끝난다(하나라도 잡았으면 Killed).
+            if (bounty == Bounty.Active)
+            {
+                bossTicks++;
+                if (!enemies.Any(e => e.type == "bounty")) bounty = bountyKills > 0 ? Bounty.Killed : Bounty.Escaped;
+            }
             bool cleared = spawned == total && enemies.Count == 0;
             if (cleared && bounty == Bounty.Waiting)
             {
-                // 라운드 적을 모두 잡으면 현상금 보스가 구분선으로 나온다. 체력·공격력은 난도별 고정값이다.
-                int hp = data.bounty.hp[difficulty - 1];
-                enemies.Add(new Enemy { type = "bounty", art = BossArt(Mix(hordeSeed, wave * 13 + difficulty) % 12, difficulty + 7), lane = Center, hp = hp, maxHp = hp, x = data.bounty.x, cooldown = .35,
-                    attack = data.bounty.attack[difficulty - 1] });
+                // 라운드 적을 모두 잡으면 고른 현상금 보스들이 한꺼번에 구분선으로 나온다(조금씩 뒤에 줄지어). 체력·공격력은 보스별 고정값이다.
+                if (bountyBosses == null || bountyBosses.Count == 0) bountyBosses = new List<int> { difficulty };
+                for (int k = 0; k < bountyBosses.Count; k++)
+                {
+                    int boss = bountyBosses[k], hp = data.bounty.hp[boss - 1];
+                    enemies.Add(new Enemy { type = "bounty", boss = boss, art = BossArt(Mix(hordeSeed, wave * 13 + boss) % 12, boss + 7), lane = Center,
+                        hp = hp, maxHp = hp, x = data.bounty.x + k * .08, cooldown = .35 + k * .2, attack = data.bounty.attack[boss - 1] });
+                }
                 bounty = Bounty.Active;
                 bossTicks = 0;
-                log.Add("현상금 보스 출현");
+                log.Add(bountyBosses.Count > 1 ? $"현상금 보스 {bountyBosses.Count}마리 출현" : "현상금 보스 출현");
                 return;
             }
             if (cleared && bounty != Bounty.Active) phase = wave == data.waves ? Phase.Won : Phase.Clear;
@@ -1031,8 +1078,9 @@ namespace Cheonmyeongrok
             phase = Phase.Prepare;
             hand = Deal(draw);
             rolls = 0;
-            challenge = false;
+            ClearChallenges();
             bounty = Bounty.None;
+            bountyBosses?.Clear();
             if (wave % FortuneEvery == 0) OfferFortune(draw);
         }
     }

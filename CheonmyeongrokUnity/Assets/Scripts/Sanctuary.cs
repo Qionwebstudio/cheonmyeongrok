@@ -286,8 +286,10 @@ namespace Cheonmyeongrok
             UpArrow(up.center, dock == Dock.Upgrade ? Gold : Cream);
             bool canBounty = run.Editable && run.BountyAvailable(data);
             var skull = DockIcon(Dock.Bounty, canBounty);
-            SkullAndBones(skull.center, run.challenge || dock == Dock.Bounty ? Gold : Cream);
-            if (run.challenge) Label(new Rect(skull.x, skull.yMax - 18, skull.width - 5, 16), run.difficulty.ToString(), 12, Gold, TextAnchor.MiddleRight, FontStyle.Bold);
+            var chosenBosses = run.Challenges();
+            SkullAndBones(skull.center, chosenBosses.Count > 0 || dock == Dock.Bounty ? Gold : Cream);
+            // 고른 보스 번호들(중복 도전이면 여럿)
+            if (chosenBosses.Count > 0) Label(new Rect(skull.x, skull.yMax - 18, skull.width - 5, 16), string.Join("·", chosenBosses), 12, Gold, TextAnchor.MiddleRight, FontStyle.Bold);
             // 지금 도전할 수 없으면 칸을 열지 않고 아이콘 위에 이유를 1초 보여 준다.
             if (dock == Dock.Bounty && !canBounty)
             {
@@ -443,7 +445,7 @@ namespace Cheonmyeongrok
             {
                 var cell = new Rect(x + (boss - 1) * (w + gap), y, w, 44);
                 bool ready = run.Editable && run.BountyAvailable(boss, data);
-                bool chosen = run.challenge && run.difficulty == boss;
+                bool chosen = run.Challenged(boss);
                 GUI.enabled = on && run.Editable && (ready || chosen);
                 Fill(cell, chosen ? new Color(.35f, .26f, .10f, .96f) : CellFill(Hover(cell)), 6);
                 Outline(cell, chosen ? Gold : ready ? new Color(.92f, .79f, .51f, .6f) : new Color(1, 1, 1, .12f), chosen ? 2 : 1, 6);
@@ -453,10 +455,10 @@ namespace Cheonmyeongrok
                 if (Hit(cell)) { run.SetChallenge(!chosen, boss, data); Save(); }
             }
             GUI.enabled = on;
-            // 고른 보스(없으면 안내): 보상과 놓쳤을 때 성문 피해
-            int pick = run.challenge ? run.difficulty : 0;
-            string info = pick > 0
-                ? $"보스 {pick} · 보상 정수 {data.bounty.reward[pick - 1]} · 놓치면 성문 -{data.bounty.penalty[pick - 1]} · 다음 도전 +{data.bounty.cooldowns[pick - 1]}라운드"
+            // 고른 보스들(없으면 안내): 보상 합과 놓쳤을 때 성문 피해 합. 여럿 고르면 라운드 적을 다 잡은 뒤 한꺼번에 나온다.
+            var picks = run.Challenges();
+            string info = picks.Count > 0
+                ? $"보스 {string.Join("·", picks)} · 보상 정수 {picks.Sum(p => data.bounty.reward[p - 1])} · 놓치면 성문 -{picks.Sum(p => data.bounty.penalty[p - 1])}" + (picks.Count > 1 ? " · 한꺼번에 출현" : "")
                 : run.bounty == Bounty.Active ? "현상금 보스 출현 · 잡으면 정수를 얻습니다."
                 : run.bounty == Bounty.Waiting ? "라운드 적을 모두 잡으면 현상금 보스가 나옵니다."
                 : !run.Editable ? "명식·정비 단계에서 도전을 정할 수 있습니다."
@@ -929,7 +931,8 @@ namespace Cheonmyeongrok
             Label(new Rect(ribbon.xMax + 8, ribbon.y, 70, ribbon.height), $"/ {data.waves}", 14, Muted);
             // 단계·현상금 표시
             string sub = PhaseNames[(int)run.phase];
-            if (run.challenge || run.bounty == Bounty.Waiting || run.bounty == Bounty.Active) sub += $"  ·  현상금 보스 {run.difficulty}";
+            var hudBosses = run.bounty == Bounty.Waiting || run.bounty == Bounty.Active ? run.bountyBosses : run.Challenges();
+            if (hudBosses != null && hudBosses.Count > 0) sub += $"  ·  현상금 보스 {string.Join("·", hudBosses)}";
             if (run.leaks > 0) sub += $"  ·  누수 {run.leaks}";
             Label(new Rect(cx - 200, ribbon.yMax + 2, 400, 22), sub, 13, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
