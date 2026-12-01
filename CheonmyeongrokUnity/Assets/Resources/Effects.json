@@ -4,9 +4,10 @@
     {
       "id": "ice-spikes",
       "_어디에": "쥐왕(왕 이상) 강화 공격 때 대상 앞 땅",
-      "sheet": "effects/ice-spikes",
-      "columns": 7, "frames": 91, "fps": 30,
-      "frameWidth": 264, "frameHeight": 112, "sheetWidth": 1848, "sheetHeight": 1456,
+      "sheet": "effects/ice-spikes-v2",
+      "_예전그림": "pixelfx 원본으로 되돌리려면 sheet를 effects/ice-spikes, frames 91, sheetHeight 1456으로",
+      "columns": 7, "frames": 84, "fps": 30,
+      "frameWidth": 264, "frameHeight": 112, "sheetWidth": 1848, "sheetHeight": 1344,
       "pivotX": 24, "pivotY": 96,
       "scale": 0.8, "speed": 1, "alpha": 1,
       "tint": [1, 1, 1],

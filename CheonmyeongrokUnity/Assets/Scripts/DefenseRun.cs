@@ -1205,6 +1205,42 @@ namespace Cheonmyeongrok
             if (beast.level > before) Bursts.Add(new Burst { kind = "levelup", x = ally.x, y = ally.y });
         }
 
+        // ── 연습 모드(2026-12-02 사용자 요청): 원정과 따로 저장되는 연습 판에서, 아무 동물·등급이나 바로 소환하고
+        //    재화·라운드를 바꿔 스킬과 조합을 바로 시험한다(예: 쥐왕 얼음 가시). 원정 판에는 영향이 없다. ──
+        public bool practice;
+
+        // 그 동물을 그 등급으로 바로 필드에 놓는다(신수는 단계 없음, 진영은 대장 음양). 명식 단계였으면 정비 단계로 넘긴다.
+        public bool PracticeAdd(int species, int tier, DefenseData data, Func<int, int> draw)
+        {
+            if (!practice || !Editable || FortunePending) return false;
+            bool divine = IsSpecial(species);
+            tier = divine ? DivineTier : Math.Max(0, Math.Min(3, tier));
+            var leader = divine ? Recipes.FirstOrDefault(r => r.result == species) : null;
+            int lane = leader != null ? leader.species[0] % 2 : species % 2;
+            var beast = new Beast { id = nextId++, species = species, tier = tier, lane = lane, level = GrowthOf(species, data).stageStart[tier] };
+            Place(beast, data, draw);
+            beasts.Add(beast);
+            if (species < 12) seen[species] = 1;
+            if (phase == Phase.Prepare) phase = Phase.Arrange;
+            return true;
+        }
+
+        public void PracticeClear() { if (practice && Editable) beasts.Clear(); }
+
+        public void PracticeGive(int essenceGain, int soulGain)
+        {
+            if (!practice) return;
+            essence += essenceGain;
+            soul += soulGain;
+        }
+
+        // 라운드 바꾸기(적 무리 동물·난도가 그 라운드 것으로 바뀐다)
+        public void PracticeWave(int delta, DefenseData data)
+        {
+            if (!practice || !Editable) return;
+            wave = Math.Max(1, Math.Min(data.waves, wave + delta));
+        }
+
         public void Advance(DefenseData data, Func<int, int> draw)
         {
             if (phase != Phase.Clear) return;

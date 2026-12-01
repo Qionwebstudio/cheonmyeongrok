@@ -64,18 +64,42 @@ namespace Cheonmyeongrok
         void Awake()
         {
             data = JsonUtility.FromJson<DefenseData>(Resources.Load<TextAsset>("DefenseData").text);
-            if (PlayerPrefs.HasKey(SaveKey))
-            {
-                try { run = JsonUtility.FromJson<DefenseRun>(PlayerPrefs.GetString(SaveKey)); }
-                catch (System.ArgumentException) { run = null; }
-            }
-            if (run?.hand == null || run.hand.Length != 4 || run.beasts == null || run.wards == null || run.wards.Length != 2)
-                run = New(data, Draw);
-            run.EnsurePlaced(data, Draw);
-            // 예전 저장의 사신·계절 동물 등급(0–3)을 3단계 범위로 맞춘다.
-            run.Migrate(data);
+            run = LoadRun(SaveKey);
             caveTheme = PlayerPrefs.GetInt(ThemeKey, 1) == 1;
             Application.targetFrameRate = 60;
+        }
+
+        // 저장 칸(원정 SaveKey / 연습 PracticeKey)에서 판을 읽는다. 없거나 깨졌으면 새 판.
+        DefenseRun LoadRun(string key)
+        {
+            DefenseRun loaded = null;
+            if (PlayerPrefs.HasKey(key))
+            {
+                try { loaded = JsonUtility.FromJson<DefenseRun>(PlayerPrefs.GetString(key)); }
+                catch (System.ArgumentException) { loaded = null; }
+            }
+            if (loaded?.hand == null || loaded.hand.Length != 4 || loaded.beasts == null || loaded.wards == null || loaded.wards.Length != 2)
+                loaded = New(data, Draw);
+            loaded.EnsurePlaced(data, Draw);
+            // 예전 저장의 사신·계절 동물 등급(0–3)을 3단계 범위로 맞춘다.
+            loaded.Migrate(data);
+            loaded.practice = key == PracticeKey;
+            return loaded;
+        }
+
+        // ── 연습 모드: 위쪽 "연습" 버튼으로 원정 판과 연습 판을 오간다(각자 따로 저장). ──
+        const string PracticeKey = "Cheonmyeongrok.Unity.Practice.v1";
+        bool practicing;
+        int practiceTier = 2;   // 연습 칸에서 고른 등급(기본 왕)
+
+        void TogglePractice()
+        {
+            Save();
+            practicing = !practicing;
+            run = LoadRun(practicing ? PracticeKey : SaveKey);
+            selected = dragging = pendingTarget = pendingFodder = -1;
+            paused = false; elapsed = 0; notice = ""; confirmReset = false; codex = false;
+            Save();
         }
 
         static int Draw(int count) => Random.Range(0, count);
@@ -109,7 +133,7 @@ namespace Cheonmyeongrok
         void Save()
         {
             if (run == null) return;
-            PlayerPrefs.SetString(SaveKey, JsonUtility.ToJson(run));
+            PlayerPrefs.SetString(practicing ? PracticeKey : SaveKey, JsonUtility.ToJson(run));
             PlayerPrefs.Save();
         }
 
@@ -140,12 +164,98 @@ namespace Cheonmyeongrok
             DrawBoard(new Rect(BoardRect.x, BoardRect.y, BoardRect.width, 0));
             DrawDock();
             GUI.enabled = enabled;
-            if (TopButton(TopRects[0], "새 원정")) { confirmReset = !confirmReset; codex = false; }
+            if (TopButton(TopRects[0], practicing ? "연습 초기화" : "새 원정")) { confirmReset = !confirmReset; codex = false; }
+            if (TopButton(TopRects[1], practicing ? "원정으로" : "연습")) TogglePractice();
+            // 연습 칸은 정비 때만(전투 중에는 몬스터가 오는 오른쪽을 가리지 않게 숨긴다)
+            if (practicing && run.Editable && !run.FortunePending) DrawPractice();
             if (codex) DrawCodex();
             if (confirmReset) DrawReset();
             if (run.FortunePending) DrawFortune();
         }
 
+
+        // ── 연습 칸(연습 모드에서만): 등급을 고르고 동물 그림을 누르면 바로 필드에 놓인다. 신수·재화·라운드·필드 비우기. ──
+        static readonly Rect PracticeRect = new Rect(Width - 10 - 368, 56, 368, 312);
+
+        void DrawPractice()
+        {
+            var r = PracticeRect;
+            Fill(r, new Color(.05f, .07f, .10f, .95f), 10);
+            Outline(r, new Color(.55f, .85f, 1f, .6f), 2, 10);
+            bool on = GUI.enabled;
+            GUI.enabled = on && run.Editable && !run.FortunePending;
+            float x = r.x + 10, y = r.y + 8, w = r.width - 20;
+            Label(new Rect(x, y, 200, 30), "연습 · 바로 소환", 15, new Color32(140, 215, 250, 255), TextAnchor.MiddleLeft, FontStyle.Bold);
+            // 라운드 − / +
+            if (PracticeButton(new Rect(r.xMax - 10 - 40 - 64 - 40, y, 40, 30), "−")) { run.PracticeWave(-1, data); Save(); }
+            Label(new Rect(r.xMax - 10 - 40 - 64, y, 64, 30), $"{run.wave}R", 14, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (PracticeButton(new Rect(r.xMax - 10 - 40, y, 40, 30), "+")) { run.PracticeWave(1, data); Save(); }
+            y += 36;
+            // 등급 탭
+            float tw = (w - 3 * 4) / 4;
+            for (int t = 0; t < 4; t++)
+            {
+                var tab = new Rect(x + t * (tw + 4), y, tw, 34);
+                bool chosen = practiceTier == t;
+                Color tone = BasicTierColors[t];
+                Fill(tab, chosen ? new Color(tone.r * .35f, tone.g * .35f, tone.b * .35f, 1) : CellFill(Hover(tab)), 6);
+                Outline(tab, chosen ? tone : new Color(tone.r, tone.g, tone.b, .35f), chosen ? 2 : 1, 6);
+                Label(tab, TierNames[t], 13, chosen ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                if (Hit(tab)) practiceTier = t;
+            }
+            y += 40;
+            // 십이지 12마리(누르면 고른 등급으로 소환)
+            const float icon = 52, gap = 6;
+            for (int s = 0; s < 12; s++)
+            {
+                var cell = new Rect(x + (s % 6) * (icon + gap), y + (s / 6) * (icon + gap), icon, icon);
+                if (PracticeIcon(cell, ArtPath(s, practiceTier), AnimalNames[s], TierColor(s, practiceTier)) && run.PracticeAdd(s, practiceTier, data, Draw))
+                {
+                    summonFx[run.nextId - 1] = Time.unscaledTime;
+                    Save();
+                }
+            }
+            y += icon * 2 + gap + 8;
+            // 신수 8종
+            float dv = (w - 7 * 4) / 8;
+            for (int k = 0; k < 8; k++)
+            {
+                int species = 12 + k;
+                var cell = new Rect(x + k * (dv + 4), y, dv, dv);
+                if (PracticeIcon(cell, ArtPath(species, DivineTier), "", TierColor(species, DivineTier)) && run.PracticeAdd(species, DivineTier, data, Draw))
+                {
+                    summonFx[run.nextId - 1] = Time.unscaledTime;
+                    Save();
+                }
+            }
+            y += dv + 10;
+            // 재화·비우기
+            float bw = (w - 2 * 6) / 3;
+            if (PracticeButton(new Rect(x, y, bw, 36), "◆ 정수 +10")) { run.PracticeGive(10, 0); Save(); }
+            if (PracticeButton(new Rect(x + bw + 6, y, bw, 36), "▲ 소울 +100")) { run.PracticeGive(0, 100); Save(); }
+            if (PracticeButton(new Rect(x + (bw + 6) * 2, y, bw, 36), "필드 비우기")) { run.PracticeClear(); selected = -1; Save(); }
+            GUI.enabled = on;
+        }
+
+        bool PracticeButton(Rect r, string caption)
+        {
+            Fill(r, GUI.enabled && Hover(r) ? new Color32(44, 64, 80, 255) : new Color32(22, 30, 40, 255), 6);
+            Outline(r, new Color(.55f, .85f, 1f, GUI.enabled ? .55f : .2f), 1.5f, 6);
+            Label(r, caption, 12, GUI.enabled ? Paper : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            return Hit(r);
+        }
+
+        bool PracticeIcon(Rect r, string path, string caption, Color tone)
+        {
+            bool over = GUI.enabled && Hover(r);
+            Fill(r, over ? new Color(1, 1, 1, .14f) : new Color(1, 1, 1, .06f), 7);
+            Outline(r, over ? tone : new Color(tone.r, tone.g, tone.b, .35f), over ? 2 : 1, 7);
+            var texture = Load(path);
+            if (texture != null)
+                DrawTexture(Fit(new Rect(r.x + 3, r.y + 2, r.width - 6, r.height - (caption.Length > 0 ? 12 : 4)), texture), texture, FacesLeft(path), GUI.enabled ? Color.white : new Color(1, 1, 1, .4f));
+            if (caption.Length > 0) Label(new Rect(r.x, r.yMax - 13, r.width, 12), caption, 9, Paper, TextAnchor.MiddleCenter);
+            return Hit(r);
+        }
         // ── 스킬 연출: 규칙이 남긴 Burst(kind = 연출 이름)를 가져와 시트 그림을 한 번 재생한다.
         //    설정은 Resources/Effects.json에서 읽는다(코드 없이 크기·속도·색·투명도·위치·재생 구간·좌우 뒤집기를 바꾼다).
         //    에디터에서는 1초마다 다시 읽어, 게임을 켠 채로 json을 고치고 저장하면 바로 반영된다. ──
@@ -325,7 +435,7 @@ namespace Cheonmyeongrok
         static readonly Rect BoardRect = new Rect((Width - BoardScreenWidth) / 2, Height - 8 - BoardScreenWidth * 508 / 1130,
             BoardScreenWidth, BoardScreenWidth * 508 / 1130);
         // 오른쪽 위: 새 원정(도감은 왼쪽 위 아이콘, 디자인 전환 버튼은 없앴다)
-        static readonly Rect[] TopRects = { new Rect(1032, 8, 88, 40) };
+        static readonly Rect[] TopRects = { new Rect(1032, 8, 88, 40), new Rect(936, 8, 88, 40) };
 
         // 명식판 왼쪽 아이콘 버튼(좌우로 나란히, 아래쪽 맞춤): 업그레이드(굵은 위 화살표), 현상금 보스(해골과 엇갈린 뼈).
         // 누르면 명식판 위로 칸이 열린다(한 번에 하나). 쓸 수 있는 것이 있으면 금색 점.
@@ -457,6 +567,7 @@ namespace Cheonmyeongrok
         bool OverInterface(Vector2 screen)
         {
             if (BoardRect.Contains(screen) || SideCircle.Contains(screen) || PauseCircle.Contains(screen) || SpeedCircle.Contains(screen)) return true;
+            if (practicing && run.Editable && PracticeRect.Contains(screen)) return true;
             foreach (var r in TopRects) if (r.Contains(screen)) return true;
             if (DockButton(Dock.Upgrade).Contains(screen) || DockButton(Dock.Bounty).Contains(screen)) return true;
             return dock != Dock.None && DockPanel(dock).Contains(screen);
@@ -2314,7 +2425,7 @@ namespace Cheonmyeongrok
             if (Click(new Rect(500, 376, 170, 44), "취소")) confirmReset = false;
             if (Click(new Rect(690, 376, 170, 44), "새 원정 시작"))
             {
-                run = New(data, Draw); paused = false; selected = dragging = -1; elapsed = 0; confirmReset = false; notice = ""; Save();
+                run = New(data, Draw); run.practice = practicing; paused = false; selected = dragging = -1; elapsed = 0; confirmReset = false; notice = ""; Save();
             }
         }
 
