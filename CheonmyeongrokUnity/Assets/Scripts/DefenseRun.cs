@@ -507,6 +507,14 @@ namespace Cheonmyeongrok
         // ── 레벨 ──
         public static DefenseData.Growth GrowthOf(int species, DefenseData data) => IsSpecial(species) ? data.specialGrowth : data.basicGrowth;
 
+        // 영수는 경험치로 될 수 없다(2026-12-02 사용자 결정): 기본 동물은 경험치로 왕(XpTierCap)까지만 진화하고, 왕은 레벨만 계속 오른다.
+        // 영수는 소환(같은 동물 공명 4개)이나 조합으로만 얻는다. 이미 영수인 동물은 영수로 남아 레벨이 오른다.
+        public const int XpTierCap = 2;
+
+        // 경험치로 레벨이 오른 뒤의 등급: 레벨이 진화 레벨(stageStart)에 닿으면 진화하되, 기본 동물은 왕까지만.
+        static int GrowTier(Beast beast, DefenseData data) =>
+            IsSpecial(beast.species) ? StageOf(beast.species, beast.level, data) : Math.Max(beast.tier, Math.Min(StageOf(beast.species, beast.level, data), XpTierCap));
+
         // 레벨이 진화 레벨(stageStart)에 닿으면 그 단계가 된다.
         public static int StageOf(int species, int level, DefenseData data)
         {
@@ -592,18 +600,19 @@ namespace Cheonmyeongrok
                 ? data.specialFodderXp[fodder.tier]
                 : data.fodderXp[fodder.tier] + (fodder.species == target.species ? data.sameSpeciesXp : 0);
             var growth = GrowthOf(fodder.species, data);
-            int invested = TotalXp(fodder.level, fodder.xp, growth) - TotalXp(growth.stageStart[fodder.tier], 0, growth);
+            int cap = Math.Max(fodder.tier, XpTierCap);
+            int invested = TotalXp(fodder.level, fodder.xp, growth, cap) - TotalXp(growth.stageStart[fodder.tier], 0, growth, cap);
             return baseGain + Math.Max(0, Round(invested * data.fodderRefund));
         }
 
         // Lv1·경험치 0에서 (level, xp)까지 쌓은 경험치 총량
-        static int TotalXp(int level, int xp, DefenseData.Growth growth)
+        static int TotalXp(int level, int xp, DefenseData.Growth growth, int tierCap = 99)
         {
             int total = xp;
             for (int lv = 1; lv < level; lv++)
             {
                 int tier = 0;
-                while (tier + 1 < growth.stageStart.Length && lv >= growth.stageStart[tier + 1]) tier++;
+                while (tier + 1 < growth.stageStart.Length && tier < tierCap && lv >= growth.stageStart[tier + 1]) tier++;
                 total += growth.xpPerLevel[tier];
             }
             return total;
@@ -617,7 +626,7 @@ namespace Cheonmyeongrok
             {
                 beast.xp -= growth.xpPerLevel[beast.tier];
                 beast.level++;
-                beast.tier = StageOf(beast.species, beast.level, data);
+                beast.tier = GrowTier(beast, data);
             }
             if (beast.level >= growth.maxLevel) beast.xp = 0;
         }
@@ -642,7 +651,8 @@ namespace Cheonmyeongrok
         {
             var growth = GrowthOf(beast.species, data);
             start = growth.stageStart[beast.tier];
-            final = beast.tier + 1 >= growth.stageStart.Length;
+            // 기본 동물의 왕은 경험치로 더 진화하지 않으므로 마지막 단계로 본다(최대 레벨까지 레벨만 오른다).
+            final = beast.tier + 1 >= growth.stageStart.Length || !IsSpecial(beast.species) && beast.tier >= XpTierCap;
             end = final ? growth.maxLevel : growth.stageStart[beast.tier + 1];
         }
 
@@ -703,7 +713,7 @@ namespace Cheonmyeongrok
                 {
                     xp -= growth.xpPerLevel[beast.tier];
                     beast.level++;
-                    beast.tier = StageOf(beast.species, beast.level, data);
+                    beast.tier = GrowTier(beast, data);
                 }
                 beast.xp = beast.level >= growth.maxLevel ? 0 : xp;
             }
