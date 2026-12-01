@@ -1,8 +1,9 @@
 ﻿# HANDOFF
 
-- 날짜: 2026-12-01 (노트북 작업 마무리)
+- 날짜: 2026-12-01
 - 작업한 도구: Claude (중간에 Codex)
-- 한 일(Codex): 몬스터 도감 12장에서 216마리 분리 → `Resources/Art/enemies/<동물id>-01~18.png`. 원본 도감 12장은 `ArtConcepts/2026-11-30_상대몬스터분리/원본도감/`으로 옮겨 보관.
+- 한 일(Claude, 최근): 상대 몬스터 216장 다시 자름. Codex의 칸 자르기에서 이웃 동물 발이 섞이고 얼굴이 잘린 문제 → 투명 합본에서 동물 덩어리를 찾아 자르고, 합본마다 같은 캔버스에 가로 가운데·발끝 맞춤(그림 새로 만들지 않음). `ArtConcepts/2026-12-01_상대몬스터재분리/`(자르기 도구·확인용 전체 216 포함) → `Resources/Art/enemies/` 덮어씀.
+- 한 일(Codex): 몬스터 도감 12장 배경 제거·분리. 원본 도감은 `ArtConcepts/2026-11-30_상대몬스터분리/원본도감/`.
 - 한 일(Claude): 라운드 적을 십이지 무리로(한 라운드 한 동물 30마리, 12라운드마다 12동물 한 번씩, 그림 18종 고르게, 체력·초당 공격력·소울·성문 피해 합을 예전과 같게).
 - 한 일(Claude): "대운" 추가(DefenseRun.cs `Fortune`·`OfferFortune`·`ChooseFortune`, Sanctuary.cs `DrawFortune`·`FortuneInput`). 10·20·30·40라운드 시작 때 '대운' 큰 글자 → 화면을 덮는 카드 3장 중 선택, 10종(AGENTS.md 참고). 저장 필드 fortunes·fortuneOffer·revived 추가.
 - 한 일(Claude): 정규·현상금 보스를 십이지 무리 그림으로 크게(340, Enemy.art) 그리고 속도 0.04로 느리게. 전장 글씨 선명화. AGENTS.md에 "UI 문구"(개조식) 규칙.
