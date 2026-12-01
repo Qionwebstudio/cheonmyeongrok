@@ -15,8 +15,8 @@ namespace Cheonmyeongrok
         public int fodderBonus;
         // fodderAbsorb: 제물의 기본 체력·공격(+제물이 흡수해 둔 값) 중 받는 쪽에 영구로 더하는 비율(흡수)
         public double fodderAbsorb;
-        // 수련: 적 처치 때 나눠 주는 수련치(일반 적 trainKill, 정규·현상금 보스 trainBoss), trainPerXp 수련치 = 경험치 1
-        public double trainKill, trainBoss, trainPerXp;
+        // 처치 경험치(막타): 일반 적 killXp, 정규·현상금 보스 bossXp. sameSpeciesXp는 같은 종 제물 보너스 경험치
+        public int killXp, bossXp, sameSpeciesXp;
         // 라운드 적 난도 배율(2026-12-01, 공명 기둥만 소환으로 아군이 약해져 낮춤): 십이지 무리·정규 보스의 체력 × enemyHealth, 공격 × enemyAttack
         public double enemyHealth = 1, enemyAttack = 1;
         public Growth basicGrowth, specialGrowth;
@@ -97,8 +97,11 @@ namespace Cheonmyeongrok
         public int[] challenges = new int[5];
         public List<int> bountyBosses = new List<int>();
         public int bountyKills;
-        // 이번 전투에서 수련으로 오른 경험치 합(라운드 끝 기록용)
+        // 이번 전투에서 처치로 얻은 경험치 합(라운드 끝 기록용)
         public int trainedXp;
+        // 경험치 배율 버전(2026-12-01 처치 경험치 1 기준으로 모든 경험치 ×5). 0이면 예전 저장 → Migrate에서 ×5로 옮긴다.
+        public const int XpScale = 5;
+        public int xpScale;
         public bool challenge;
         // 대운: fortunes는 지금까지 고른 대운 번호, fortuneOffer는 지금 고를 후보 3개(없으면 null이나 빈 배열)
         public List<int> fortunes = new List<int>();
@@ -118,7 +121,7 @@ namespace Cheonmyeongrok
 
         // 보유 동물. tier는 진화 단계(레벨로 정해짐), xp는 현재 레벨 안의 경험치, x·y는 전장 비율 좌표다.
         // bonus: 단련(제물을 먹을 때마다 쌓이는 체력·공격 % 보너스, 진화해도 유지). 예전 저장은 0.
-        // train: 수련치(적을 잡을 때 피해 비율만큼 쌓이고 trainPerXp마다 경험치 1). 예전 저장은 0.
+        // train: 예전 수련치(지금은 쓰지 않음, 예전 저장을 옮길 때만 경험치로 바꾼다).
         // bonusAttack·bonusHealth: 흡수(제물 기본 능력치의 fodderAbsorb만큼 영구로 더한 공격·체력). 예전 저장은 0.
         [Serializable] public sealed class Beast { public int id, species, tier, level, xp, lane, bonus, bonusAttack, bonusHealth; public double x, y, train; }
 
@@ -139,9 +142,8 @@ namespace Cheonmyeongrok
             // soul·breach: 십이지 무리 적만 쓴다(라운드 합을 30마리에 나눈 몫). 예전 적은 0이고 EnemyType 값을 쓴다.
             // boss: 현상금 보스 번호(1–5, 아니면 0). 예전 저장의 현상금 보스는 0이라 difficulty로 대신한다.
             public int lane, attack, burnOwner = -1, soul, breach, boss;
-            // hitBy·hitDamage: 이 적에게 피해를 준 아군 번호와 피해 합(잡았을 때 수련치를 나누는 데 쓴다)
-            public List<int> hitBy = new List<int>();
-            public List<double> hitDamage = new List<double>();
+            // killer: 막타를 친 아군 번호(처치 경험치를 받을 곳, 없으면 -1)
+            public int killer = -1;
             public double hp, maxHp, x, cooldown, slow, slowLeft, burn, burnLeft;
         }
 
@@ -164,7 +166,7 @@ namespace Cheonmyeongrok
 
         public static DefenseRun New(DefenseData data, Func<int, int> draw) =>
             new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start, summoned = new int[5],
-                bountyReady = Enumerable.Repeat(data.bounty.start, data.bounty.hp.Length).ToArray(), hordeSeed = draw(1000000) };
+                bountyReady = Enumerable.Repeat(data.bounty.start, data.bounty.hp.Length).ToArray(), hordeSeed = draw(1000000), xpScale = XpScale };
 
         public double Level(DefenseData data) => 1 + (wave - 1) * 19.0 / Math.Max(1, data.waves - 1);
         public bool BossRound(DefenseData data) => wave % data.bossEvery == 0;
@@ -538,12 +540,13 @@ namespace Cheonmyeongrok
             return true;
         }
 
-        // 흡수: 제물의 기본 체력·공격(업그레이드·시너지 제외, 제물이 흡수해 둔 값 포함) × fodderAbsorb를 받는 쪽에 영구로 더한다.
+        // 흡수(사용자 규칙): 제물의 지금 체력·공격(정보창에 보이는 값 그대로, 업그레이드·시너지·단련·흡수 포함) × fodderAbsorb(1/3)를 받는 쪽에 영구로 더한다.
+        // 예: 닭새끼(체력 60·공격 20)를 먹으면 체력 +20·공격 +7.
         void Absorbed(Beast fodder, DefenseData data, out int health, out int attack)
         {
-            Stats(fodder.species, fodder.tier, fodder.level, false, data, out int baseHealth, out int baseAttack);
-            health = Round((baseHealth + fodder.bonusHealth) * data.fodderAbsorb);
-            attack = Round((baseAttack + fodder.bonusAttack) * data.fodderAbsorb);
+            StatsOf(fodder, data, out int nowHealth, out int nowAttack, out _);
+            health = Round(nowHealth * data.fodderAbsorb);
+            attack = Round(nowAttack * data.fodderAbsorb);
         }
 
         // 제물 경험치 = 단계별 기본값(+같은 종 보너스) + 제물이 그 단계에 막 들어왔을 때보다 더 쌓은 경험치 × fodderRefund.
@@ -552,7 +555,7 @@ namespace Cheonmyeongrok
         {
             int baseGain = IsSpecial(target.species)
                 ? data.specialFodderXp[fodder.tier]
-                : data.fodderXp[fodder.tier] + (fodder.species == target.species ? 1 : 0);
+                : data.fodderXp[fodder.tier] + (fodder.species == target.species ? data.sameSpeciesXp : 0);
             var growth = GrowthOf(fodder.species, data);
             int invested = TotalXp(fodder.level, fodder.xp, growth) - TotalXp(growth.stageStart[fodder.tier], 0, growth);
             return baseGain + Math.Max(0, Round(invested * data.fodderRefund));
@@ -622,6 +625,16 @@ namespace Cheonmyeongrok
         // 예전 저장(단계와 단계 안 경험치만 있던 형식)을 레벨로 바꾼다.
         public void Migrate(DefenseData data)
         {
+            // 경험치 ×5 이전 저장: 보유 동물의 경험치를 ×5로, 예전 수련치(5 = 예전 경험치 1 = 지금 경험치 5)를 그대로 경험치로 옮긴다.
+            if (xpScale < XpScale)
+            {
+                foreach (var b in beasts.Where(b => b.level > 0))
+                {
+                    b.xp = b.xp * XpScale + (int)Math.Floor(b.train);
+                    b.train = 0;
+                }
+                xpScale = XpScale;
+            }
             if (upgrades == null || upgrades.Length != 4) upgrades = new int[4];
             // 신수 업그레이드는 한 칸으로 합쳤다. 예전 1–3단계 칸 중 가장 많이 한 횟수를 이어 받는다.
             if (specialUpgrades == null || specialUpgrades.Length != 1)
@@ -889,14 +902,14 @@ namespace Cheonmyeongrok
                     if (enemy.burnOwner >= 0 && enemy.burnOwner < allies.Count)
                     {
                         allies[enemy.burnOwner].dealt += before - Math.Max(0, enemy.hp);
-                        Credit(enemy, enemy.burnOwner, before - Math.Max(0, enemy.hp));
+                        if (before > 0 && enemy.hp <= 0) enemy.killer = enemy.burnOwner;   // 화상으로 쓰러뜨려도 막타
                     }
                     enemy.burnLeft -= dt;
                     if (enemy.burnLeft <= 0) enemy.burn = 0;
                 }
                 if (enemy.hp <= 0)
                 {
-                    Train(enemy, enemy.type == "bounty" || enemy.type == "warden" ? data.trainBoss : data.trainKill, data);
+                    KillXp(enemy, enemy.type == "bounty" || enemy.type == "warden" ? data.bossXp : data.killXp, data);
                     if (enemy.type == "bounty")
                     {
                         int boss = enemy.boss > 0 ? enemy.boss : difficulty;
@@ -998,7 +1011,7 @@ namespace Cheonmyeongrok
             if (cleared && bounty != Bounty.Active)
             {
                 phase = wave == data.waves ? Phase.Won : Phase.Clear;
-                if (trainedXp > 0) log.Add($"수련 · 경험치 +{trainedXp}");
+                if (trainedXp > 0) log.Add($"처치 경험치 +{trainedXp}");
             }
         }
 
@@ -1094,60 +1107,35 @@ namespace Cheonmyeongrok
                 Hurt(ally, foe, Math.Max(1, Round(damage * spread)));
         }
 
-        // 화면 연출용 스킬 발동 기록(저장하지 않음). 화면이 그릴 때 가져가고 비운다. x·lane은 얼음 가시 기준점(가시가 시작하는 땅)·줄, "train"은 수련으로 오른 경험치(x·y 아군 자리, amount 경험치).
-        public sealed class Burst { public string kind; public double x, y; public int lane, amount; }
+        // 화면 연출용 스킬 발동 기록(저장하지 않음). 화면이 그릴 때 가져가고 비운다. x·lane은 얼음 가시 기준점(가시가 시작하는 땅)·줄, "exp"는 처치 경험치(x·lane 쓰러진 적, tx·ty 잡은 아군, amount), "levelup"은 레벨 업(x·y 아군).
+        public sealed class Burst { public string kind; public double x, y, tx, ty; public int lane, amount; }
         [NonSerialized] List<Burst> bursts;
         public List<Burst> Bursts => bursts ??= new List<Burst>();
 
-        // 피해를 주고 실제로 깎인 만큼(남은 체력을 넘지 않게) 통계에 더한다. 수련치를 나누려고 누가 얼마나 때렸는지도 적어 둔다.
+        // 피해를 주고 실제로 깎인 만큼(남은 체력을 넘지 않게) 통계에 더한다. 이 공격으로 쓰러뜨렸으면 막타로 적어 둔다.
         void Hurt(Ally ally, Enemy foe, double damage)
         {
             double before = foe.hp;
             foe.hp = Math.Max(0, foe.hp - damage);
             ally.dealt += before - foe.hp;
-            Credit(foe, allies.IndexOf(ally), before - foe.hp);
+            if (before > 0 && foe.hp <= 0) foe.killer = allies.IndexOf(ally);
         }
 
-        // 적에게 준 피해 기록(아군 번호별 합)
-        static void Credit(Enemy foe, int who, double amount)
+        // ── 처치 경험치(2026-12-01 사용자 결정, 막타): 적을 쓰러뜨린 아군(막타, 화상 포함)의 보유 동물이 경험치를 받는다
+        //    (일반 적 killXp 1, 정규·현상금 보스 bossXp). 신수·최대 레벨은 받지 않는다.
+        //    화면에는 "+1exp"가 쓰러진 적 몸에서 떠올라 잡은 아군 쪽으로 날아간다(누가 많이 먹는지 보이게). ──
+        void KillXp(Enemy foe, int amount, DefenseData data)
         {
-            if (who < 0 || amount <= 0) return;
-            foe.hitBy ??= new List<int>();
-            foe.hitDamage ??= new List<double>();
-            int k = foe.hitBy.IndexOf(who);
-            if (k < 0) { foe.hitBy.Add(who); foe.hitDamage.Add(amount); }
-            else foe.hitDamage[k] += amount;
-        }
-
-        // ── 수련(2026-12-01 사용자 결정): 적을 잡으면 그 적에게 피해를 준 아군들이 준 피해 비율만큼 수련치를 나눠 받는다
-        //    (일반 적 trainKill, 정규·현상금 보스 trainBoss). 보유 동물에 쌓여 trainPerXp마다 경험치 1이 된다. 신수·최대 레벨은 받지 않는다. ──
-        void Train(Enemy foe, double points, DefenseData data)
-        {
-            if (foe.hitBy == null || foe.hitDamage == null || points <= 0 || data.trainPerXp <= 0) return;
-            double total = 0;
-            for (int k = 0; k < foe.hitDamage.Count; k++) total += foe.hitDamage[k];
-            if (total <= 0) return;
-            for (int k = 0; k < foe.hitBy.Count && k < foe.hitDamage.Count; k++)
-            {
-                int who = foe.hitBy[k];
-                if (who < 0 || who >= allies.Count) continue;
-                var beast = Find(allies[who].owner);
-                if (beast == null || IsSpecial(beast.species)) continue;
-                var growth = GrowthOf(beast.species, data);
-                if (beast.level >= growth.maxLevel) { beast.train = 0; continue; }
-                beast.train += points * foe.hitDamage[k] / total;
-                int gained = 0, before = beast.level;
-                while (beast.train >= data.trainPerXp && beast.level < growth.maxLevel)
-                {
-                    beast.train -= data.trainPerXp;
-                    GainXp(beast, 1, data);
-                    trainedXp++;
-                    gained++;
-                }
-                // 화면에 "+경험치"(레벨이 오르면 "레벨 업")를 아군 머리 위로 띄운다.
-                if (gained > 0)
-                    Bursts.Add(new Burst { kind = beast.level > before ? "levelup" : "train", x = allies[who].x, y = allies[who].y, amount = gained });
-            }
+            int who = foe.killer;
+            if (amount <= 0 || who < 0 || who >= allies.Count) return;
+            var ally = allies[who];
+            var beast = Find(ally.owner);
+            if (beast == null || IsSpecial(beast.species) || beast.level >= GrowthOf(beast.species, data).maxLevel) return;
+            int before = beast.level;
+            GainXp(beast, amount, data);
+            trainedXp += amount;
+            Bursts.Add(new Burst { kind = "exp", x = foe.x, lane = foe.lane, tx = ally.x, ty = ally.y, amount = amount });
+            if (beast.level > before) Bursts.Add(new Burst { kind = "levelup", x = ally.x, y = ally.y });
         }
 
         public void Advance(DefenseData data, Func<int, int> draw)

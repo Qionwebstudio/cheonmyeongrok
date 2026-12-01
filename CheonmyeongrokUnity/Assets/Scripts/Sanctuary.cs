@@ -177,22 +177,34 @@ namespace Cheonmyeongrok
 
         readonly List<(float at, float x, int lane, string id)> skillFx = new List<(float, float, int, string)>();
 
-        // 수련 알림: 아군 머리 위로 1.2초 동안 떠오르며 사라지는 글자("+경험치 n" 하늘색, "레벨 업!" 금색)
-        readonly List<(float at, float x, float y, string text, bool big)> floatText = new List<(float, float, float, string, bool)>();
+        // ── 떠오르는 글자: "+1exp"(하늘색)는 쓰러진 적 몸에서 톡 튀어 오른 뒤 잡은 아군 머리로 날아가 사라진다(누가 경험치를 먹는지 보이게).
+        //    "레벨 업!"(금색)은 아군 머리 위로 떠오르며 사라진다. ──
+        readonly List<(float at, Vector2 from, Vector2 to, string text, bool big)> floatText = new List<(float, Vector2, Vector2, string, bool)>();
+        static readonly Color ExpTone = new Color32(140, 215, 250, 255);
 
         void DrawFloatText()
         {
             float now = Time.unscaledTime;
             for (int i = floatText.Count - 1; i >= 0; i--)
             {
-                var (at, x, y, text, big) = floatText[i];
-                float t = (now - at) / 1.2f;
+                var (at, from, to, text, big) = floatText[i];
+                float life = big ? 1.2f : .95f, t = (now - at) / life;
                 if (t >= 1) { floatText.RemoveAt(i); continue; }
-                float alpha = t < .7f ? 1 : 1 - (t - .7f) / .3f;
-                var rect = new Rect(x - 70, y - 70 - t * 30, 140, 22);
-                Color tone = big ? Gold : new Color32(140, 215, 250, 255);
-                Label(new Rect(rect.x + 1.5f, rect.y + 1.5f, rect.width, rect.height), text, big ? 16 : 13, new Color(0, 0, 0, .6f * alpha), TextAnchor.MiddleCenter, FontStyle.Bold);
-                Label(rect, text, big ? 16 : 13, new Color(tone.r, tone.g, tone.b, alpha), TextAnchor.MiddleCenter, FontStyle.Bold);
+                Vector2 p;
+                if (big) p = from + new Vector2(0, -70 - t * 30);
+                else
+                {
+                    // 0–35%: 적 몸에서 위로 톡, 35–100%: 아군 머리 쪽으로 날아간다.
+                    var pop = from + new Vector2(0, -18);
+                    p = t < .35f ? Vector2.Lerp(from, pop, Mathf.SmoothStep(0, 1, t / .35f))
+                                 : Vector2.Lerp(pop, to, Mathf.SmoothStep(0, 1, (t - .35f) / .65f));
+                }
+                float alpha = t < .75f ? 1 : 1 - (t - .75f) / .25f;
+                var rect = new Rect(p.x - 50, p.y - 11, 100, 22);
+                Color tone = big ? Gold : ExpTone;
+                int size = big ? 16 : 13;
+                Label(new Rect(rect.x + 1.5f, rect.y + 1.5f, rect.width, rect.height), text, size, new Color(0, 0, 0, .65f * alpha), TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(rect, text, size, new Color(tone.r, tone.g, tone.b, alpha), TextAnchor.MiddleCenter, FontStyle.Bold);
             }
         }
 
@@ -203,9 +215,17 @@ namespace Cheonmyeongrok
             for (int i = 0; i < bursts.Count; i++)
             {
                 var burst = bursts[i];
-                if (burst.kind == "train" || burst.kind == "levelup")
-                    floatText.Add((now, (float)burst.x * area.width, (float)burst.y * area.height,
-                        burst.kind == "levelup" ? "레벨 업!" : $"+경험치 {burst.amount}", burst.kind == "levelup"));
+                if (burst.kind == "exp")
+                {
+                    var body = new Vector2((float)burst.x * area.width, (float)data.LaneCenter(burst.lane) * area.height + Shift(burst.lane) - 20);
+                    var head = new Vector2((float)burst.tx * area.width, (float)burst.ty * area.height - 40);
+                    floatText.Add((now, body, head, $"+{burst.amount}exp", false));
+                }
+                else if (burst.kind == "levelup")
+                {
+                    var head = new Vector2((float)burst.x * area.width, (float)burst.y * area.height);
+                    floatText.Add((now, head, head, "레벨 업!", true));
+                }
                 else skillFx.Add((now, (float)burst.x, burst.lane, burst.kind));
             }
             bursts.Clear();
@@ -1219,9 +1239,6 @@ namespace Cheonmyeongrok
                 int need = run.XpNeed(b, data);
                 if (editable && need > 0)
                     Meter(new Rect(point.x - 16, point.y + Size(b.species, b.tier) * .42f + 2, 32, 4), b.xp / (float)need, new Color(.55f, .75f, .95f));
-                // 그 아래 얇은 하늘색 줄: 수련치(다 차면 경험치 1)
-                if (editable && need > 0 && b.train > 0)
-                    Meter(new Rect(point.x - 16, point.y + Size(b.species, b.tier) * .42f + 7, 32, 2), (float)(b.train / data.trainPerXp), new Color32(140, 215, 250, 255));
             }
             if (held != null)
             {
@@ -1395,7 +1412,7 @@ namespace Cheonmyeongrok
 
             int need = run.XpNeed(b, data);
             // 합치면 레벨을 넘기는 경우: 넘긴 뒤 레벨에서의 경험치까지 보여 준다(예: 경험치 3/6 +9 → Lv14 0/3).
-            // 경험치 줄. 수련치(적 처치로 쌓이는 경험치 조각)는 같은 줄 오른쪽에 하늘색으로 따로 보여 준다.
+            // 경험치 줄
             string xpLine = need > 0 ? $"경험치 {b.xp}/{need}" + Delta(gain) : "최대 레벨" + Delta(gain);
             if (after != null && after.level > b.level)
             {
@@ -1403,8 +1420,6 @@ namespace Cheonmyeongrok
                 xpLine += afterNeed > 0 ? $" <color=#8EE07A>→ Lv{after.level} {after.xp}/{afterNeed}</color>" : $" <color=#8EE07A>→ Lv{after.level} 최대</color>";
             }
             Label(new Rect(x, y + 22, w, 18), xpLine, 11, Paper);
-            if (need > 0 && after == null && !IsSpecial(b.species))
-                Label(new Rect(x, y + 22, w, 18), $"수련 {b.train:0.0}/{data.trainPerXp:0}", 11, new Color32(140, 215, 250, 255), TextAnchor.MiddleRight, FontStyle.Bold);
             StageBar(new Rect(x, y + 42, w, 9), b, after);
 
             StageRange(b, data, out _, out int end, out bool final);
@@ -1597,14 +1612,13 @@ namespace Cheonmyeongrok
             Label(new Rect(x, r.y + 23, w, 20), $"<color=#7FD08A>♥</color> 체력 {Mathf.CeilToInt((float)a.hp)}/{a.maxHp:0}" + Boost(upHealth), 12, Paper);
             Label(new Rect(x, r.y + 42, w - 58, 20), $"<color=#F08070>⚔</color> 공격 {a.attack:0}" + Boost(upAttack), 12, Paper);
             Label(new Rect(r.xMax - 62, r.y + 42, 56, 20), $"<color=#8FB8F0>◈</color> {data.UnitAt(a.species).skill.guard * 100:0}%", 12, Paper, TextAnchor.MiddleRight);
-            // 전투 중에도 보유 동물의 경험치·수련치를 보여 준다(수련으로 바로 오른다).
+            // 전투 중에도 보유 동물의 경험치를 보여 준다(막타 처치 경험치로 바로 오른다).
             var owner = run.Find(a.owner);
             if (owner != null)
             {
                 int need = run.XpNeed(owner, data);
-                string line = need > 0 ? $"Lv {owner.level} · 경험치 {owner.xp}/{need}" : IsSpecial(owner.species) ? "신수 · 수련 없음" : "최대 레벨";
+                string line = need > 0 ? $"Lv {owner.level} · 경험치 {owner.xp}/{need}" : IsSpecial(owner.species) ? "신수" : "최대 레벨";
                 Label(new Rect(x, r.y + 61, w, 18), line, 11, Paper);
-                if (need > 0) Label(new Rect(x, r.y + 61, w, 18), $"수련 {owner.train:0.0}/{data.trainPerXp:0}", 11, new Color32(140, 215, 250, 255), TextAnchor.MiddleRight, FontStyle.Bold);
             }
         }
 
