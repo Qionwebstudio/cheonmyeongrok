@@ -22,6 +22,7 @@
   "specialHealth": [1.6, 3.6, 8.5],
   "fodderXp": [1, 3, 12],
   "fodderRefund": 0.5,
+  "fodderBonus": 5,
   "specialFodderXp": [4, 8, 16],
   "basicGrowth": {"stageStart": [1, 5, 13, 20], "xpPerLevel": [1, 2, 3, 4], "maxLevel": 30, "perLevel": 0.06},
   "specialGrowth": {"stageStart": [1, 5, 9], "xpPerLevel": [1, 2, 4], "maxLevel": 9, "perLevel": 0.04},

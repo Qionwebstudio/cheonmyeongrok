@@ -11,6 +11,8 @@ namespace Cheonmyeongrok
         public double tick, zoneLeft, zoneRight, moveLeft, moveRight, sight, walkSpeed, fodderRefund;
         public double[] tierAttack, tierHealth, specialAttack, specialHealth, laneTop, laneBottom;
         public int[] fodderXp, specialFodderXp, synergy;
+        // fodderBonus: 제물 한 마리를 먹을 때마다 받는 쪽 체력·공격에 영구로 더하는 %(단련, 등급과 상관없이 같은 값)
+        public int fodderBonus;
         public Growth basicGrowth, specialGrowth;
         public UpgradeRule upgrade;
         public Unit[] animals, divine, seasonal, spirits;
@@ -107,7 +109,8 @@ namespace Cheonmyeongrok
         public List<Enemy> enemies = new List<Enemy>();
 
         // 보유 동물. tier는 진화 단계(레벨로 정해짐), xp는 현재 레벨 안의 경험치, x·y는 전장 비율 좌표다.
-        [Serializable] public sealed class Beast { public int id, species, tier, level, xp, lane; public double x, y; }
+        // bonus: 단련(제물을 먹을 때마다 쌓이는 체력·공격 % 보너스, 진화해도 유지). 예전 저장은 0.
+        [Serializable] public sealed class Beast { public int id, species, tier, level, xp, lane, bonus; public double x, y; }
 
         // 전투 중 개체. 전투를 시작할 때 보유 동물로부터 만든다. strike·tx·ty는 공격 연출용, dealt·taken은 이번 라운드 통계(준·받은 피해).
         [Serializable] public sealed class Ally
@@ -513,6 +516,7 @@ namespace Cheonmyeongrok
             int gain = FeedGain(target, fodder, data);
             beasts.Remove(fodder);
             GainXp(target, gain, data);
+            target.bonus += data.fodderBonus;
             return true;
         }
 
@@ -559,7 +563,7 @@ namespace Cheonmyeongrok
         {
             gain = FeedGain(target, fodder, data);
             var after = new Beast { id = target.id, species = target.species, tier = target.tier, level = target.level,
-                xp = target.xp, lane = target.lane, x = target.x, y = target.y };
+                xp = target.xp, lane = target.lane, x = target.x, y = target.y, bonus = target.bonus + data.fodderBonus };
             GainXp(after, gain, data);
             // 제물이 빠진 뒤의 오행 시너지로 계산한다.
             int index = beasts.IndexOf(fodder);
@@ -638,10 +642,13 @@ namespace Cheonmyeongrok
             }
         }
 
-        // ── 능력치: 단계 배율 × (1 + 단계 안 레벨 × 레벨당 증가율) × (1 + (수집 버프 + 오행 시너지 + 업그레이드)/100) ──
+        // ── 능력치: 단계 배율 × (1 + 단계 안 레벨 × 레벨당 증가율) × (1 + (수집 버프 + 오행 시너지 + 업그레이드)/100) × (1 + 단련/100) ──
         public void StatsOf(Beast beast, DefenseData data, out int health, out int attack, out double guard)
         {
             Stats(beast.species, beast.tier, beast.level, true, data, out health, out attack);
+            // 단련: 제물을 먹을 때마다 쌓인 영구 보너스
+            health = Round(health * (1 + beast.bonus / 100d));
+            attack = Round(attack * (1 + beast.bonus / 100d));
             guard = data.UnitAt(beast.species).skill.guard;
         }
 
