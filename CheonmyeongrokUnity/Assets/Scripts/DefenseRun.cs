@@ -35,6 +35,10 @@ namespace Cheonmyeongrok
             public string name, desc;
             public double slow, push, burn, splash, pierce, crit, guard, haste, gather, chill;
             public int quicken, ward;
+            // 얼음 가시(등급 스킬): spikesTier 등급 이상이면 강화 공격 차례마다 대상 앞 땅에서 가시가 솟아
+            // 같은 줄에서 대상부터 앞쪽 spikesReach까지의 적 모두에게 공격력 × spikes 피해, spikesSlow 감속(spikesFreeze초)
+            public double spikes, spikesReach, spikesSlow, spikesFreeze;
+            public int spikesTier;
         }
         [Serializable] public sealed class EnemyType { public string name; public int hp, attack, breach, soul; public double period, speed; }
         [Serializable] public sealed class EnemyTypes { public EnemyType wisp, imp, boar, warden, bounty; }
@@ -975,12 +979,30 @@ namespace Cheonmyeongrok
             if (skill.slow > 0) { target.slow = Math.Max(target.slow, skill.slow); target.slowLeft = 1.5; }
             if (skill.push > 0 && target.type != "bounty") target.x = Math.Min(.96, target.x + skill.push);
             if (skill.burn > 0) { target.burn = Math.Max(target.burn, damage * skill.burn); target.burnLeft = 1.6; target.burnOwner = allies.IndexOf(ally); }
+            // 얼음 가시(쥐왕부터): 강화 공격 차례에 대상 바로 앞 땅에서 가시가 줄지어 솟아 그 줄의 적을 꿰뚫고 얼린다.
+            if (skill.spikes > 0 && ally.tier >= skill.spikesTier && ally.casts % ally.cycle == 0)
+            {
+                double from = target.x - .02, to = target.x + skill.spikesReach;
+                int spike = Math.Max(1, Round(ally.attack * skill.spikes));
+                foreach (var foe in foes.Where(e => e.lane == target.lane && e.x >= from && e.x <= to))
+                {
+                    Hurt(ally, foe, spike);
+                    foe.slow = Math.Max(foe.slow, skill.spikesSlow);
+                    foe.slowLeft = Math.Max(foe.slowLeft, skill.spikesFreeze);
+                }
+                Bursts.Add(new Burst { kind = "ice-spikes", x = from, lane = target.lane });
+            }
             double spread = skill.pierce > 0 ? skill.pierce : skill.splash;
             if (spread <= 0) return;
             foreach (var foe in foes.Where(e => e != target && (skill.pierce > 0 ? e.x >= target.x - .01 : Math.Abs(e.x - target.x) < .24))
                          .OrderBy(e => Math.Abs(e.x - target.x)).Take(ally.species >= 12 ? 2 : 1))
                 Hurt(ally, foe, Math.Max(1, Round(damage * spread)));
         }
+
+        // 화면 연출용 스킬 발동 기록(저장하지 않음). 화면이 그릴 때 가져가고 비운다. x는 연출 기준점(가시가 시작하는 땅), lane은 줄.
+        public sealed class Burst { public string kind; public double x; public int lane; }
+        [NonSerialized] List<Burst> bursts;
+        public List<Burst> Bursts => bursts ??= new List<Burst>();
 
         // 피해를 주고 실제로 깎인 만큼(남은 체력을 넘지 않게) 통계에 더한다.
         static void Hurt(Ally ally, Enemy foe, double damage)

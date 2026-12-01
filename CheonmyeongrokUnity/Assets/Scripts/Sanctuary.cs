@@ -146,6 +146,38 @@ namespace Cheonmyeongrok
             if (run.FortunePending) DrawFortune();
         }
 
+        // ── 스킬 연출: 얼음 가시(쥐왕). 그림은 pixelfx 시트 Art/effects/ice-spikes.png(1848×1456, 7열, 한 칸 264×112, 91칸, 30fps, 반복 없음,
+        //    기준점 (24, 96) = 가시가 시작하는 땅). 규칙이 남긴 Burst를 가져와 기준점을 대상 앞 땅에 두고 한 번 재생한다. ──
+        const int SpikeColumns = 7, SpikeFrames = 91, SpikeFps = 30;
+        // 시트 원래 크기로 UV를 잡는다(Unity가 2의 거듭제곱 크기로 늘려 가져와도 비율은 같다).
+        const float SpikeW = 264, SpikeH = 112, SpikeSheetW = 1848, SpikeSheetH = 1456, SpikePivotX = 24, SpikePivotY = 96, SpikeScale = .8f;
+        readonly List<(float at, float x, int lane)> spikeFx = new List<(float, float, int)>();
+
+        void DrawSkillFx(Rect area)
+        {
+            float now = Time.unscaledTime;
+            var bursts = run.Bursts;
+            for (int i = 0; i < bursts.Count; i++)
+                if (bursts[i].kind == "ice-spikes") spikeFx.Add((now, (float)bursts[i].x, bursts[i].lane));
+            bursts.Clear();
+            if (spikeFx.Count == 0) return;
+            var sheet = Load("effects/ice-spikes");
+            for (int i = spikeFx.Count - 1; i >= 0; i--)
+            {
+                var (at, x, lane) = spikeFx[i];
+                int frame = (int)((now - at) * SpikeFps);
+                if (frame >= SpikeFrames) { spikeFx.RemoveAt(i); continue; }
+                if (sheet == null || Event.current.type != EventType.Repaint) continue;
+                // 시트 좌표(왼쪽 위 기준) → UV(왼쪽 아래 기준)
+                int col = frame % SpikeColumns, row = frame / SpikeColumns;
+                var uv = new Rect(col * SpikeW / SpikeSheetW, 1 - (row + 1) * SpikeH / SpikeSheetH, SpikeW / SpikeSheetW, SpikeH / SpikeSheetH);
+                // 기준점(가시가 시작하는 땅)을 적 발밑 높이에 맞춘다.
+                float groundX = x * area.width, groundY = (float)data.LaneCenter(lane) * area.height + Shift(lane) + 30;
+                var rect = new Rect(groundX - SpikePivotX * SpikeScale, groundY - SpikePivotY * SpikeScale, SpikeW * SpikeScale, SpikeH * SpikeScale);
+                GUI.DrawTextureWithTexCoords(rect, sheet, uv, true);
+            }
+        }
+
         // ── 대운: 10라운드마다 화면 가득 '대운' 글자가 뜨고, 잠시 뒤 화면을 다 덮는 카드 3장 중 하나를 고른다. ──
         const float BossSize = 340;
         const float FortuneSplash = 1.8f, FortuneReadyAt = 2.3f;
@@ -545,6 +577,7 @@ namespace Cheonmyeongrok
                     Meter(new Rect(x - bar / 2, box.yMax + 2, bar, enemy.lane == Center ? 7 : 5), (float)(enemy.hp / enemy.maxHp),
                         enemy.type == "bounty" ? Gold : new Color(.91f, .34f, .28f));
                 }
+                DrawSkillFx(area);
                 // 전투 중에도 마우스를 올린 아군의 능력치를 보여준다(체력은 현재값).
                 var mouse = Event.current.mousePosition;
                 var aimed = run.allies.OrderByDescending(a => a.y).FirstOrDefault(a =>

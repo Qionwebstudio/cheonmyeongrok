@@ -29,7 +29,7 @@
   "elementUpgrade": {"cost": 2, "step": 1, "attack": 25, "health": 25},
   "synergy": [0, 0, 8, 14],
   "animals": [
-    {"id": "rat","name": "별매듭","role": "원거리","range": 0.3,"hp": 62,"attack": 13,"period": 0.75,"skill": {"name": "별물방울","desc": "별빛 물방울로 적의 이동을 잠시 늦춘다.","slow": 0.3}},
+    {"id": "rat","name": "별매듭","role": "원거리","range": 0.3,"hp": 62,"attack": 13,"period": 0.75,"skill": {"name": "별물방울","desc": "별빛 물방울로 적의 이동을 잠시 늦춘다. 왕부터는 4번째 공격마다 얼음 가시가 솟아 그 줄의 적을 꿰뚫고 얼린다.","slow": 0.3,"spikes": 1.5,"spikesReach": 0.14,"spikesSlow": 0.6,"spikesFreeze": 2,"spikesTier": 2}},
     {"id": "ox","name": "종울림","role": "근거리","range": 0.07,"hp": 160,"attack": 9,"period": 1.2,"skill": {"name": "바위뿔","desc": "돌뿔로 적을 밀어내고 받는 피해를 줄인다.","push": 0.017,"guard": 0.16}},
     {"id": "tiger","name": "솔범","role": "근거리","range": 0.07,"hp": 150,"attack": 12,"period": 1.1,"skill": {"name": "솔잎 발톱","desc": "초록 솔잎 세 줄기로 옆의 적까지 벤다.","splash": 0.32}},
     {"id": "rabbit","name": "꽃귀","role": "원거리","range": 0.3,"hp": 60,"attack": 13,"period": 0.7,"skill": {"name": "매화잎 쌍타","desc": "꽃잎을 날려 강화 공격을 강하게 맞힌다.","crit": 0.35}},
