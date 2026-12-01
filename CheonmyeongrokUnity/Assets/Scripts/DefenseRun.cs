@@ -64,7 +64,7 @@ namespace Cheonmyeongrok
         public static readonly int[][] Trios = { new[] { 11, 3, 7 }, new[] { 2, 6, 10 }, new[] { 5, 9, 1 }, new[] { 8, 0, 4 } };
         // 방합(전통 조합) → 게임에서는 계절 동물 소환: 寅卯辰 봄, 巳午未 여름, 申酉戌 가을, 亥子丑 겨울 (종 16–19)
         public static readonly int[][] Seasons = { new[] { 2, 3, 4 }, new[] { 5, 6, 7 }, new[] { 8, 9, 10 }, new[] { 11, 0, 1 } };
-        // 토 영물 도깨비 = 왕 개 + 성체 소 + 성체 원숭이 + 정수
+        // 토 영물 도깨비(종 20): 조합식은 지웠다. 예전 저장에 남은 도깨비는 그대로 싸운다.
         public const int Dokkaebi = 20, Dog = 10, Ox = 1, Monkey = 8;
         public const int Center = 2;
         static readonly int[] LanePattern = { 0, 1, 1, 0, 0 };
@@ -328,7 +328,7 @@ namespace Cheonmyeongrok
         //    지지 조합(삼합·방합)은 전통에서 가져왔고, 신수 조합과 효과는 게임이 만든 것이다. ──
         public const int LeaderTier = 2, MemberTier = 1;
 
-        // ── 조합식: 결과 = 베이스 + 재료(+ 정수). 신수 8종(대장 왕 + 성체 2)과 토 도깨비(왕 개 + 성체 소 + 성체 원숭이 + 정수).
+        // ── 조합식: 결과 = 베이스 + 재료(+ 정수). 지금은 신수 8종(대장 왕 + 성체 2)만 있다(토 도깨비 조합식은 2026-12-01 사용자 결정으로 지움).
         //    species[0]·tiers[0]이 베이스, 나머지가 재료다. 화면의 조합표와 정보창 아래 재료 줄이 이 표를 그린다. ──
         public sealed class Recipe { public int result; public int[] species, tiers; public bool essence; }
 
@@ -341,7 +341,6 @@ namespace Cheonmyeongrok
                 list.Add(new Recipe { result = 12 + i, species = new[] { Trios[i][1], Trios[i][0], Trios[i][2] }, tiers = new[] { LeaderTier, MemberTier, MemberTier } });
             for (int i = 0; i < 4; i++)
                 list.Add(new Recipe { result = 16 + i, species = new[] { Seasons[i][0], Seasons[i][1], Seasons[i][2] }, tiers = new[] { LeaderTier, MemberTier, MemberTier } });
-            list.Add(new Recipe { result = Dokkaebi, species = new[] { Dog, Ox, Monkey }, tiers = new[] { 2, 1, 1 }, essence = true });
             return list.ToArray();
         }
 
@@ -368,7 +367,7 @@ namespace Cheonmyeongrok
             recipe != null && Editable && essence >= EssenceOf(recipe, data) && Gather(recipe, baseBeast).All(b => b != null);
 
         // 베이스가 결과로 바뀌고(자리·진영 유지) 재료는 사라진다. 신수는 단계 없는 개체(tier 2·Lv9),
-        // 도깨비는 베이스(왕 개)의 등급·레벨을 물려받는다.
+        // 신수가 아닌 결과는 베이스의 등급·레벨을 물려받는다.
         public bool Make(Recipe recipe, int baseId, DefenseData data)
         {
             var baseBeast = baseId >= 0 ? Find(baseId) : null;

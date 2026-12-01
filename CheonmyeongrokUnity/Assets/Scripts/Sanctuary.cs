@@ -561,7 +561,7 @@ namespace Cheonmyeongrok
             DrawCombos(area);
         }
 
-        // ── 조합표(히랜디식): 전장 왼쪽 위 버튼으로 열고 닫는다. 탭(삼합·방합·영물)마다 [결과] = [베이스] + [재료]… 줄, 보유한 칸은 밝게 ──
+        // ── 조합표(히랜디식): 전장 왼쪽 위 버튼으로 열고 닫는다. 탭(삼합·방합)마다 [결과] = [베이스] + [재료]… 줄, 보유한 칸은 밝게 ──
         // 지지 조합(삼합·방합)은 전통에서 가져오고, 소환 결과는 게임이 정한 것이다.
         bool showCombos;
 
@@ -616,7 +616,7 @@ namespace Cheonmyeongrok
             Label(new Rect(x, y, w, 26), "필드 · 밝은 칸 = 보유", 11, Muted, TextAnchor.MiddleRight);
             y += 30;
 
-            // 탭: 삼합(사신) · 방합(계절 동물) · 영물
+            // 탭: 삼합(사신) · 방합(계절 동물)
             float tw = (w - 8) / ComboTabs.Length;
             for (int k = 0; k < ComboTabs.Length; k++)
             {
@@ -659,11 +659,11 @@ namespace Cheonmyeongrok
             Label(new Rect(x, y + 24, w, 20), $"오행 시너지 · 같은 오행 다른 종 2종 +{synergy[Mathf.Min(2, synergy.Length - 1)]}% · 3종 +{synergy[synergy.Length - 1]}%", 11, Paper);
         }
 
-        static readonly string[] ComboTabs = { "삼합 · 사신", "방합 · 계절", "영물" };
+        static readonly string[] ComboTabs = { "삼합 · 사신", "방합 · 계절" };
         int comboTab;
 
-        // 탭별 조합식: 0 삼합 4종, 1 방합 4종, 2 영물(도깨비)
-        static IEnumerable<Recipe> ComboTabRecipes(int tab) => Recipes.Where(rc => tab == 0 ? rc.result >= 12 && rc.result < 16 : tab == 1 ? rc.result >= 16 && rc.result < 20 : rc.result >= 20);
+        // 탭별 조합식: 0 삼합 4종, 1 방합 4종
+        static IEnumerable<Recipe> ComboTabRecipes(int tab) => Recipes.Where(rc => tab == 0 ? rc.result >= 12 && rc.result < 16 : rc.result >= 16 && rc.result < 20);
 
         // ── 소환 오행 룰렛: 전장 오른쪽 아래. 위쪽부터 시계 방향으로 목화토금수 칸을 두고,
         //    칸의 넓이가 지금까지 소환한 비율과 같다. 비율이 바뀌면 구분선이 부드럽게 움직여 넓이가 늘고 준다.
@@ -1270,7 +1270,7 @@ namespace Cheonmyeongrok
             int gain = 0, toHealth = health, toAttack = attack;
             if (fodder != null) after = run.FeedPreview(b, fodder, data, out gain, out toHealth, out toAttack);
 
-            // 누른 동물이 베이스인 조합식(신수의 대장, 토 도깨비의 개)이 있으면 정보창 바로 아래에 조합식 줄을 붙인다.
+            // 누른 동물이 베이스인 조합식(신수의 대장)이 있으면 정보창 바로 아래에 조합식 줄을 붙인다.
             // 등급이 아직 모자라도 보여 주고(베이스 칸이 어둡다), 모두 모이면 줄이 빛나며 눌러서 조합한다.
             var recipe = fodder == null && run.Editable ? RecipeOf(b.species) : null;
             var r = CardRect(At(b, area), Size(b.species, b.tier), h + (recipe != null ? RecipeHeight + 4 : 0), area);
