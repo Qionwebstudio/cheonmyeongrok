@@ -328,48 +328,62 @@ namespace Cheonmyeongrok
         //    지지 조합(삼합·방합)은 전통에서 가져왔고, 신수 조합과 효과는 게임이 만든 것이다. ──
         public const int LeaderTier = 2, MemberTier = 1;
 
-        // 그 동물이 대장인 신수의 재료 세 지지(대장이 첫째). 대장이 아니면 null.
-        public static int[] DivineGroup(int species, out int divine)
+        // ── 조합식: 결과 = 베이스 + 재료(+ 정수). 신수 8종(대장 왕 + 성체 2)과 토 도깨비(왕 개 + 성체 소 + 성체 원숭이 + 정수).
+        //    species[0]·tiers[0]이 베이스, 나머지가 재료다. 화면의 조합표와 정보창 아래 재료 줄이 이 표를 그린다. ──
+        public sealed class Recipe { public int result; public int[] species, tiers; public bool essence; }
+
+        public static readonly Recipe[] Recipes = BuildRecipes();
+
+        static Recipe[] BuildRecipes()
         {
+            var list = new List<Recipe>();
             for (int i = 0; i < 4; i++)
+                list.Add(new Recipe { result = 12 + i, species = new[] { Trios[i][1], Trios[i][0], Trios[i][2] }, tiers = new[] { LeaderTier, MemberTier, MemberTier } });
+            for (int i = 0; i < 4; i++)
+                list.Add(new Recipe { result = 16 + i, species = new[] { Seasons[i][0], Seasons[i][1], Seasons[i][2] }, tiers = new[] { LeaderTier, MemberTier, MemberTier } });
+            list.Add(new Recipe { result = Dokkaebi, species = new[] { Dog, Ox, Monkey }, tiers = new[] { 2, 1, 1 }, essence = true });
+            return list.ToArray();
+        }
+
+        // 그 종이 베이스인 조합식(없으면 null)
+        public static Recipe RecipeOf(int species) => Recipes.FirstOrDefault(r => r.species[0] == species);
+        public static bool IsLeader(int species) => RecipeOf(species) != null && IsSpecial(RecipeOf(species).result);
+        public static int EssenceOf(Recipe recipe, DefenseData data) => recipe.essence ? data.fuseEssence : 0;
+
+        // 칸마다 쓸 동물(없으면 null). 베이스는 baseBeast(등급이 모자라면 null, baseBeast가 null이면 그 종의 가장 높은 등급),
+        // 재료는 tier 이상인 동물 중 가장 낮은 등급·레벨부터 쓴다.
+        public Beast[] Gather(Recipe recipe, Beast baseBeast)
+        {
+            var got = new Beast[recipe.species.Length];
+            got[0] = baseBeast != null
+                ? (baseBeast.species == recipe.species[0] && baseBeast.tier >= recipe.tiers[0] ? baseBeast : null)
+                : beasts.Where(b => b.species == recipe.species[0] && b.tier >= recipe.tiers[0]).OrderByDescending(b => b.tier).FirstOrDefault();
+            for (int k = 1; k < got.Length; k++)
+                got[k] = beasts.Where(b => b != baseBeast && Array.IndexOf(got, b) < 0 && b.species == recipe.species[k] && b.tier >= recipe.tiers[k])
+                    .OrderBy(b => b.tier).ThenBy(b => b.level).FirstOrDefault();
+            return got;
+        }
+
+        public bool CanMake(Recipe recipe, Beast baseBeast, DefenseData data) =>
+            recipe != null && Editable && essence >= EssenceOf(recipe, data) && Gather(recipe, baseBeast).All(b => b != null);
+
+        // 베이스가 결과로 바뀌고(자리·진영 유지) 재료는 사라진다. 신수는 단계 없는 개체(tier 2·Lv9),
+        // 도깨비는 베이스(왕 개)의 등급·레벨을 물려받는다.
+        public bool Make(Recipe recipe, int baseId, DefenseData data)
+        {
+            var baseBeast = baseId >= 0 ? Find(baseId) : null;
+            if (!CanMake(recipe, baseBeast, data)) return false;
+            var got = Gather(recipe, baseBeast);
+            for (int k = 1; k < got.Length; k++) beasts.Remove(got[k]);
+            var made = got[0];
+            essence -= EssenceOf(recipe, data);
+            made.species = recipe.result;
+            made.xp = 0;
+            if (IsSpecial(recipe.result))
             {
-                if (Trios[i][1] == species) { divine = 12 + i; return new[] { Trios[i][1], Trios[i][0], Trios[i][2] }; }
-                if (Seasons[i][0] == species) { divine = 16 + i; return new[] { Seasons[i][0], Seasons[i][1], Seasons[i][2] }; }
+                made.tier = DivineTier;
+                made.level = data.specialGrowth.stageStart[DivineTier];
             }
-            divine = -1;
-            return null;
-        }
-
-        public static bool IsLeader(int species) => DivineGroup(species, out _) != null;
-
-        // 재료 고르기: 그 종에서 tier 이상인 동물 중 가장 낮은 등급(같으면 낮은 레벨)
-        Beast Material(int species, int tier, Beast except) =>
-            beasts.Where(b => b != except && b.species == species && b.tier >= tier).OrderBy(b => b.tier).ThenBy(b => b.level).FirstOrDefault();
-
-        // 대장 동물로 신수를 만들 수 있는지. 재료 두 마리(없으면 null)를 함께 돌려준다.
-        public bool CanCombine(Beast leader, out Beast first, out Beast second)
-        {
-            first = second = null;
-            if (leader == null || !Editable || leader.tier < LeaderTier) return false;
-            var group = DivineGroup(leader.species, out _);
-            if (group == null) return false;
-            first = Material(group[1], MemberTier, leader);
-            second = Material(group[2], MemberTier, leader);
-            return first != null && second != null;
-        }
-
-        // 대장 동물이 신수가 되고(자리·진영 유지), 재료 두 마리는 사라진다.
-        public bool Combine(int leaderId, DefenseData data)
-        {
-            var leader = Find(leaderId);
-            if (!CanCombine(leader, out var first, out var second)) return false;
-            DivineGroup(leader.species, out int divine);
-            beasts.Remove(first);
-            beasts.Remove(second);
-            leader.species = divine;
-            leader.tier = DivineTier;
-            leader.level = data.specialGrowth.stageStart[DivineTier];
-            leader.xp = 0;
             return true;
         }
 
@@ -669,23 +683,6 @@ namespace Cheonmyeongrok
             return true;
         }
 
-        public bool CanFuse(DefenseData data) => Editable && essence >= data.fuseEssence &&
-            beasts.Any(b => b.species == Dog && b.tier >= 2) && beasts.Any(b => b.species == Ox && b.tier >= 1) &&
-            beasts.Any(b => b.species == Monkey && b.tier >= 1);
-
-        // 가장 낮은 등급의 재료를 쓴다. 왕 개가 도깨비로 바뀌고 등급과 자리를 물려받는다.
-        public bool Fuse(DefenseData data)
-        {
-            if (!CanFuse(data)) return false;
-            Beast Pick(int species, int tier) => beasts.Where(b => b.species == species && b.tier >= tier).OrderBy(b => b.tier).First();
-            var dog = Pick(Dog, 2);
-            beasts.Remove(Pick(Ox, 1));
-            beasts.Remove(Pick(Monkey, 1));
-            dog.species = Dokkaebi;
-            dog.xp = 0;
-            essence -= data.fuseEssence;
-            return true;
-        }
 
         // 현상금 보스: 보스마다 따로 쿨타임을 센다. 보스 k에 도전한 라운드 + cooldowns[k]부터 그 보스에 다시 도전할 수 있다.
         // 다른 보스는 각자 준비되었으면 언제든 도전할 수 있다(한 라운드에 하나).

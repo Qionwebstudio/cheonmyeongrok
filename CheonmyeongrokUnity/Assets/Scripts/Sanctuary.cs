@@ -561,12 +561,12 @@ namespace Cheonmyeongrok
             DrawCombos(area);
         }
 
-        // ── 조합표: 전장 왼쪽 위 버튼으로 열고 닫는다. 삼합·방합·합 소환 단계·영물·오행 시너지 ──
+        // ── 조합표(히랜디식): 전장 왼쪽 위 버튼으로 열고 닫는다. 탭(삼합·방합·영물)마다 [결과] = [베이스] + [재료]… 줄, 보유한 칸은 밝게 ──
         // 지지 조합(삼합·방합)은 전통에서 가져오고, 소환 결과는 게임이 정한 것이다.
         bool showCombos;
 
         Rect CombosButton(Rect area) => new Rect(area.x + 10, area.y + 8, 44, 40);
-        Rect CombosPanel(Rect area) => new Rect(area.x + 10, area.y + 56, 372, 404);
+        Rect CombosPanel(Rect area) => new Rect(area.x + 10, area.y + 56, 372, 430);
         // 도감: 조합표 버튼 바로 오른쪽, 같은 크기의 아이콘(펼친 책)
         Rect CodexButton(Rect area) => new Rect(area.x + 10 + 44 + 8, area.y + 8, 44, 40);
 
@@ -613,49 +613,57 @@ namespace Cheonmyeongrok
             Outline(panel, new Color(.92f, .79f, .51f, .45f), 1.5f, 10);
             float x = panel.x + 14, w = panel.width - 28, y = panel.y + 6;
             Label(new Rect(x, y, w, 26), "조합표", 15, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(x, y, w, 26), "필드 · ★왕 + 성체 2", 12, Muted, TextAnchor.MiddleRight);
+            Label(new Rect(x, y, w, 26), "필드 · 밝은 칸 = 보유", 11, Muted, TextAnchor.MiddleRight);
             y += 30;
 
-            // ★ = 대장(삼합은 가운데, 방합은 계절을 여는 동물)
-            y = ComboSection(x, y, w, "◎ 삼합 → 사신", TrioTone, Trios, 12, 1);
-            y = ComboSection(x, y + 4, w, "◎ 방합 → 계절 동물", SeasonTone, Seasons, 16, 0);
-
-            y += 4;
-            Block(new Rect(x, y, w, 1), new Color(1, 1, 1, .12f));
-            y += 6;
-            Label(new Rect(x, y, w, 20), "소환 · 같은 동물 공명 수", 12, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(x, y + 20, w, 20), "1 새끼 · 2 성체 · 3 왕 · 4 영수", 12, Paper);
-            y += 46;
-            Label(new Rect(x, y, w, 20), "영물 합성", 12, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(x, y + 20, w, 20),
-                $"<color=#{ColorUtility.ToHtmlStringRGB(Tones[2])}>{data.UnitAt(Dokkaebi).name}</color> = 왕 개 + 성체 소 + 성체 원숭이 + 정수 {data.fuseEssence}", 12, Paper);
-            y += 46;
-            Label(new Rect(x, y, w, 20), "오행 편성 시너지 · 같은 오행 다른 종", 12, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            int[] synergy = data.synergy;
-            Label(new Rect(x, y + 20, w, 20), $"2종 공격 +{synergy[Mathf.Min(2, synergy.Length - 1)]}%   ·   3종 이상 +{synergy[synergy.Length - 1]}%", 12, Paper);
-        }
-
-        // 조합 4줄: 한자 지지 · 동물 이름 → 결과 유닛(그 오행 색). leader번째 지지(대장)에 ★
-        float ComboSection(float x, float y, float w, string title, Color tone, int[][] groups, int first, int leader)
-        {
-            Label(new Rect(x, y, w, 20), title, 13, tone, TextAnchor.MiddleLeft, FontStyle.Bold);
-            y += 22;
-            for (int i = 0; i < groups.Length; i++)
+            // 탭: 삼합(사신) · 방합(계절 동물) · 영물
+            float tw = (w - 8) / ComboTabs.Length;
+            for (int k = 0; k < ComboTabs.Length; k++)
             {
-                var group = groups[i];
-                var unit = data.UnitAt(first + i);
-                var row = new Rect(x, y, w, 24);
-                Fill(row, new Color(1, 1, 1, i % 2 == 0 ? .05f : .02f), 5);
-                string Star(int k) => k == leader ? "<color=#E9C982>★</color>" : "";
-                Label(new Rect(row.x + 4, row.y, 70, row.height), $"{Star(0)}{Branches[group[0]]}{Star(1)}{Branches[group[1]]}{Branches[group[2]]}", 14, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
-                Label(new Rect(row.x + 72, row.y, 150, row.height), $"{Star(0)}{AnimalNames[group[0]]}·{Star(1)}{AnimalNames[group[1]]}·{AnimalNames[group[2]]}", 12, Muted);
-                var mark = new Rect(row.xMax - 128, row.y + 6, 12, 12);
-                Fill(mark, Tones[data.ElementOf(first + i)], 3);
-                Label(new Rect(row.xMax - 112, row.y, 108, row.height), $"→ {unit.name}", 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-                y += 26;
+                var tab = new Rect(x + k * (tw + 4), y, tw, 30);
+                bool on = comboTab == k, overTab = Hover(tab);
+                bool anyReady = ComboTabRecipes(k).Any(rc => run.CanMake(rc, null, data));
+                Fill(tab, on ? new Color32(70, 56, 30, 255) : overTab ? new Color32(40, 46, 56, 255) : new Color32(22, 26, 34, 255), 7);
+                Outline(tab, on ? Gold : new Color(.92f, .79f, .51f, .3f), on ? 2 : 1, 7);
+                Label(tab, ComboTabs[k], 13, on ? Gold : Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+                // 그 탭에 지금 조합할 수 있는 것이 있으면 금색 점
+                if (anyReady) Fill(new Rect(tab.xMax - 11, tab.y + 4, 7, 7), new Color(Gold.r, Gold.g, Gold.b, .6f + .4f * Mathf.Sin(Time.unscaledTime * 5)), 4);
+                if (Hit(tab)) comboTab = k;
             }
-            return y;
+            y += 36;
+
+            // 열 제목: 결과 | 베이스 | 재료
+            float slot = SlotSize + SlotSymbol;
+            Label(new Rect(x + RecipePad, y, SlotSize, 18), "결과", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(x + RecipePad + slot, y, SlotSize, 18), "베이스", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(x + RecipePad + slot * 2, y, slot * 2 + SlotSize, 18), "재료", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            y += 20;
+
+            foreach (var recipe in ComboTabRecipes(comboTab))
+            {
+                var row = new Rect(x, y, RecipeWidth(recipe), RecipeHeight);
+                if (RecipeRow(row, recipe, null, true))
+                {
+                    Save();
+                    selected = -1;
+                    Notify($"{Name(recipe.result)} 조합", false);
+                }
+                y += RecipeHeight + 6;
+            }
+
+            // 아래: 소환 규칙·오행 시너지 한 줄씩
+            y = panel.yMax - 50;
+            Block(new Rect(x, y, w, 1), new Color(1, 1, 1, .12f));
+            Label(new Rect(x, y + 4, w, 20), "소환 · 같은 동물 공명 1 새끼 · 2 성체 · 3 왕 · 4 영수", 11, Paper);
+            int[] synergy = data.synergy;
+            Label(new Rect(x, y + 24, w, 20), $"오행 시너지 · 같은 오행 다른 종 2종 +{synergy[Mathf.Min(2, synergy.Length - 1)]}% · 3종 +{synergy[synergy.Length - 1]}%", 11, Paper);
         }
+
+        static readonly string[] ComboTabs = { "삼합 · 사신", "방합 · 계절", "영물" };
+        int comboTab;
+
+        // 탭별 조합식: 0 삼합 4종, 1 방합 4종, 2 영물(도깨비)
+        static IEnumerable<Recipe> ComboTabRecipes(int tab) => Recipes.Where(rc => tab == 0 ? rc.result >= 12 && rc.result < 16 : tab == 1 ? rc.result >= 16 && rc.result < 20 : rc.result >= 20);
 
         // ── 소환 오행 룰렛: 전장 오른쪽 아래. 위쪽부터 시계 방향으로 목화토금수 칸을 두고,
         //    칸의 넓이가 지금까지 소환한 비율과 같다. 비율이 바뀌면 구분선이 부드럽게 움직여 넓이가 늘고 준다.
@@ -1018,7 +1026,7 @@ namespace Cheonmyeongrok
         bool OverStats(Vector2 mouse, Rect area)
         {
             var screen = mouse + area.position;
-            return StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
+            return recipeStrip.Contains(mouse) || StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
                 || CombosButton(area).Contains(screen) || showCombos && CombosPanel(area).Contains(screen)
                 || CodexButton(area).Contains(screen) || SynergyButton(area).Contains(screen) || showSynergy && SynergyRect(area).Contains(screen)
                 || WheelRect(area).Contains(screen) || OverInterface(screen);
@@ -1128,6 +1136,7 @@ namespace Cheonmyeongrok
             if (confirming) { card = pendingOn; feeder = run.Find(pendingFodder); }
             else if (held != null) { if (hover >= 0 && hoverOk) { card = run.Find(hover); feeder = held; } }
             else card = run.Find(pointed >= 0 ? pointed : selected);
+            recipeStrip = new Rect();
             if (card != null) BeastCard(card, feeder, area);
             // 합성 확인 창: 위 '합성', 아래 '취소'
             if (confirming)
@@ -1261,14 +1270,22 @@ namespace Cheonmyeongrok
             int gain = 0, toHealth = health, toAttack = attack;
             if (fodder != null) after = run.FeedPreview(b, fodder, data, out gain, out toHealth, out toAttack);
 
-            // 왕 개(영수 포함)는 정보창 아래에 영물(토 도깨비) 합성 재료 줄을 붙인다.
-            bool fuse = fodder == null && run.Editable && b.species == Dog && b.tier >= 2;
-            // 대장 동물 왕 이상은 정보창 아래에 신수 조합 재료 줄([★대장] + [성체] + [성체] → 合)을 붙인다.
-            bool combine = fodder == null && run.Editable && b.tier >= LeaderTier && IsLeader(b.species);
-            bool strip = fuse || combine;
-            var r = CardRect(At(b, area), Size(b.species, b.tier), h + (strip ? FuseStripHeight + 4 : 0), area);
-            if (fuse) FuseStrip(new Rect(r.x, r.y + h + 4, r.width, FuseStripHeight));
-            if (combine) CombineStrip(new Rect(r.x, r.y + h + 4, r.width, FuseStripHeight), b);
+            // 누른 동물이 베이스인 조합식(신수의 대장, 토 도깨비의 개)이 있으면 정보창 바로 아래에 조합식 줄을 붙인다.
+            // 등급이 아직 모자라도 보여 주고(베이스 칸이 어둡다), 모두 모이면 줄이 빛나며 눌러서 조합한다.
+            var recipe = fodder == null && run.Editable ? RecipeOf(b.species) : null;
+            var r = CardRect(At(b, area), Size(b.species, b.tier), h + (recipe != null ? RecipeHeight + 4 : 0), area);
+            if (recipe != null)
+            {
+                float rw = RecipeWidth(recipe);
+                recipeStrip = new Rect(Mathf.Clamp(r.x + (r.width - rw) / 2, 4, area.width - rw - 4), r.y + h + 4, rw, RecipeHeight);
+                if (RecipeRow(recipeStrip, recipe, b, true))
+                {
+                    Save();
+                    selected = -1;
+                    summonFx[b.id] = Time.unscaledTime;
+                    Notify($"{Name(b.species)} 조합", false);
+                }
+            }
             r.height = h;
             CardBase(r, b.species, b.tier);
             Color tone = TierColor(b.species, b.tier);
@@ -1307,86 +1324,104 @@ namespace Cheonmyeongrok
             Label(new Rect(r.xMax - 62, y + 92, 56, 20), $"<color=#8FB8F0>◈</color> {guard * 100:0}%", 12, Paper, TextAnchor.MiddleRight);
         }
 
-        // ── 영물 합성 줄: [왕 개] + [성체 소] + [성체 원숭이] + [정수] → 합성 버튼. 그림으로만 보여 주고,
-        //    갖춘 재료는 선명하게, 모자란 재료는 어둡게 그린다. 모두 갖추면 오른쪽 '합성' 버튼이 켜진다. ──
-        const float FuseStripHeight = 40;
-
-        void FuseStrip(Rect r)
+        // ── 조합식 줄(히랜디식): [결과] = [베이스] + [재료] + [재료] (+ [정수]). 유닛 그림을 네모 칸에 넣고,
+        //    모은 칸은 밝게, 아직 없는 칸은 어둡게 그린다(칸 아래 글자는 필요한 등급).
+        //    모두 모이면 줄 바깥 금테가 숨 쉬고 빛 띠가 훑고 지나가며, 결과 칸이 커졌다 작아지고 '合' 딱지가 통통 튄다.
+        //    그때 줄 어디를 눌러도 조합된다. 정보창 아래(베이스 = 누른 동물)와 왼쪽 위 조합표(베이스 = 가장 높은 등급)가 함께 쓴다. ──
+        const float SlotSize = 44, SlotSymbol = 18, RecipePad = 6;
+        const float RecipeHeight = SlotSize + RecipePad * 2;
+        static float RecipeWidth(Recipe recipe)
         {
-            Fill(r, new Color(.05f, .07f, .10f, .94f), 8);
-            Outline(r, new Color(.92f, .79f, .51f, .4f), 1.5f, 8);
-            bool ox = run.beasts.Any(x => x.species == Ox && x.tier >= 1);
-            bool monkey = run.beasts.Any(x => x.species == Monkey && x.tier >= 1);
-            bool essence = run.essence >= data.fuseEssence;
-            const float icon = 28, plus = 9;   // 정보창 폭(200) 안에 들어가도록
-            float x = r.x + 6, y = r.y + (r.height - icon) / 2;
-            FuseIcon(new Rect(x, y, icon, icon), ArtPath(Dog, 2), true);
-            x += icon; Label(new Rect(x, y, plus, icon), "+", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold); x += plus;
-            FuseIcon(new Rect(x, y, icon, icon), ArtPath(Ox, 1), ox);
-            x += icon; Label(new Rect(x, y, plus, icon), "+", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold); x += plus;
-            FuseIcon(new Rect(x, y, icon, icon), ArtPath(Monkey, 1), monkey);
-            x += icon; Label(new Rect(x, y, plus, icon), "+", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold); x += plus;
-            // 정수: 금빛 마름모와 개수
-            var gem = new Rect(x, y, icon, icon);
-            Label(new Rect(gem.x, gem.y - 3, gem.width, gem.height), "◆", 20, essence ? Gold : new Color(.35f, .33f, .3f), TextAnchor.MiddleCenter);
-            Label(new Rect(gem.x, gem.y + 15, gem.width - 1, 14), data.fuseEssence.ToString(), 10, essence ? Paper : Muted, TextAnchor.MiddleRight, FontStyle.Bold);
-            // 합성 버튼: 결과(도깨비) 그림이 있으면 그 그림, 없으면 '合'
-            bool ready = run.CanFuse(data);
-            var go = new Rect(r.xMax - 6 - 38, r.y + 4, 38, r.height - 8);
-            bool over = ready && Hover(go);
-            Fill(go, ready ? (over ? new Color32(245, 219, 160, 255) : new Color32(228, 199, 135, 255)) : new Color32(52, 54, 52, 255), 7);
-            Label(go, "合", 18, ready ? (Color)new Color32(42, 33, 20, 255) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            if (ready && Hit(go) && run.Fuse(data))
+            int slots = recipe.species.Length + 1 + (recipe.essence ? 1 : 0);
+            return RecipePad * 2 + slots * SlotSize + (slots - 1) * SlotSymbol;
+        }
+        // 정보창 아래 조합식 줄 자리(전장 좌표). 이 위를 누르면 아래 동물을 집지 않는다(OverStats).
+        Rect recipeStrip;
+
+        static Rect Grow(Rect r, float d) => new Rect(r.x - d, r.y - d, r.width + d * 2, r.height + d * 2);
+
+        // 조합하면 true. baseBeast가 null이면 그 종의 가장 높은 등급을 베이스로 본다.
+        bool RecipeRow(Rect r, Recipe recipe, Beast baseBeast, bool background)
+        {
+            var got = run.Gather(recipe, baseBeast);
+            bool essenceOk = run.essence >= EssenceOf(recipe, data);
+            bool ready = run.Editable && GUI.enabled && essenceOk && got.All(g => g != null);
+            float t = Time.unscaledTime, pulse = .5f + .5f * Mathf.Sin(t * 5);
+            if (background) Fill(r, new Color(.05f, .07f, .10f, .94f), 8);
+            if (ready)
             {
-                Save();
-                selected = -1;
-                Notify("토 도깨비를 합성했습니다.", false);
+                // 지금 누르면 된다: 금테가 숨 쉬고, 빛 띠가 왼쪽에서 오른쪽으로 훑는다.
+                Outline(Grow(r, 2 + 3 * pulse), new Color(Gold.r, Gold.g, Gold.b, .2f + .4f * pulse), 2 + 2 * pulse, 10 + 3 * pulse);
+                Outline(r, Gold, 2, 8);
+                float sweep = Mathf.Repeat(t * .9f, 1.5f) - .25f;
+                if (sweep > 0 && sweep < 1) Fill(new Rect(r.x + sweep * (r.width - 28), r.y + 3, 28, r.height - 6), new Color(1, .95f, .7f, .18f), 8);
             }
+            else if (background) Outline(r, new Color(.92f, .79f, .51f, .4f), 1.5f, 8);
+
+            float x = r.x + RecipePad, y = r.y + (r.height - SlotSize) / 2, cy = y + SlotSize / 2;
+            // 결과: 준비되면 밝게(커졌다 작아짐), 아니면 반쯤 어둡게
+            var result = new Rect(x, y, SlotSize, SlotSize);
+            RecipeSlot(ready ? Grow(result, 2.5f * pulse) : result, ArtPath(recipe.result, DivineTier), Name(recipe.result), ready ? 1 : .5f, Gold);
+            if (ready)
+            {
+                // '合' 딱지가 결과 칸 오른쪽 위에서 통통 튄다.
+                float hop = Mathf.Abs(Mathf.Sin(t * 6)) * 4;
+                var badge = new Rect(result.xMax - 12, result.y - 8 - hop, 18, 18);
+                Fill(badge, Gold, 9);
+                Outline(badge, Ink, 1.5f, 9);
+                Label(badge, "合", 11, Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+            x += SlotSize;
+            RecipeSymbol(x, cy, "=");
+            x += SlotSymbol;
+            for (int k = 0; k < recipe.species.Length; k++)
+            {
+                if (k > 0) { RecipeSymbol(x, cy, "+"); x += SlotSymbol; }
+                var have = got[k];
+                // 모았으면 실제 동물 그림(그 등급), 아니면 필요한 등급 그림을 어둡게
+                string path = have != null ? ArtPath(have.species, have.tier) : ArtPath(recipe.species[k], recipe.tiers[k]);
+                Color tone = TierColor(recipe.species[k], recipe.tiers[k]);
+                RecipeSlot(new Rect(x, y, SlotSize, SlotSize), path, TierNames[recipe.tiers[k]], have != null ? 1 : .2f, tone);
+                // 베이스(신수의 대장)는 ★
+                if (k == 0) Label(new Rect(x - 4, y - 6, 16, 16), "★", 12, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+                x += SlotSize;
+            }
+            if (recipe.essence)
+            {
+                RecipeSymbol(x, cy, "+");
+                x += SlotSymbol;
+                var gem = new Rect(x, y, SlotSize, SlotSize);
+                Fill(gem, essenceOk ? new Color(1, 1, 1, .10f) : new Color(0, 0, 0, .45f), 7);
+                Outline(gem, essenceOk ? Gold : new Color(1, 1, 1, .12f), essenceOk ? 1.5f : 1, 7);
+                Label(new Rect(gem.x, gem.y - 2, gem.width, gem.height - 10), "◆", 22, essenceOk ? Gold : new Color(.35f, .33f, .3f), TextAnchor.MiddleCenter);
+                Label(new Rect(gem.x, gem.yMax - 14, gem.width, 13), $"정수 {data.fuseEssence}", 9, essenceOk ? Paper : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+            return ready && Hit(r) && run.Make(recipe, baseBeast != null ? baseBeast.id : -1, data);
         }
 
-        // ── 신수 조합 줄: [★대장 왕] + [성체] + [성체] → 合. 갖춘 재료는 선명하게, 모자란 재료는 어둡게(그 종 성체 그림).
-        //    누르면 대장 자리에 신수가 생기고 나머지 둘은 사라진다. ──
-        void CombineStrip(Rect r, Beast leader)
+        // 조합식 칸: bright 1이면 선명하게, 낮을수록 어둡게. 칸 아래에 짧은 글자(등급·이름).
+        void RecipeSlot(Rect r, string path, string caption, float bright, Color tone)
         {
-            Fill(r, new Color(.05f, .07f, .10f, .94f), 8);
-            Outline(r, new Color(.92f, .79f, .51f, .4f), 1.5f, 8);
-            var group = DivineGroup(leader.species, out int divine);
-            bool ready = run.CanCombine(leader, out var first, out var second);
-            first ??= run.beasts.FirstOrDefault(x => x != leader && x.species == group[1] && x.tier >= MemberTier);
-            second ??= run.beasts.FirstOrDefault(x => x != leader && x.species == group[2] && x.tier >= MemberTier);
-            const float icon = 28, plus = 9;
-            float x = r.x + 6, y = r.y + (r.height - icon) / 2;
-            var lead = new Rect(x, y, icon, icon);
-            FuseIcon(lead, ArtPath(leader.species, leader.tier), true);
-            Label(new Rect(lead.x - 3, lead.y - 6, 14, 14), "★", 11, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            x += icon; Label(new Rect(x, y, plus, icon), "+", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold); x += plus;
-            FuseIcon(new Rect(x, y, icon, icon), first != null ? ArtPath(first.species, first.tier) : ArtPath(group[1], MemberTier), first != null);
-            x += icon; Label(new Rect(x, y, plus, icon), "+", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold); x += plus;
-            FuseIcon(new Rect(x, y, icon, icon), second != null ? ArtPath(second.species, second.tier) : ArtPath(group[2], MemberTier), second != null);
-            x += icon; Label(new Rect(x, y, plus, icon), "→", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold); x += plus;
-            FuseIcon(new Rect(x, y, icon, icon), ArtPath(divine, DivineTier), ready);
-            var go = new Rect(r.xMax - 6 - 38, r.y + 4, 38, r.height - 8);
-            bool over = ready && Hover(go);
-            Fill(go, ready ? (over ? new Color32(245, 219, 160, 255) : new Color32(228, 199, 135, 255)) : new Color32(52, 54, 52, 255), 7);
-            Label(go, "合", 18, ready ? (Color)new Color32(42, 33, 20, 255) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            if (ready && Hit(go) && run.Combine(leader.id, data))
-            {
-                Save();
-                selected = -1;
-                summonFx[leader.id] = Time.unscaledTime;
-                Notify($"{data.UnitAt(divine).name} 조합", false);
-            }
-        }
-
-        // 재료 그림: 갖췄으면 선명하게, 없으면 어둡게
-        void FuseIcon(Rect r, string path, bool have)
-        {
-            Fill(r, have ? new Color(1, 1, 1, .08f) : new Color(0, 0, 0, .35f), 6);
-            Outline(r, have ? new Color(.92f, .79f, .51f, .7f) : new Color(1, 1, 1, .12f), 1, 6);
+            bool lit = bright >= .99f;
+            Fill(r, lit ? new Color(1, 1, 1, .10f) : new Color(0, 0, 0, .45f), 7);
+            Outline(r, lit ? tone : new Color(tone.r, tone.g, tone.b, .25f), lit ? 1.5f : 1, 7);
             var texture = Load(path);
-            if (texture == null) return;
-            DrawTexture(Fit(new Rect(r.x + 2, r.y + 2, r.width - 4, r.height - 4), texture), texture, FacesLeft(path),
-                have ? Color.white : new Color(.28f, .28f, .3f, .85f));
+            if (texture != null)
+            {
+                float v = Mathf.Lerp(.22f, 1, bright);
+                DrawTexture(Fit(new Rect(r.x + 3, r.y + 2, r.width - 6, r.height - 12), texture), texture, FacesLeft(path), new Color(v, v, v * 1.05f, Mathf.Lerp(.85f, 1, bright)));
+            }
+            Fill(new Rect(r.x + 2, r.yMax - 13, r.width - 4, 11), new Color(0, 0, 0, .55f), 3);
+            Label(new Rect(r.x, r.yMax - 14, r.width, 13), caption, 9, lit ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+        }
+
+        // '=' '+' 동그라미
+        void RecipeSymbol(float x, float cy, string glyph)
+        {
+            var c = new Rect(x + 1, cy - 8, 16, 16);
+            Fill(c, new Color32(30, 26, 20, 255), 8);
+            Outline(c, new Color(Gold.r, Gold.g, Gold.b, .7f), 1, 8);
+            Label(c, glyph, 12, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
         // 진화까지의 레벨 칸 막대(칸 하나 = 레벨 하나): 파랑은 지금, 초록은 합치면 늘어나는 부분(반복해서 차오른다).
