@@ -13,6 +13,8 @@ namespace Cheonmyeongrok
         public int[] fodderXp, specialFodderXp, synergy;
         // fodderBonus: 제물 한 마리를 먹을 때마다 받는 쪽 체력·공격에 영구로 더하는 %(단련, 등급과 상관없이 같은 값)
         public int fodderBonus;
+        // fodderAbsorb: 제물의 기본 체력·공격(+제물이 흡수해 둔 값) 중 받는 쪽에 영구로 더하는 비율(흡수)
+        public double fodderAbsorb;
         // 수련: 적 처치 때 나눠 주는 수련치(일반 적 trainKill, 정규·현상금 보스 trainBoss), trainPerXp 수련치 = 경험치 1
         public double trainKill, trainBoss, trainPerXp;
         // 라운드 적 난도 배율(2026-12-01, 공명 기둥만 소환으로 아군이 약해져 낮춤): 십이지 무리·정규 보스의 체력 × enemyHealth, 공격 × enemyAttack
@@ -117,7 +119,8 @@ namespace Cheonmyeongrok
         // 보유 동물. tier는 진화 단계(레벨로 정해짐), xp는 현재 레벨 안의 경험치, x·y는 전장 비율 좌표다.
         // bonus: 단련(제물을 먹을 때마다 쌓이는 체력·공격 % 보너스, 진화해도 유지). 예전 저장은 0.
         // train: 수련치(적을 잡을 때 피해 비율만큼 쌓이고 trainPerXp마다 경험치 1). 예전 저장은 0.
-        [Serializable] public sealed class Beast { public int id, species, tier, level, xp, lane, bonus; public double x, y, train; }
+        // bonusAttack·bonusHealth: 흡수(제물 기본 능력치의 fodderAbsorb만큼 영구로 더한 공격·체력). 예전 저장은 0.
+        [Serializable] public sealed class Beast { public int id, species, tier, level, xp, lane, bonus, bonusAttack, bonusHealth; public double x, y, train; }
 
         // 전투 중 개체. 전투를 시작할 때 보유 동물로부터 만든다. strike·tx·ty는 공격 연출용, dealt·taken은 이번 라운드 통계(준·받은 피해).
         [Serializable] public sealed class Ally
@@ -526,10 +529,21 @@ namespace Cheonmyeongrok
             var fodder = Find(fodderId);
             if (!Editable || !CanFeed(target, fodder, data)) return false;
             int gain = FeedGain(target, fodder, data);
+            Absorbed(fodder, data, out int absorbHealth, out int absorbAttack);
             beasts.Remove(fodder);
             GainXp(target, gain, data);
             target.bonus += data.fodderBonus;
+            target.bonusHealth += absorbHealth;
+            target.bonusAttack += absorbAttack;
             return true;
+        }
+
+        // 흡수: 제물의 기본 체력·공격(업그레이드·시너지 제외, 제물이 흡수해 둔 값 포함) × fodderAbsorb를 받는 쪽에 영구로 더한다.
+        void Absorbed(Beast fodder, DefenseData data, out int health, out int attack)
+        {
+            Stats(fodder.species, fodder.tier, fodder.level, false, data, out int baseHealth, out int baseAttack);
+            health = Round((baseHealth + fodder.bonusHealth) * data.fodderAbsorb);
+            attack = Round((baseAttack + fodder.bonusAttack) * data.fodderAbsorb);
         }
 
         // 제물 경험치 = 단계별 기본값(+같은 종 보너스) + 제물이 그 단계에 막 들어왔을 때보다 더 쌓은 경험치 × fodderRefund.
@@ -538,7 +552,7 @@ namespace Cheonmyeongrok
         {
             int baseGain = IsSpecial(target.species)
                 ? data.specialFodderXp[fodder.tier]
-                : data.fodderXp[fodder.tier] + (fodder.species == target.species && target.tier >= 1 ? 1 : 0);
+                : data.fodderXp[fodder.tier] + (fodder.species == target.species ? 1 : 0);
             var growth = GrowthOf(fodder.species, data);
             int invested = TotalXp(fodder.level, fodder.xp, growth) - TotalXp(growth.stageStart[fodder.tier], 0, growth);
             return baseGain + Math.Max(0, Round(invested * data.fodderRefund));
@@ -576,6 +590,9 @@ namespace Cheonmyeongrok
             gain = FeedGain(target, fodder, data);
             var after = new Beast { id = target.id, species = target.species, tier = target.tier, level = target.level,
                 xp = target.xp, lane = target.lane, x = target.x, y = target.y, bonus = target.bonus + data.fodderBonus };
+            Absorbed(fodder, data, out int absorbHealth, out int absorbAttack);
+            after.bonusHealth = target.bonusHealth + absorbHealth;
+            after.bonusAttack = target.bonusAttack + absorbAttack;
             GainXp(after, gain, data);
             // 제물이 빠진 뒤의 오행 시너지로 계산한다.
             int index = beasts.IndexOf(fodder);
@@ -661,6 +678,9 @@ namespace Cheonmyeongrok
             // 단련: 제물을 먹을 때마다 쌓인 영구 보너스
             health = Round(health * (1 + beast.bonus / 100d));
             attack = Round(attack * (1 + beast.bonus / 100d));
+            // 흡수: 제물에게서 받은 체력·공격을 그대로 더한다.
+            health += beast.bonusHealth;
+            attack += beast.bonusAttack;
             guard = data.UnitAt(beast.species).skill.guard;
         }
 

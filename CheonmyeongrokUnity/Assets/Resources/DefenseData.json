@@ -23,6 +23,7 @@
   "fodderXp": [1, 3, 12],
   "fodderRefund": 0.5,
   "fodderBonus": 5,
+  "fodderAbsorb": 0.34,
   "trainKill": 1,
   "trainBoss": 25,
   "trainPerXp": 5,
