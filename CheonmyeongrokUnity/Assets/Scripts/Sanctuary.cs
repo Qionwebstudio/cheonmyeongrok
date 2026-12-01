@@ -1376,16 +1376,21 @@ namespace Cheonmyeongrok
         // 보유 동물의 능력치 창. fodder가 있으면 합쳤을 때 오르는 값(경험치·레벨·체력·공격·진화)을 초록색으로 미리 보여준다.
         void BeastCard(Beast b, Beast fodder, Rect area)
         {
-            const float h = 116;
             run.StatsOf(b, data, out int health, out int attack, out double guard);
             Beast after = null;
             int gain = 0, toHealth = health, toAttack = attack;
             if (fodder != null) after = run.FeedPreview(b, fodder, data, out gain, out toHealth, out toAttack);
 
-            // 누른 동물이 조합식의 베이스 조건(종과 등급, 예: 여름제비는 뱀 왕)을 채울 때만 정보창 바로 아래에 조합식 줄을 붙인다(2026-12-01 사용자 규칙).
-            // 재료 동물이나 등급이 모자란 베이스(뱀 성체 등)를 누르면 나오지 않는다. 모두 모이면 줄이 빛나며 눌러서 조합한다.
+            // 조합 특성(자형 등): 해당 동물만 정보창 아래쪽에 칸을 만든다.
+            bool punishable = HasSelfPunish(b.species, data), punished = punishable && run.SelfPunished(b, data);
+            int traits = punishable ? 1 : 0;
+            const float body = 124;
+            float h = body + (traits > 0 ? 20 + traits * 30 : 0);
+
+            // 누른 동물이 조합식의 베이스와 종·등급이 정확히 같을 때만 정보창 바로 아래에 조합식 줄을 붙인다(사용자 규칙: 여름제비는 뱀 왕만,
+            // 뱀 성체·뱀 영수·재료 동물을 누르면 나오지 않는다). 모두 모이면 줄이 빛나며 눌러서 조합한다.
             var recipe = fodder == null && run.Editable ? RecipeOf(b.species) : null;
-            if (recipe != null && b.tier < recipe.tiers[0]) recipe = null;
+            if (recipe != null && b.tier != recipe.tiers[0]) recipe = null;
             var r = CardRect(At(b, area), Size(b.species, b.tier), h + (recipe != null ? RecipeHeight + 4 : 0), area);
             if (recipe != null)
             {
@@ -1404,22 +1409,28 @@ namespace Cheonmyeongrok
             CardBase(r, b.species, b.tier);
             Color tone = TierColor(b.species, b.tier);
             float x = r.x + 10, w = r.width - 18, y = r.y;
+            // 1) 이름·레벨
             CardTitle(x, y + 3, b.species, b.tier, b.lane);
             string level = after != null && after.level > b.level ? $"Lv {b.level} <color=#8EE07A>→ {after.level}</color>" : $"Lv {b.level}";
             Label(new Rect(r.xMax - 96, y + 3, 88, 20), level, 13, tone, TextAnchor.MiddleRight, FontStyle.Bold);
 
+            // 2) 체력 막대(정비 중이라 가득). 합치면 늘어나는 체력은 초록으로 막대 위에 덧붙인다.
+            run.UpgradeGain(b.species, b.tier, b.level, data, out int upHealth, out int upAttack);
+            var hpBar = new Rect(x, y + 25, w, 13);
+            Fill(hpBar, new Color(0, 0, 0, .45f), 4);
+            Fill(new Rect(hpBar.x + 1, hpBar.y + 1, hpBar.width - 2, hpBar.height - 2), punished ? new Color(.85f, .45f, .30f) : new Color(.35f, .78f, .42f), 3);
+            Label(hpBar, $"♥ {health}" + Boost(upHealth) + Delta(toHealth - health), 10, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+
+            // 3) 경험치 줄·진화 막대·남은 경험치
             int need = run.XpNeed(b, data);
-            // 합치면 레벨을 넘기는 경우: 넘긴 뒤 레벨에서의 경험치까지 보여 준다(예: 경험치 3/6 +9 → Lv14 0/3).
-            // 경험치 줄
             string xpLine = need > 0 ? $"경험치 {b.xp}/{need}" + Delta(gain) : "최대 레벨" + Delta(gain);
             if (after != null && after.level > b.level)
             {
                 int afterNeed = run.XpNeed(after, data);
                 xpLine += afterNeed > 0 ? $" <color=#8EE07A>→ Lv{after.level} {after.xp}/{afterNeed}</color>" : $" <color=#8EE07A>→ Lv{after.level} 최대</color>";
             }
-            Label(new Rect(x, y + 22, w, 18), xpLine, 11, Paper);
-            StageBar(new Rect(x, y + 42, w, 9), b, after);
-
+            Label(new Rect(x, y + 41, w, 18), xpLine, 11, Paper);
+            StageBar(new Rect(x, y + 60, w, 9), b, after);
             StageRange(b, data, out _, out int end, out bool final);
             int left = XpToNextStage(b, data);
             string remain;
@@ -1431,12 +1442,36 @@ namespace Cheonmyeongrok
                 int afterLeft = after != null ? XpToNextStage(after, data) : left;
                 remain = $"{goal}까지 {left}" + (afterLeft != left ? $" <color=#8EE07A>→ {afterLeft}</color>" : "");
             }
-            Label(new Rect(x, y + 53, w, 17), remain, 10, Muted);
+            Label(new Rect(x, y + 70, w, 16), remain, 10, Muted);
 
-            run.UpgradeGain(b.species, b.tier, b.level, data, out int upHealth, out int upAttack);
-            Label(new Rect(x, y + 72, w, 20), $"<color=#7FD08A>♥</color> 체력 {health}" + Boost(upHealth) + Delta(toHealth - health), 12, Paper);
-            Label(new Rect(x, y + 92, w - 58, 20), $"<color=#F08070>⚔</color> 공격 {attack}" + Boost(upAttack) + Delta(toAttack - attack), 12, Paper);
-            Label(new Rect(r.xMax - 62, y + 92, 56, 20), $"<color=#8FB8F0>◈</color> {guard * 100:0}%", 12, Paper, TextAnchor.MiddleRight);
+            // 4) 능력치 칸: 공격 · 공격 속도 · 방어
+            var unit = data.UnitAt(b.species);
+            StatCell(new Rect(x, y + 88, w * .42f - 2, 32), "⚔", $"{attack}" + Boost(upAttack) + Delta(toAttack - attack), "공격", new Color32(240, 128, 112, 255));
+            StatCell(new Rect(x + w * .42f, y + 88, w * .29f - 2, 32), "⚡", $"{1 / unit.period:0.0}/초", "공격 속도", new Color32(240, 210, 110, 255));
+            StatCell(new Rect(x + w * .71f, y + 88, w * .29f, 32), "◈", $"{guard * 100:0}%", "방어", new Color32(143, 184, 240, 255));
+
+            // 5) 조합 특성
+            if (traits > 0)
+            {
+                float ty = y + body;
+                Block(new Rect(x, ty, w, 1), new Color(1, 1, 1, .12f));
+                Label(new Rect(x, ty + 2, w, 16), "조합 특성", 11, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+                ty += 18;
+                if (punishable)
+                {
+                    Color c = punished ? (Color)new Color32(240, 120, 100, 255) : Muted;
+                    Label(new Rect(x, ty, w, 15), "자형(自刑)" + (punished ? " · 적용 중" : ""), 11, c, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    Label(new Rect(x, ty + 14, w, 15), $"같은 등급 {Name(b.species)}가 둘 이상이면 능력치 ½", 10, c);
+                }
+            }
+        }
+
+        // 능력치 칸: 위에 아이콘+값, 아래에 이름
+        void StatCell(Rect r, string icon, string value, string caption, Color tone)
+        {
+            Fill(r, new Color(1, 1, 1, .05f), 5);
+            Label(new Rect(r.x + 2, r.y + 1, r.width - 4, 18), $"<color=#{ColorUtility.ToHtmlStringRGB(tone)}>{icon}</color> {value}", 11, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(r.x, r.y + 18, r.width, 13), caption, 9, Muted, TextAnchor.MiddleCenter);
         }
 
         // ── 조합식 줄(히랜디식): [결과] = [베이스] + [재료] + [재료] (+ [정수]). 유닛 그림을 네모 칸에 넣고,
@@ -1609,9 +1644,15 @@ namespace Cheonmyeongrok
             CardTitle(x, r.y + 3, a.species, a.tier, a.lane);
             Label(new Rect(r.xMax - 56, r.y + 3, 48, 20), $"Lv {a.level}", 13, TierColor(a.species, a.tier), TextAnchor.MiddleRight, FontStyle.Bold);
             run.UpgradeGain(a.species, a.tier, a.level, data, out int upHealth, out int upAttack);
-            Label(new Rect(x, r.y + 23, w, 20), $"<color=#7FD08A>♥</color> 체력 {Mathf.CeilToInt((float)a.hp)}/{a.maxHp:0}" + Boost(upHealth), 12, Paper);
-            Label(new Rect(x, r.y + 42, w - 58, 20), $"<color=#F08070>⚔</color> 공격 {a.attack:0}" + Boost(upAttack), 12, Paper);
-            Label(new Rect(r.xMax - 62, r.y + 42, 56, 20), $"<color=#8FB8F0>◈</color> {data.UnitAt(a.species).skill.guard * 100:0}%", 12, Paper, TextAnchor.MiddleRight);
+            // 체력 막대(지금 체력 / 최대)
+            var hpBar = new Rect(x, r.y + 25, w, 13);
+            float hpRatio = (float)(a.hp / System.Math.Max(1, a.maxHp));
+            Fill(hpBar, new Color(0, 0, 0, .45f), 4);
+            if (hpRatio > 0) Fill(new Rect(hpBar.x + 1, hpBar.y + 1, (hpBar.width - 2) * hpRatio, hpBar.height - 2), Color.Lerp(new Color(.85f, .30f, .25f), new Color(.35f, .78f, .42f), hpRatio), 3);
+            Label(hpBar, $"♥ {Mathf.CeilToInt((float)a.hp)}/{a.maxHp:0}" + Boost(upHealth), 10, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(x, r.y + 42, w - 108, 20), $"<color=#F08070>⚔</color> {a.attack:0}" + Boost(upAttack), 12, Paper);
+            // 공격 속도(초당 공격 횟수, 봄사슴 등 가속 포함)·방어
+            Label(new Rect(r.xMax - 112, r.y + 42, 106, 20), $"<color=#F0D26E>⚡</color> {1 / a.period:0.0}/초  <color=#8FB8F0>◈</color> {data.UnitAt(a.species).skill.guard * 100:0}%", 11, Paper, TextAnchor.MiddleRight);
             // 전투 중에도 보유 동물의 경험치를 보여 준다(막타 처치 경험치로 바로 오른다).
             var owner = run.Find(a.owner);
             if (owner != null)

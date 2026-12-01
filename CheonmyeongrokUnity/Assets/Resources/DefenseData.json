@@ -26,6 +26,8 @@
   "fodderAbsorb": 0.34,
   "sameSpeciesAbsorb": 2,
   "evolveBoost": 2,
+  "selfPunish": [4, 6, 9, 11],
+  "selfPunishRate": 0.5,
   "killXp": 1,
   "bossXp": 25,
   "sameSpeciesXp": 5,

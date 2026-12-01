@@ -19,6 +19,9 @@ namespace Cheonmyeongrok
         public double sameSpeciesAbsorb = 1;
         // evolveBoost: 진화로 오르는 체력·공격은 그 단계에서 합성으로 오른 양의 이 배수 이상(2 = 두 배)
         public double evolveBoost;
+        // 조합 특성 자형: selfPunish 종들(용·말·닭·돼지)은 같은 등급이 필드에 둘 이상이면 체력·공격 × selfPunishRate
+        public int[] selfPunish;
+        public double selfPunishRate = 1;
         // 처치 경험치(막타): 일반 적 killXp, 정규·현상금 보스 bossXp. sameSpeciesXp는 같은 종 제물 보너스 경험치
         public int killXp, bossXp, sameSpeciesXp;
         // 라운드 적 난도 배율(2026-12-01, 공명 기둥만 소환으로 아군이 약해져 낮춤): 십이지 무리·정규 보스의 체력 × enemyHealth, 공격 × enemyAttack
@@ -384,14 +387,14 @@ namespace Cheonmyeongrok
         public static bool IsLeader(int species) => RecipeOf(species) != null && IsSpecial(RecipeOf(species).result);
         public static int EssenceOf(Recipe recipe, DefenseData data) => recipe.essence ? data.fuseEssence : 0;
 
-        // 칸마다 쓸 동물(없으면 null). 베이스는 baseBeast(등급이 모자라면 null, baseBeast가 null이면 그 종의 가장 높은 등급),
+        // 칸마다 쓸 동물(없으면 null). 베이스는 정확히 그 종·그 등급만(사용자 규칙: 여름제비는 뱀 왕만, 뱀 영수는 안 됨). baseBeast가 null이면 그 등급 중 레벨이 가장 높은 것.
         // 재료는 tier 이상인 동물 중 가장 낮은 등급·레벨부터 쓴다.
         public Beast[] Gather(Recipe recipe, Beast baseBeast)
         {
             var got = new Beast[recipe.species.Length];
             got[0] = baseBeast != null
-                ? (baseBeast.species == recipe.species[0] && baseBeast.tier >= recipe.tiers[0] ? baseBeast : null)
-                : beasts.Where(b => b.species == recipe.species[0] && b.tier >= recipe.tiers[0]).OrderByDescending(b => b.tier).FirstOrDefault();
+                ? (baseBeast.species == recipe.species[0] && baseBeast.tier == recipe.tiers[0] ? baseBeast : null)
+                : beasts.Where(b => b.species == recipe.species[0] && b.tier == recipe.tiers[0]).OrderByDescending(b => b.level).FirstOrDefault();
             for (int k = 1; k < got.Length; k++)
                 got[k] = beasts.Where(b => b != baseBeast && Array.IndexOf(got, b) < 0 && b.species == recipe.species[k] && b.tier >= recipe.tiers[k])
                     .OrderBy(b => b.tier).ThenBy(b => b.level).FirstOrDefault();
@@ -723,7 +726,25 @@ namespace Cheonmyeongrok
             // 흡수: 제물에게서 받은 체력·공격을 그대로 더한다.
             health += beast.bonusHealth;
             attack += beast.bonusAttack;
+            // 자형: 같은 종·같은 등급이 필드에 둘 이상이면 체력·공격이 selfPunishRate배(절반)가 된다.
+            if (SelfPunished(beast, data))
+            {
+                health = Round(health * data.selfPunishRate);
+                attack = Round(attack * data.selfPunishRate);
+            }
             guard = data.UnitAt(beast.species).skill.guard;
+        }
+
+        // ── 조합 특성 · 자형(自刑, 2026-12-02 사용자 결정): 전통에서 같은 지지끼리 스스로 해치는 辰辰·午午·酉酉·亥亥(용·말·닭·돼지).
+        //    게임 효과: 그 동물이 같은 등급으로 필드(양·음 진영 합쳐)에 둘 이상 있으면 모두 체력·공격 절반. 지지 관계는 전통, 효과는 게임이 만든 것이다. ──
+        public static bool HasSelfPunish(int species, DefenseData data) => data.selfPunish != null && Array.IndexOf(data.selfPunish, species) >= 0;
+
+        // 같은 종·같은 등급 짝이 필드에 있는지(미리보기 복사본도 id로 자기 자신을 뺀다)
+        public bool SelfPunished(Beast beast, DefenseData data)
+        {
+            if (!HasSelfPunish(beast.species, data)) return false;
+            foreach (var other in beasts) if (other.id != beast.id && other.species == beast.species && other.tier == beast.tier) return true;
+            return false;
         }
 
         // 업그레이드(소울 단계별·정수 오행)로 오른 체력·공격. 능력치 창의 [+n] 표시용.
