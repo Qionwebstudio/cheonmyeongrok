@@ -1303,9 +1303,10 @@ namespace Cheonmyeongrok
             int gain = 0, toHealth = health, toAttack = attack;
             if (fodder != null) after = run.FeedPreview(b, fodder, data, out gain, out toHealth, out toAttack);
 
-            // 누른 동물이 베이스인 조합식(신수의 대장)이 있으면 정보창 바로 아래에 조합식 줄을 붙인다.
-            // 등급이 아직 모자라도 보여 주고(베이스 칸이 어둡다), 모두 모이면 줄이 빛나며 눌러서 조합한다.
+            // 누른 동물이 조합식의 베이스 조건(종과 등급, 예: 여름제비는 뱀 왕)을 채울 때만 정보창 바로 아래에 조합식 줄을 붙인다(2026-12-01 사용자 규칙).
+            // 재료 동물이나 등급이 모자란 베이스(뱀 성체 등)를 누르면 나오지 않는다. 모두 모이면 줄이 빛나며 눌러서 조합한다.
             var recipe = fodder == null && run.Editable ? RecipeOf(b.species) : null;
+            if (recipe != null && b.tier < recipe.tiers[0]) recipe = null;
             var r = CardRect(At(b, area), Size(b.species, b.tier), h + (recipe != null ? RecipeHeight + 4 : 0), area);
             if (recipe != null)
             {
