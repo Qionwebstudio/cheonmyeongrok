@@ -613,17 +613,18 @@ namespace Cheonmyeongrok
             Outline(panel, new Color(.92f, .79f, .51f, .45f), 1.5f, 10);
             float x = panel.x + 14, w = panel.width - 28, y = panel.y + 6;
             Label(new Rect(x, y, w, 26), "조합표", 15, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(x, y, w, 26), "명식 지지 세 칸이 모이면", 11, Muted, TextAnchor.MiddleRight);
+            Label(new Rect(x, y, w, 26), "필드 · ★왕 + 성체 2", 12, Muted, TextAnchor.MiddleRight);
             y += 30;
 
-            y = ComboSection(x, y, w, "◎ 삼합 → 사신", TrioTone, Trios, 12);
-            y = ComboSection(x, y + 4, w, "◎ 방합 → 계절 동물", SeasonTone, Seasons, 16);
+            // ★ = 대장(삼합은 가운데, 방합은 계절을 여는 동물)
+            y = ComboSection(x, y, w, "◎ 삼합 → 사신", TrioTone, Trios, 12, 1);
+            y = ComboSection(x, y + 4, w, "◎ 방합 → 계절 동물", SeasonTone, Seasons, 16, 0);
 
             y += 4;
             Block(new Rect(x, y, w, 1), new Color(1, 1, 1, .12f));
             y += 6;
-            Label(new Rect(x, y, w, 20), "합 소환 단계 · 참여 기둥의 공명 수", 12, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(x, y + 20, w, 20), "0–1개 → 1단계   ·   2개 → 2단계   ·   3개 → 3단계", 12, Paper);
+            Label(new Rect(x, y, w, 20), "소환 · 같은 동물 공명 수", 12, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(x, y + 20, w, 20), "1 새끼 · 2 성체 · 3 왕 · 4 영수", 12, Paper);
             y += 46;
             Label(new Rect(x, y, w, 20), "영물 합성", 12, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
             Label(new Rect(x, y + 20, w, 20),
@@ -634,8 +635,8 @@ namespace Cheonmyeongrok
             Label(new Rect(x, y + 20, w, 20), $"2종 공격 +{synergy[Mathf.Min(2, synergy.Length - 1)]}%   ·   3종 이상 +{synergy[synergy.Length - 1]}%", 12, Paper);
         }
 
-        // 조합 4줄: 한자 지지 · 동물 이름 → 결과 유닛(그 오행 색)
-        float ComboSection(float x, float y, float w, string title, Color tone, int[][] groups, int first)
+        // 조합 4줄: 한자 지지 · 동물 이름 → 결과 유닛(그 오행 색). leader번째 지지(대장)에 ★
+        float ComboSection(float x, float y, float w, string title, Color tone, int[][] groups, int first, int leader)
         {
             Label(new Rect(x, y, w, 20), title, 13, tone, TextAnchor.MiddleLeft, FontStyle.Bold);
             y += 22;
@@ -645,8 +646,9 @@ namespace Cheonmyeongrok
                 var unit = data.UnitAt(first + i);
                 var row = new Rect(x, y, w, 24);
                 Fill(row, new Color(1, 1, 1, i % 2 == 0 ? .05f : .02f), 5);
-                Label(new Rect(row.x + 8, row.y, 58, row.height), $"{Branches[group[0]]}{Branches[group[1]]}{Branches[group[2]]}", 14, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
-                Label(new Rect(row.x + 66, row.y, 150, row.height), $"{AnimalNames[group[0]]}·{AnimalNames[group[1]]}·{AnimalNames[group[2]]}", 12, Muted);
+                string Star(int k) => k == leader ? "<color=#E9C982>★</color>" : "";
+                Label(new Rect(row.x + 4, row.y, 70, row.height), $"{Star(0)}{Branches[group[0]]}{Star(1)}{Branches[group[1]]}{Branches[group[2]]}", 14, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Label(new Rect(row.x + 72, row.y, 150, row.height), $"{Star(0)}{AnimalNames[group[0]]}·{Star(1)}{AnimalNames[group[1]]}·{AnimalNames[group[2]]}", 12, Muted);
                 var mark = new Rect(row.xMax - 128, row.y + 6, 12, 12);
                 Fill(mark, Tones[data.ElementOf(first + i)], 3);
                 Label(new Rect(row.xMax - 112, row.y, 108, row.height), $"→ {unit.name}", 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -1261,8 +1263,12 @@ namespace Cheonmyeongrok
 
             // 왕 개(영수 포함)는 정보창 아래에 영물(토 도깨비) 합성 재료 줄을 붙인다.
             bool fuse = fodder == null && run.Editable && b.species == Dog && b.tier >= 2;
-            var r = CardRect(At(b, area), Size(b.species, b.tier), h + (fuse ? FuseStripHeight + 4 : 0), area);
+            // 대장 동물 왕 이상은 정보창 아래에 신수 조합 재료 줄([★대장] + [성체] + [성체] → 合)을 붙인다.
+            bool combine = fodder == null && run.Editable && b.tier >= LeaderTier && IsLeader(b.species);
+            bool strip = fuse || combine;
+            var r = CardRect(At(b, area), Size(b.species, b.tier), h + (strip ? FuseStripHeight + 4 : 0), area);
             if (fuse) FuseStrip(new Rect(r.x, r.y + h + 4, r.width, FuseStripHeight));
+            if (combine) CombineStrip(new Rect(r.x, r.y + h + 4, r.width, FuseStripHeight), b);
             r.height = h;
             CardBase(r, b.species, b.tier);
             Color tone = TierColor(b.species, b.tier);
@@ -1338,6 +1344,40 @@ namespace Cheonmyeongrok
             }
         }
 
+        // ── 신수 조합 줄: [★대장 왕] + [성체] + [성체] → 合. 갖춘 재료는 선명하게, 모자란 재료는 어둡게(그 종 성체 그림).
+        //    누르면 대장 자리에 신수가 생기고 나머지 둘은 사라진다. ──
+        void CombineStrip(Rect r, Beast leader)
+        {
+            Fill(r, new Color(.05f, .07f, .10f, .94f), 8);
+            Outline(r, new Color(.92f, .79f, .51f, .4f), 1.5f, 8);
+            var group = DivineGroup(leader.species, out int divine);
+            bool ready = run.CanCombine(leader, out var first, out var second);
+            first ??= run.beasts.FirstOrDefault(x => x != leader && x.species == group[1] && x.tier >= MemberTier);
+            second ??= run.beasts.FirstOrDefault(x => x != leader && x.species == group[2] && x.tier >= MemberTier);
+            const float icon = 28, plus = 9;
+            float x = r.x + 6, y = r.y + (r.height - icon) / 2;
+            var lead = new Rect(x, y, icon, icon);
+            FuseIcon(lead, ArtPath(leader.species, leader.tier), true);
+            Label(new Rect(lead.x - 3, lead.y - 6, 14, 14), "★", 11, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            x += icon; Label(new Rect(x, y, plus, icon), "+", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold); x += plus;
+            FuseIcon(new Rect(x, y, icon, icon), first != null ? ArtPath(first.species, first.tier) : ArtPath(group[1], MemberTier), first != null);
+            x += icon; Label(new Rect(x, y, plus, icon), "+", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold); x += plus;
+            FuseIcon(new Rect(x, y, icon, icon), second != null ? ArtPath(second.species, second.tier) : ArtPath(group[2], MemberTier), second != null);
+            x += icon; Label(new Rect(x, y, plus, icon), "→", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold); x += plus;
+            FuseIcon(new Rect(x, y, icon, icon), ArtPath(divine, DivineTier), ready);
+            var go = new Rect(r.xMax - 6 - 38, r.y + 4, 38, r.height - 8);
+            bool over = ready && Hover(go);
+            Fill(go, ready ? (over ? new Color32(245, 219, 160, 255) : new Color32(228, 199, 135, 255)) : new Color32(52, 54, 52, 255), 7);
+            Label(go, "合", 18, ready ? (Color)new Color32(42, 33, 20, 255) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (ready && Hit(go) && run.Combine(leader.id, data))
+            {
+                Save();
+                selected = -1;
+                summonFx[leader.id] = Time.unscaledTime;
+                Notify($"{data.UnitAt(divine).name} 조합", false);
+            }
+        }
+
         // 재료 그림: 갖췄으면 선명하게, 없으면 어둡게
         void FuseIcon(Rect r, string path, bool have)
         {
@@ -1383,7 +1423,8 @@ namespace Cheonmyeongrok
         {
             StageRange(stageOf, data, out int start, out int end, out _);
             int per = GrowthOf(stageOf.species, data).xpPerLevel[stageOf.tier];
-            float total = Mathf.Max(1, end - start) * per;
+            if (end <= start) return 1;   // 신수처럼 레벨 구간이 없으면 가득 찬 막대
+            float total = (end - start) * per;
             return Mathf.Clamp01(((level - start) * per + xp) / total);
         }
 
@@ -1719,12 +1760,13 @@ namespace Cheonmyeongrok
             Fill(frame, BoardFill, 10);
             Outline(frame, caveTheme ? PanelEdge : new Color(1, 1, 1, .06f), caveTheme ? 2.5f : 1.5f, 10);
 
-            int special = run.Combo(out var pillars);
-            Color comboTone = special >= 0 && special < 16 ? TrioTone : SeasonTone;
+            // 같은 동물(같은 지지) 공명 수: 2개 이상이면 그 지지 칸에 소환될 등급을 표시한다(예: ×2 성체).
+            var counts = run.ResonanceCounts();
             for (int i = 0; i < run.hand.Length; i++)
             {
                 int card = run.hand[i], stem = Stem(card), branch = Branch(card);
-                bool lit = Resonates(card), joined = pillars.Contains(i);
+                bool lit = Resonates(card);
+                int same = lit ? counts[branch] : 0;
                 float x = 18 + i * 262, cx = x + 126;
                 var top = new Rect(x, 130, 252, 145);
                 var bottom = new Rect(x, 285, 252, 155);
@@ -1756,8 +1798,7 @@ namespace Cheonmyeongrok
                 Badge(bottom, branchElement);
                 if (Icon(new Rect(bottom.xMax - 42, bottom.yMax - 42, 32, 32), "↻", 28, new Color(1, 1, 1, .75f))) Reroll(i, Part.Branch);
 
-                // 강조: 삼합·방합 참여 지지(색 번짐) → 공명·마우스 올림(금색 테두리)
-                if (joined) Glow(new Rect(bottom.x - 5, bottom.y - 5, bottom.width + 10, bottom.height + 10), comboTone);
+                // 강조: 공명·마우스 올림(금색 테두리)
                 if (lit || focus)
                 {
                     if (lit) { Glow(top, Gold); Glow(bottom, Gold); }
@@ -1772,12 +1813,15 @@ namespace Cheonmyeongrok
                     Outline(tag, Gold, 2, 19);
                     Label(tag, "✦ 공명", 26, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
-                if (joined)
+                if (same >= 2)
                 {
-                    var tag = new Rect(cx - 62, bottom.yMax - 19, 124, 38);
+                    // 같은 동물 공명 2개 이상: 지지 칸 아래 가장자리에 소환될 등급(그 등급 색)
+                    int tier = Mathf.Min(3, same - 1);
+                    Color tone = TierColor(branch, tier);
+                    var tag = new Rect(cx - 74, bottom.yMax - 19, 148, 38);
                     Fill(tag, new Color32(18, 22, 30, 255), 19);
-                    Outline(tag, comboTone, 2, 19);
-                    Label(tag, special < 16 ? "◎ 삼합" : "◎ 방합", 26, comboTone, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Outline(tag, tone, 2, 19);
+                    Label(tag, $"×{same} {TierNames[tier]}", 26, tone, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
                 // 기둥 리롤
                 if (Icon(new Rect(cx - 30, 452, 60, 46), "↓↑", 34, IconGold)) Reroll(i, Part.All);
@@ -1877,12 +1921,10 @@ namespace Cheonmyeongrok
             Label(new Rect(r.xMax - 262, r.y + 2, 250, 24),
                 $"<color=#B9A7F2>소울 {run.soul}</color>   <color=#E9C982>정수 {run.essence}</color>", 12, Muted, TextAnchor.MiddleRight);
             float gap = 6, top = r.y + 24, w = (r.width - 24 - gap * 3) / 4, rowHeight = (r.height - 24 - 8 - gap * 2) / 3;
-            // 1줄: 십이지 새끼·성체·왕·영수(소울) / 2줄: 신수 1·2·3단계(소울) / 3줄: 오행 목화토금수(정수)
+            // 1줄: 십이지 새끼·성체·왕·영수(소울) / 2줄: 신수 한 칸(소울, 줄 전체 폭) / 3줄: 오행 목화토금수(정수)
             for (int stage = 0; stage < 4; stage++)
                 UpgradeCell(new Rect(r.x + 12 + stage * (w + gap), top, w, rowHeight), stage, false);
-            for (int stage = 0; stage < 3; stage++)
-                UpgradeCell(new Rect(r.x + 12 + stage * (w + gap), top + rowHeight + gap, w, rowHeight), stage, true);
-            Label(new Rect(r.x + 12 + 3 * (w + gap), top + rowHeight + gap, w, rowHeight), "← 신수\n(삼합·방합)", 11, Muted, TextAnchor.MiddleCenter);
+            UpgradeCell(new Rect(r.x + 12, top + rowHeight + gap, r.width - 24, rowHeight), 0, true);
             float ew = (r.width - 24 - gap * 4) / 5;
             for (int element = 0; element < 5; element++)
                 ElementCell(new Rect(r.x + 12 + element * (ew + gap), top + (rowHeight + gap) * 2, ew, rowHeight), element);
@@ -1918,10 +1960,10 @@ namespace Cheonmyeongrok
             bool on = GUI.enabled;
             int cost = run.UpgradeCost(stage, special, data);
             int done = (special ? run.specialUpgrades : run.upgrades)[stage];
-            string name = special ? $"신수 {stage + 1}단계" : TierNames[stage];
+            string name = special ? "신수" : TierNames[stage];
             bool ready = run.Editable && run.soul >= cost;
             GUI.enabled = on && ready;
-            Color tone = special ? SpecialTierColors[stage] : BasicTierColors[stage];
+            Color tone = special ? SpecialTierColors[DivineTier] : BasicTierColors[stage];
             Fill(cell, CellFill(Hover(cell)), 5);
             Outline(cell, ready ? tone : new Color(tone.r, tone.g, tone.b, .3f), ready ? 1.5f : 1, 5);
             Label(new Rect(cell.x, cell.y + 1, cell.width, cell.height / 2), $"{name} +{done}", 12, ready ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);

@@ -20,7 +20,7 @@ namespace Cheonmyeongrok
 
         // 레벨 성장: stageStart[i] 레벨에 i단계로 진화, xpPerLevel[i]는 그 단계에서 한 레벨에 필요한 경험치, perLevel은 단계 안 레벨당 능력치 증가율
         [Serializable] public sealed class Growth { public int[] stageStart, xpPerLevel; public int maxLevel; public double perLevel; }
-        // 소울 업그레이드: 단계(새끼·성체·왕·영수)별 첫 비용 cost, 신수(삼합·방합) 1–3단계 첫 비용 specialCost,
+        // 소울 업그레이드: 단계(새끼·성체·왕·영수)별 첫 비용 cost, 신수(삼합·방합) 한 칸 첫 비용 specialCost[0],
         // 한 번 할 때마다 비용 + 첫 비용 × growth, 한 번당 공격·체력 +attack%·+health%
         [Serializable] public sealed class UpgradeRule { public int[] cost, specialCost; public double growth; public int attack, health; }
         // 정수 오행 업그레이드: 첫 비용 cost, 한 번 할 때마다 +step, 한 번당 그 오행 동물 공격·체력 +attack%·+health%
@@ -89,7 +89,7 @@ namespace Cheonmyeongrok
         public int[] hand;
         // summoned: 이번 원정에서 지금까지 소환한 동물 수(목화토금수별). 오행 비율 표시용.
         public int[] summoned;
-        public int[] seen = new int[12], wards = new int[2], upgrades = new int[4], specialUpgrades = new int[3], elementUpgrades = new int[5];
+        public int[] seen = new int[12], wards = new int[2], upgrades = new int[4], specialUpgrades = new int[1], elementUpgrades = new int[5];
         public double[] chill = new double[2];
         public List<string> claimed = new List<string>();
         public List<string> log = new List<string>();
@@ -124,10 +124,12 @@ namespace Cheonmyeongrok
         public static int Branch(int card) => card % 12;
         public static int StemElement(int card) => Stem(card) / 2;
         public static bool Resonates(int card) => StemElement(card) == BranchElements[Branch(card)];
-        // 삼합·방합 유닛(사신·계절 동물)은 3단계, 나머지는 4등급
+        // 신수(사신·계절 동물, 종 12–19)는 단계 없는 독립 개체다(2026-12-01 확정). 능력치·전투 효과는 예전 3단계 값을 쓰므로
+        // 내부 tier는 항상 DivineTier(2)로 둔다. 기본 동물은 4등급(새끼·성체·왕·영수).
+        public const int DivineTier = 2;
         public static bool IsSpecial(int species) => species >= 12 && species < 20;
-        public static int MaxTier(int species) => IsSpecial(species) ? 2 : 3;
-        public static string TierName(int species, int tier) => IsSpecial(species) ? (tier + 1) + "단계" : TierNames[tier];
+        public static int MaxTier(int species) => IsSpecial(species) ? DivineTier : 3;
+        public static string TierName(int species, int tier) => IsSpecial(species) ? "신수" : TierNames[tier];
         static int Round(double value) => (int)Math.Floor(value + .5);
         static double Clamp(double v, double lo, double hi) => v < lo ? lo : v > hi ? hi : v;
         static double Effect(double value, int tier) => value * (1 + .5 * tier);
@@ -309,29 +311,67 @@ namespace Cheonmyeongrok
             return false;
         }
 
-        // 삼합·방합이 있으면 특수 종 번호와 참여 기둥을 돌려준다. 4기둥으로는 둘이 동시에 성립하지 않는다.
-        public int Combo(out int[] pillars)
+        // ── 소환 규칙(2026-12-01 확정): 공명한 기둥(천간·지지 오행이 같은 기둥)만 소환한다.
+        //    같은 동물(같은 지지) 공명 수 1·2·3·4개 → 그 동물 1마리를 새끼(Lv1)·성체(Lv5)·왕(Lv13)·영수(Lv20)로.
+        //    공명하지 않은 기둥은 아무것도 소환하지 않는다. 판정은 음양 전환 뒤의 실제 지지 기준이다. ──
+        // 지지별 공명 기둥 수(길이 12)
+        public int[] ResonanceCounts()
         {
-            var branches = hand.Select(Branch).ToArray();
-            for (int i = 0; i < 8; i++)
+            var counts = new int[12];
+            foreach (int card in hand) if (Resonates(card)) counts[Branch(card)]++;
+            return counts;
+        }
+
+        // ── 신수 = 필드 조합(2026-12-01 확정): 대장 동물 왕 1 + 나머지 두 동물 성체 1씩. 등급이 더 높은 재료도 되고, 가장 낮은 등급부터 쓴다.
+        //    대장은 신수와 오행·음양이 같은 동물: 삼합은 가운데(亥★卯未 토끼·寅★午戌 말·巳★酉丑 닭·申★子辰 쥐),
+        //    방합은 계절을 여는 동물(★寅卯辰 호랑이·★巳午未 뱀·★申酉戌 원숭이·★亥子丑 돼지). 신수는 대장 자리에 생기고 진영도 대장을 따른다.
+        //    지지 조합(삼합·방합)은 전통에서 가져왔고, 신수 조합과 효과는 게임이 만든 것이다. ──
+        public const int LeaderTier = 2, MemberTier = 1;
+
+        // 그 동물이 대장인 신수의 재료 세 지지(대장이 첫째). 대장이 아니면 null.
+        public static int[] DivineGroup(int species, out int divine)
+        {
+            for (int i = 0; i < 4; i++)
             {
-                var group = i < 4 ? Trios[i] : Seasons[i - 4];
-                if (!group.All(branches.Contains)) continue;
-                pillars = group.Select(b => Array.IndexOf(branches, b)).ToArray();
-                return 12 + i;
+                if (Trios[i][1] == species) { divine = 12 + i; return new[] { Trios[i][1], Trios[i][0], Trios[i][2] }; }
+                if (Seasons[i][0] == species) { divine = 16 + i; return new[] { Seasons[i][0], Seasons[i][1], Seasons[i][2] }; }
             }
-            pillars = new int[0];
-            return -1;
+            divine = -1;
+            return null;
         }
 
-        public static string ComboName(int special)
+        public static bool IsLeader(int species) => DivineGroup(species, out _) != null;
+
+        // 재료 고르기: 그 종에서 tier 이상인 동물 중 가장 낮은 등급(같으면 낮은 레벨)
+        Beast Material(int species, int tier, Beast except) =>
+            beasts.Where(b => b != except && b.species == species && b.tier >= tier).OrderBy(b => b.tier).ThenBy(b => b.level).FirstOrDefault();
+
+        // 대장 동물로 신수를 만들 수 있는지. 재료 두 마리(없으면 null)를 함께 돌려준다.
+        public bool CanCombine(Beast leader, out Beast first, out Beast second)
         {
-            var group = special < 16 ? Trios[special - 12] : Seasons[special - 16];
-            return string.Concat(group.Select(b => Branches[b])) + (special < 16 ? " 삼합" : " 방합");
+            first = second = null;
+            if (leader == null || !Editable || leader.tier < LeaderTier) return false;
+            var group = DivineGroup(leader.species, out _);
+            if (group == null) return false;
+            first = Material(group[1], MemberTier, leader);
+            second = Material(group[2], MemberTier, leader);
+            return first != null && second != null;
         }
 
-        // 합 소환 단계: 참여 기둥 공명 0–1개 1단계, 2개 2단계, 3개 3단계
-        public int ComboTier(int[] pillars) => Math.Max(0, pillars.Count(p => Resonates(hand[p])) - 1);
+        // 대장 동물이 신수가 되고(자리·진영 유지), 재료 두 마리는 사라진다.
+        public bool Combine(int leaderId, DefenseData data)
+        {
+            var leader = Find(leaderId);
+            if (!CanCombine(leader, out var first, out var second)) return false;
+            DivineGroup(leader.species, out int divine);
+            beasts.Remove(first);
+            beasts.Remove(second);
+            leader.species = divine;
+            leader.tier = DivineTier;
+            leader.level = data.specialGrowth.stageStart[DivineTier];
+            leader.xp = 0;
+            return true;
+        }
 
         // ── 소환 ──
         public void Summon(DefenseData data, Func<int, int> draw)
@@ -346,24 +386,17 @@ namespace Cheonmyeongrok
                 beasts.Add(beast);
                 summoned[data.ElementOf(species)]++;
             }
-            int special = Combo(out var pillars);
-            if (special >= 0)
+            // 같은 동물 공명 수 → 등급(1 새끼, 2 성체, 3 왕, 4 영수). 진영은 동물 음양(양 = 위, 음 = 아래).
+            var counts = ResonanceCounts();
+            for (int animal = 0; animal < 12; animal++)
             {
-                // 합 소환: 참여한 세 기둥이 특수 유닛 1마리가 된다. 진영은 다수 음양(임시).
-                int tier = ComboTier(pillars);
-                int yang = pillars.Count(p => Branch(hand[p]) % 2 == 0);
-                Add(special, tier, yang >= 2 ? 0 : 1);
-                log.Add($"{ComboName(special)} → {data.UnitAt(special).name} {TierName(special, tier)}");
-            }
-            for (int i = 0; i < hand.Length; i++)
-            {
-                if (pillars.Contains(i)) continue;
-                int animal = Branch(hand[i]);
+                if (counts[animal] == 0) continue;
+                int tier = Math.Min(3, counts[animal] - 1);
                 seen[animal] = 1;
-                Add(animal, Resonates(hand[i]) ? 1 : 0, animal % 2);
+                Add(animal, tier, animal % 2);
+                log.Add($"{AnimalNames[animal]} {TierNames[tier]}" + (counts[animal] >= 2 ? $" (공명 ×{counts[animal]})" : ""));
             }
-            int resonance = hand.Count(Resonates);
-            if (resonance > 0) log.Add(resonance + "중 공명");
+            if (counts.Sum() == 0) log.Add("공명 없음 · 빈손");
 
             // 별도 판정 대상. 보상은 미결정이라 표시만 한다.
             var elements = new int[5];
@@ -435,16 +468,16 @@ namespace Cheonmyeongrok
         public int XpNeed(Beast beast, DefenseData data)
         {
             var growth = GrowthOf(beast.species, data);
-            return beast.level >= growth.maxLevel ? 0 : growth.xpPerLevel[beast.tier];
+            // 신수는 단계 없는 독립 개체라 레벨이 오르지 않는다(판 중 성장 방법은 미결정).
+            return beast.level >= growth.maxLevel || IsSpecial(beast.species) ? 0 : growth.xpPerLevel[beast.tier];
         }
 
-        // 기본 동물 계열(십이지·영물)은 십이지 제물만, 삼합·방합 유닛은 삼합·방합 제물만 받는다.
+        // 기본 동물 계열(십이지·영물)은 십이지 제물만 받는다. 신수는 제물을 받지도, 제물이 되지도 않는다.
         public bool CanFeed(Beast target, Beast fodder, DefenseData data)
         {
             if (target == null || fodder == null || target == fodder) return false;
-            bool special = IsSpecial(target.species);
-            if (special != IsSpecial(fodder.species)) return false;
-            if (!special && (fodder.species >= 12 || fodder.tier >= 3)) return false;
+            if (IsSpecial(target.species) || IsSpecial(fodder.species)) return false;
+            if (fodder.species >= 12 || fodder.tier >= 3) return false;
             return target.level < GrowthOf(target.species, data).maxLevel;
         }
 
@@ -534,7 +567,9 @@ namespace Cheonmyeongrok
         public void Migrate(DefenseData data)
         {
             if (upgrades == null || upgrades.Length != 4) upgrades = new int[4];
-            if (specialUpgrades == null || specialUpgrades.Length != 3) specialUpgrades = new int[3];
+            // 신수 업그레이드는 한 칸으로 합쳤다. 예전 1–3단계 칸 중 가장 많이 한 횟수를 이어 받는다.
+            if (specialUpgrades == null || specialUpgrades.Length != 1)
+                specialUpgrades = new[] { specialUpgrades == null || specialUpgrades.Length == 0 ? 0 : specialUpgrades.Max() };
             if (elementUpgrades == null || elementUpgrades.Length != 5) elementUpgrades = new int[5];
             // 레벨당 경험치가 줄었을 때 남는 경험치를 레벨로 바꾼다(진화 레벨에 닿으면 진화).
             foreach (var b in beasts) GainXp(b, 0, data);
@@ -563,6 +598,13 @@ namespace Cheonmyeongrok
                 }
                 beast.xp = beast.level >= growth.maxLevel ? 0 : xp;
             }
+            // 예전 1–3단계 신수는 단계 없는 신수로 바꾼다.
+            foreach (var beast in beasts.Where(b => IsSpecial(b.species)))
+            {
+                beast.tier = DivineTier;
+                beast.level = data.specialGrowth.stageStart[DivineTier];
+                beast.xp = 0;
+            }
         }
 
         // ── 능력치: 단계 배율 × (1 + 단계 안 레벨 × 레벨당 증가율) × (1 + (수집 버프 + 오행 시너지 + 업그레이드)/100) ──
@@ -587,7 +629,7 @@ namespace Cheonmyeongrok
             var growth = GrowthOf(species, data);
             bool special = IsSpecial(species);
             double level = 1 + growth.perLevel * (lv - growth.stageStart[tier]);
-            int upgraded = withUpgrades ? (special ? specialUpgrades : upgrades)[tier] : 0;
+            int upgraded = withUpgrades ? (special ? specialUpgrades[0] : upgrades[tier]) : 0;
             int element = withUpgrades ? elementUpgrades[data.ElementOf(species)] : 0;
             int synergy = species < 12 ? SynergyBonus(BranchElements[species], data) : 0;
             health = Round(unit.hp * (special ? data.specialHealth : data.tierHealth)[tier] * level
@@ -596,7 +638,7 @@ namespace Cheonmyeongrok
                            * (1 + (buff + synergy + upgraded * data.upgrade.attack + element * data.elementUpgrade.attack) / 100d));
         }
 
-        // ── 소울 업그레이드: 기본 동물은 새끼·성체·왕·영수, 신수(삼합·방합)는 1–3단계별로 공격·체력을 올린다. 할 때마다 비용이 늘어난다. ──
+        // ── 소울 업그레이드: 기본 동물은 새끼·성체·왕·영수 단계별, 신수(삼합·방합)는 한 칸(stage 0)으로 공격·체력을 올린다. 할 때마다 비용이 늘어난다. ──
         // 비용은 할 때마다 첫 비용 × growth씩 일정하게 늘어난다(곱으로 불어나지 않게 해 수입이 일정하면 구매 간격도 일정하다).
         public int UpgradeCost(int stage, bool special, DefenseData data) =>
             Round((special ? data.upgrade.specialCost : data.upgrade.cost)[stage]
