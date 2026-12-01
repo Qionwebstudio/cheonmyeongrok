@@ -1333,7 +1333,9 @@ namespace Cheonmyeongrok
 
             int need = run.XpNeed(b, data);
             // 합치면 레벨을 넘기는 경우: 넘긴 뒤 레벨에서의 경험치까지 보여 준다(예: 경험치 3/6 +9 → Lv14 0/3).
-            string xpLine = need > 0 ? $"경험치 {b.xp}/{need}" + Delta(gain) : "최대 레벨" + Delta(gain);
+            // 수련치(적 처치로 쌓이는 경험치 조각)가 있으면 함께 보여 준다.
+            string xpLine = (need > 0 ? $"경험치 {b.xp}/{need}" + Delta(gain) : "최대 레벨" + Delta(gain))
+                + (need > 0 && b.train > 0 ? $"  <color=#9FD3F0>수련 {b.train:0.0}/{data.trainPerXp:0}</color>" : "");
             if (after != null && after.level > b.level)
             {
                 int afterNeed = run.XpNeed(after, data);

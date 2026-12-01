@@ -6,6 +6,7 @@
 - 한 일(Claude): 신수 = 필드 조합(대장 왕 + 성체 2). 신수는 단계 없음(내부 tier 2·Lv9 고정, 공격 14.75·체력 8.5), 제물 불가, 업그레이드 한 칸(첫 비용 40). 예전 저장 신수·업그레이드 Migrate.
 - 한 일(Claude, 최근): 조합 UI를 조합식 줄로 통일(`DefenseRun.Recipes`·`Gather`·`CanMake`·`Make`, Sanctuary `RecipeRow`·`RecipeSlot`). `[결과] = [★베이스] + [재료]…`, 모은 칸 밝게·없는 칸 어둡게. 베이스 조건(종·등급, 예: 뱀 왕)을 채운 동물을 누를 때만 정보창 아래 자동 표시(사용자 규칙), 다 모이면 금테 숨쉬기·빛 띠·'合' 딱지 이펙트 후 줄 눌러 조합. 왼쪽 위 조합표는 탭(삼합/방합) + 같은 줄(그 자리에서 조합 가능). 토 도깨비 조합식은 사용자 결정으로 지움(예전 저장의 도깨비는 남음).
 - 한 일(Claude, 최근): 쥐왕 스킬 "얼음 가시". 쥐 왕 이상이 4번째 공격마다 대상 앞 땅에 가시 → 같은 줄 대상~+0.14 적 모두 공격력×1.5 피해·감속 60% 2초(DefenseData 쥐 skill.spikes 등, `DefenseRun.Cast`·`Bursts`). 연출은 사용자 제공 pixelfx 시트 `Resources/Art/effects/ice-spikes.png`(91칸 30fps, Sanctuary `DrawSkillFx`). 원본·json은 `ArtConcepts/2026-12-01_쥐왕얼음가시/`.
+- 한 일(Claude, 최근): 수련 — 적 처치 때 피해 비율로 수련치 분배(일반 1·보스 25, 5 = 경험치 1), 정보창에 수련 표시(`Train`·`Credit`).
 - 한 일(Claude, 최근): 단련 — 제물 먹을 때마다 체력·공격 +5% 영구(`fodderBonus`·`Beast.bonus`, StatsOf·FeedPreview 반영). 성체 정체기 완화.
 - 한 일(Claude, 최근): 현상금 보스 중복 도전 — 준비된 보스 여럿 선택 가능, 라운드 적을 다 잡으면 한꺼번에 출현, 보상·성문 피해는 보스별(`challenges`·`bountyBosses`·`bountyKills`·`Enemy.boss`, 예전 저장 Migrate).
 - 한 일(Claude, 최근): 제물 강화(사용자 요청) — 제물 XP 성체 2→3·왕 8→12(새끼 1 유지), 단계 안 레벨당 능력치 +4%→+6%(DefenseData `fodderXp`·`basicGrowth.perLevel`).

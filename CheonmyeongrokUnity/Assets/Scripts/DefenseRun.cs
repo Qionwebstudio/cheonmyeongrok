@@ -13,6 +13,8 @@ namespace Cheonmyeongrok
         public int[] fodderXp, specialFodderXp, synergy;
         // fodderBonus: 제물 한 마리를 먹을 때마다 받는 쪽 체력·공격에 영구로 더하는 %(단련, 등급과 상관없이 같은 값)
         public int fodderBonus;
+        // 수련: 적 처치 때 나눠 주는 수련치(일반 적 trainKill, 정규·현상금 보스 trainBoss), trainPerXp 수련치 = 경험치 1
+        public double trainKill, trainBoss, trainPerXp;
         public Growth basicGrowth, specialGrowth;
         public UpgradeRule upgrade;
         public Unit[] animals, divine, seasonal, spirits;
@@ -91,6 +93,8 @@ namespace Cheonmyeongrok
         public int[] challenges = new int[5];
         public List<int> bountyBosses = new List<int>();
         public int bountyKills;
+        // 이번 전투에서 수련으로 오른 경험치 합(라운드 끝 기록용)
+        public int trainedXp;
         public bool challenge;
         // 대운: fortunes는 지금까지 고른 대운 번호, fortuneOffer는 지금 고를 후보 3개(없으면 null이나 빈 배열)
         public List<int> fortunes = new List<int>();
@@ -110,12 +114,14 @@ namespace Cheonmyeongrok
 
         // 보유 동물. tier는 진화 단계(레벨로 정해짐), xp는 현재 레벨 안의 경험치, x·y는 전장 비율 좌표다.
         // bonus: 단련(제물을 먹을 때마다 쌓이는 체력·공격 % 보너스, 진화해도 유지). 예전 저장은 0.
-        [Serializable] public sealed class Beast { public int id, species, tier, level, xp, lane, bonus; public double x, y; }
+        // train: 수련치(적을 잡을 때 피해 비율만큼 쌓이고 trainPerXp마다 경험치 1). 예전 저장은 0.
+        [Serializable] public sealed class Beast { public int id, species, tier, level, xp, lane, bonus; public double x, y, train; }
 
         // 전투 중 개체. 전투를 시작할 때 보유 동물로부터 만든다. strike·tx·ty는 공격 연출용, dealt·taken은 이번 라운드 통계(준·받은 피해).
         [Serializable] public sealed class Ally
         {
-            public int lane, species, tier, level, casts, cycle;
+            // owner: 이 전투 개체를 만든 보유 동물 id(수련치를 돌려줄 곳, 예전 저장은 -1)
+            public int lane, species, tier, level, casts, cycle, owner = -1;
             // hy: 전투 시작 때 세로 자리. 적이 없으면 이 자리로 돌아간다(옛 저장은 0이라 y로 대신한다).
             public double x, y, hy, hp, maxHp, attack, period, cooldown, range, strike, tx, ty, dealt, taken;
         }
@@ -128,6 +134,9 @@ namespace Cheonmyeongrok
             // soul·breach: 십이지 무리 적만 쓴다(라운드 합을 30마리에 나눈 몫). 예전 적은 0이고 EnemyType 값을 쓴다.
             // boss: 현상금 보스 번호(1–5, 아니면 0). 예전 저장의 현상금 보스는 0이라 difficulty로 대신한다.
             public int lane, attack, burnOwner = -1, soul, breach, boss;
+            // hitBy·hitDamage: 이 적에게 피해를 준 아군 번호와 피해 합(잡았을 때 수련치를 나누는 데 쓴다)
+            public List<int> hitBy = new List<int>();
+            public List<double> hitDamage = new List<double>();
             public double hp, maxHp, x, cooldown, slow, slowLeft, burn, burnLeft;
         }
 
@@ -781,7 +790,7 @@ namespace Cheonmyeongrok
                     x = b.x, y = b.y, hy = b.y, lane = b.lane, species = b.species, tier = b.tier, level = b.level,
                     hp = hp, maxHp = hp, range = unit.range, attack = attack,
                     period = unit.period / (1 + haste[b.lane]), cycle = Math.Max(2, 4 - quicken[b.lane]),
-                    cooldown = .12 + order++ % 4 * .05
+                    cooldown = .12 + order++ % 4 * .05, owner = b.id
                 });
             }
             // 대운: 역마살(공격 속도 +25%), 괴강살(진영마다 레벨이 가장 높은 1마리 공격·체력 2배)
@@ -798,7 +807,7 @@ namespace Cheonmyeongrok
             revived = new int[2];
             enemies.Clear();
             log.Clear();
-            tickCount = spawned = defeated = leaks = bossTicks = 0;
+            tickCount = spawned = defeated = leaks = bossTicks = trainedXp = 0;
             // 고른 현상금 보스(여럿 가능)마다 쿨타임을 걸고, 라운드 적을 다 잡으면 한꺼번에 나온다.
             bounty = Bounty.None;
             bountyBosses ??= new List<int>();
@@ -854,12 +863,17 @@ namespace Cheonmyeongrok
                 {
                     double before = enemy.hp;
                     enemy.hp -= enemy.burn * dt;
-                    if (enemy.burnOwner >= 0 && enemy.burnOwner < allies.Count) allies[enemy.burnOwner].dealt += before - Math.Max(0, enemy.hp);
+                    if (enemy.burnOwner >= 0 && enemy.burnOwner < allies.Count)
+                    {
+                        allies[enemy.burnOwner].dealt += before - Math.Max(0, enemy.hp);
+                        Credit(enemy, enemy.burnOwner, before - Math.Max(0, enemy.hp));
+                    }
                     enemy.burnLeft -= dt;
                     if (enemy.burnLeft <= 0) enemy.burn = 0;
                 }
                 if (enemy.hp <= 0)
                 {
+                    Train(enemy, enemy.type == "bounty" || enemy.type == "warden" ? data.trainBoss : data.trainKill, data);
                     if (enemy.type == "bounty")
                     {
                         int boss = enemy.boss > 0 ? enemy.boss : difficulty;
@@ -958,7 +972,11 @@ namespace Cheonmyeongrok
                 log.Add(bountyBosses.Count > 1 ? $"현상금 보스 {bountyBosses.Count}마리 출현" : "현상금 보스 출현");
                 return;
             }
-            if (cleared && bounty != Bounty.Active) phase = wave == data.waves ? Phase.Won : Phase.Clear;
+            if (cleared && bounty != Bounty.Active)
+            {
+                phase = wave == data.waves ? Phase.Won : Phase.Clear;
+                if (trainedXp > 0) log.Add($"수련 · 경험치 +{trainedXp}");
+            }
         }
 
         // 아군 행동: 시야 안에 적이 들어오면 사거리까지 걸어가 공격한다. 구분선의 적은 양 진영 모두 노린다.
@@ -1058,12 +1076,50 @@ namespace Cheonmyeongrok
         [NonSerialized] List<Burst> bursts;
         public List<Burst> Bursts => bursts ??= new List<Burst>();
 
-        // 피해를 주고 실제로 깎인 만큼(남은 체력을 넘지 않게) 통계에 더한다.
-        static void Hurt(Ally ally, Enemy foe, double damage)
+        // 피해를 주고 실제로 깎인 만큼(남은 체력을 넘지 않게) 통계에 더한다. 수련치를 나누려고 누가 얼마나 때렸는지도 적어 둔다.
+        void Hurt(Ally ally, Enemy foe, double damage)
         {
             double before = foe.hp;
             foe.hp = Math.Max(0, foe.hp - damage);
             ally.dealt += before - foe.hp;
+            Credit(foe, allies.IndexOf(ally), before - foe.hp);
+        }
+
+        // 적에게 준 피해 기록(아군 번호별 합)
+        static void Credit(Enemy foe, int who, double amount)
+        {
+            if (who < 0 || amount <= 0) return;
+            foe.hitBy ??= new List<int>();
+            foe.hitDamage ??= new List<double>();
+            int k = foe.hitBy.IndexOf(who);
+            if (k < 0) { foe.hitBy.Add(who); foe.hitDamage.Add(amount); }
+            else foe.hitDamage[k] += amount;
+        }
+
+        // ── 수련(2026-12-01 사용자 결정): 적을 잡으면 그 적에게 피해를 준 아군들이 준 피해 비율만큼 수련치를 나눠 받는다
+        //    (일반 적 trainKill, 정규·현상금 보스 trainBoss). 보유 동물에 쌓여 trainPerXp마다 경험치 1이 된다. 신수·최대 레벨은 받지 않는다. ──
+        void Train(Enemy foe, double points, DefenseData data)
+        {
+            if (foe.hitBy == null || foe.hitDamage == null || points <= 0 || data.trainPerXp <= 0) return;
+            double total = 0;
+            for (int k = 0; k < foe.hitDamage.Count; k++) total += foe.hitDamage[k];
+            if (total <= 0) return;
+            for (int k = 0; k < foe.hitBy.Count && k < foe.hitDamage.Count; k++)
+            {
+                int who = foe.hitBy[k];
+                if (who < 0 || who >= allies.Count) continue;
+                var beast = Find(allies[who].owner);
+                if (beast == null || IsSpecial(beast.species)) continue;
+                var growth = GrowthOf(beast.species, data);
+                if (beast.level >= growth.maxLevel) { beast.train = 0; continue; }
+                beast.train += points * foe.hitDamage[k] / total;
+                while (beast.train >= data.trainPerXp && beast.level < growth.maxLevel)
+                {
+                    beast.train -= data.trainPerXp;
+                    GainXp(beast, 1, data);
+                    trainedXp++;
+                }
+            }
         }
 
         public void Advance(DefenseData data, Func<int, int> draw)
