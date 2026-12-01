@@ -177,7 +177,7 @@ namespace Cheonmyeongrok
 
         readonly List<(float at, float x, int lane, string id)> skillFx = new List<(float, float, int, string)>();
 
-        // ── 떠오르는 글자: "+1exp"(하늘색)는 쓰러진 적 몸에서 톡 튀어 오른 뒤 잡은 아군 머리로 날아가 사라진다(누가 경험치를 먹는지 보이게).
+        // ── 떠오르는 글자: "+1exp"(하늘색)는 적을 잡은 아군 머리 위에서 떠오르며 사라진다(누가 경험치를 먹는지 보이게).
         //    "레벨 업!"(금색)은 아군 머리 위로 떠오르며 사라진다. ──
         readonly List<(float at, Vector2 from, Vector2 to, string text, bool big)> floatText = new List<(float, Vector2, Vector2, string, bool)>();
         static readonly Color ExpTone = new Color32(140, 215, 250, 255);
@@ -192,13 +192,7 @@ namespace Cheonmyeongrok
                 if (t >= 1) { floatText.RemoveAt(i); continue; }
                 Vector2 p;
                 if (big) p = from + new Vector2(0, -70 - t * 30);
-                else
-                {
-                    // 0–35%: 적 몸에서 위로 톡, 35–100%: 아군 머리 쪽으로 날아간다.
-                    var pop = from + new Vector2(0, -18);
-                    p = t < .35f ? Vector2.Lerp(from, pop, Mathf.SmoothStep(0, 1, t / .35f))
-                                 : Vector2.Lerp(pop, to, Mathf.SmoothStep(0, 1, (t - .35f) / .65f));
-                }
+                else p = from + new Vector2(0, -6 - t * 26);   // "+1exp": 잡은 아군 머리 위에서 톡 떠오른다
                 float alpha = t < .75f ? 1 : 1 - (t - .75f) / .25f;
                 var rect = new Rect(p.x - 50, p.y - 11, 100, 22);
                 Color tone = big ? Gold : ExpTone;
@@ -217,9 +211,9 @@ namespace Cheonmyeongrok
                 var burst = bursts[i];
                 if (burst.kind == "exp")
                 {
-                    var body = new Vector2((float)burst.x * area.width, (float)data.LaneCenter(burst.lane) * area.height + Shift(burst.lane) - 20);
+                    // 잡은 아군 머리 위에서 떠오른다(누가 경험치를 먹는지 보이게).
                     var head = new Vector2((float)burst.tx * area.width, (float)burst.ty * area.height - 40);
-                    floatText.Add((now, body, head, $"+{burst.amount}exp", false));
+                    floatText.Add((now, head, head, $"+{burst.amount}exp", false));
                 }
                 else if (burst.kind == "levelup")
                 {
@@ -1141,7 +1135,7 @@ namespace Cheonmyeongrok
         bool OverStats(Vector2 mouse, Rect area)
         {
             var screen = mouse + area.position;
-            return recipeStrip.Contains(mouse) || StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
+            return recipeStrip.Contains(mouse) || beastCardRect.Contains(mouse) || StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
                 || CombosButton(area).Contains(screen) || showCombos && CombosPanel(area).Contains(screen)
                 || CodexButton(area).Contains(screen) || SynergyButton(area).Contains(screen) || showSynergy && SynergyRect(area).Contains(screen)
                 || WheelRect(area).Contains(screen) || OverInterface(screen);
@@ -1194,6 +1188,8 @@ namespace Cheonmyeongrok
             {
                 int id = UnderMouse(e.mousePosition, area, -1);
                 if (id >= 0) { dragging = id; dragFrom = e.mousePosition; e.Use(); }
+                // 빈 땅을 누르면 선택을 풀어 정보창을 닫는다(정보창·조합식 줄 위는 OverStats에서 걸러진다).
+                else selected = -1;
             }
             else if (e.type == EventType.MouseDrag && dragging >= 0) e.Use();
             else if (e.type == EventType.MouseUp && dragging >= 0)
@@ -1238,7 +1234,8 @@ namespace Cheonmyeongrok
                 DrawUnit(point, b.species, b.tier, b.level, 1, frame, false, PopScale(age), -1, SwayPhase(b.y, b.species));
                 int need = run.XpNeed(b, data);
                 if (editable && need > 0)
-                    Meter(new Rect(point.x - 16, point.y + Size(b.species, b.tier) * .42f + 2, 32, 4), b.xp / (float)need, new Color(.55f, .75f, .95f));
+                    // 다음 진화(새끼면 성체, 최종 단계면 최대 레벨)까지의 진행 막대
+                    Meter(new Rect(point.x - 18, point.y + Size(b.species, b.tier) * .42f + 2, 36, 4), StageProgress(b, b.level, b.xp), new Color(.55f, .75f, .95f));
             }
             if (held != null)
             {
@@ -1251,7 +1248,7 @@ namespace Cheonmyeongrok
             if (confirming) { card = pendingOn; feeder = run.Find(pendingFodder); }
             else if (held != null) { if (hover >= 0 && hoverOk) { card = run.Find(hover); feeder = held; } }
             else card = run.Find(pointed >= 0 ? pointed : selected);
-            recipeStrip = new Rect();
+            recipeStrip = beastCardRect = new Rect();
             if (card != null) BeastCard(card, feeder, area);
             // 합성 확인 창: 위 '합성', 아래 '취소'
             if (confirming)
@@ -1403,6 +1400,7 @@ namespace Cheonmyeongrok
                 }
             }
             r.height = h;
+            beastCardRect = r;
             CardBase(r, b.species, b.tier);
             Color tone = TierColor(b.species, b.tier);
             float x = r.x + 10, w = r.width - 18, y = r.y;
@@ -1454,6 +1452,8 @@ namespace Cheonmyeongrok
         }
         // 정보창 아래 조합식 줄 자리(전장 좌표). 이 위를 누르면 아래 동물을 집지 않는다(OverStats).
         Rect recipeStrip;
+        // 보유 동물 정보창 자리(전장 좌표). 정보창 위를 눌러도 선택이 풀리지 않게 OverStats에서 막는다.
+        Rect beastCardRect;
 
         static Rect Grow(Rect r, float d) => new Rect(r.x - d, r.y - d, r.width + d * 2, r.height + d * 2);
 

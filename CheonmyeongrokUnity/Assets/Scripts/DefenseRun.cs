@@ -15,6 +15,8 @@ namespace Cheonmyeongrok
         public int fodderBonus;
         // fodderAbsorb: 제물의 기본 체력·공격(+제물이 흡수해 둔 값) 중 받는 쪽에 영구로 더하는 비율(흡수)
         public double fodderAbsorb;
+        // sameSpeciesAbsorb: 같은 종 제물일 때 흡수 비율 배수(2 = 두 배)
+        public double sameSpeciesAbsorb = 1;
         // 처치 경험치(막타): 일반 적 killXp, 정규·현상금 보스 bossXp. sameSpeciesXp는 같은 종 제물 보너스 경험치
         public int killXp, bossXp, sameSpeciesXp;
         // 라운드 적 난도 배율(2026-12-01, 공명 기둥만 소환으로 아군이 약해져 낮춤): 십이지 무리·정규 보스의 체력 × enemyHealth, 공격 × enemyAttack
@@ -531,7 +533,7 @@ namespace Cheonmyeongrok
             var fodder = Find(fodderId);
             if (!Editable || !CanFeed(target, fodder, data)) return false;
             int gain = FeedGain(target, fodder, data);
-            Absorbed(fodder, data, out int absorbHealth, out int absorbAttack);
+            Absorbed(target, fodder, data, out int absorbHealth, out int absorbAttack);
             beasts.Remove(fodder);
             GainXp(target, gain, data);
             target.bonus += data.fodderBonus;
@@ -540,13 +542,15 @@ namespace Cheonmyeongrok
             return true;
         }
 
-        // 흡수(사용자 규칙): 제물의 지금 체력·공격(정보창에 보이는 값 그대로, 업그레이드·시너지·단련·흡수 포함) × fodderAbsorb(1/3)를 받는 쪽에 영구로 더한다.
-        // 예: 닭새끼(체력 60·공격 20)를 먹으면 체력 +20·공격 +7.
-        void Absorbed(Beast fodder, DefenseData data, out int health, out int attack)
+        // 흡수(사용자 규칙): 제물의 지금 체력·공격(정보창 값 그대로) × 비율을 받는 쪽에 영구로 더한다.
+        // 비율은 다른 종이면 fodderAbsorb(1/3), 같은 종이면 그 sameSpeciesAbsorb배(2배 = 2/3). 경험치처럼 같은 종은 두 배로 오른다.
+        // 예: 닭새끼(체력 60·공격 20)를 닭새끼에게 → 체력 +40·공격 +13, 다른 종 새끼에게 → +20·+7.
+        void Absorbed(Beast target, Beast fodder, DefenseData data, out int health, out int attack)
         {
+            double ratio = data.fodderAbsorb * (target.species == fodder.species ? data.sameSpeciesAbsorb : 1);
             StatsOf(fodder, data, out int nowHealth, out int nowAttack, out _);
-            health = Round(nowHealth * data.fodderAbsorb);
-            attack = Round(nowAttack * data.fodderAbsorb);
+            health = Round(nowHealth * ratio);
+            attack = Round(nowAttack * ratio);
         }
 
         // 제물 경험치 = 단계별 기본값(+같은 종 보너스) + 제물이 그 단계에 막 들어왔을 때보다 더 쌓은 경험치 × fodderRefund.
@@ -593,7 +597,7 @@ namespace Cheonmyeongrok
             gain = FeedGain(target, fodder, data);
             var after = new Beast { id = target.id, species = target.species, tier = target.tier, level = target.level,
                 xp = target.xp, lane = target.lane, x = target.x, y = target.y, bonus = target.bonus + data.fodderBonus };
-            Absorbed(fodder, data, out int absorbHealth, out int absorbAttack);
+            Absorbed(target, fodder, data, out int absorbHealth, out int absorbAttack);
             after.bonusHealth = target.bonusHealth + absorbHealth;
             after.bonusAttack = target.bonusAttack + absorbAttack;
             GainXp(after, gain, data);

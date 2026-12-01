@@ -24,6 +24,7 @@
   "fodderRefund": 0.5,
   "fodderBonus": 5,
   "fodderAbsorb": 0.34,
+  "sameSpeciesAbsorb": 2,
   "killXp": 1,
   "bossXp": 25,
   "sameSpeciesXp": 5,
