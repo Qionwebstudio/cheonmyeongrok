@@ -12,7 +12,7 @@ namespace Cheonmyeongrok
         public double[] tierAttack, tierHealth, specialAttack, specialHealth, laneTop, laneBottom;
         public int[] fodderXp, specialFodderXp;
         // ── 조합 시너지(2026-12-15 사용자 결정) ──
-        // 오행 시너지: 같은 오행의 서로 다른 기본 동물 종 수(새끼부터 셈)로 elementSynergy[오행].values[종 수]%. 그 오행 기본 동물에게만.
+        // 오행 시너지: 같은 오행의 서로 다른 종 수(십이지 새끼부터·사신·계절 동물)로 elementSynergy[오행].values[종 수]%. 그 오행 동물에게만.
         //   kind: health 체력·attack 공격·guard 방어(%p)·boss 보스 피해·speed 공격 속도. 목 체력, 화 공격, 토 방어, 금 보스 피해, 수 공격 속도.
         // 삼합·방합 시너지: 그 조합 동물 중 성체 이상인 종 수로 trioSynergy[종 수]% 공격 / seasonSynergy[종 수]% 체력. 성체 이상 구성원에게만.
         public SynergyRule[] elementSynergy;
@@ -922,12 +922,15 @@ namespace Cheonmyeongrok
         }
 
         // ── 조합 시너지(2026-12-15 사용자 결정) ──
-        // 같은 오행의 서로 다른 기본 동물 종 수(새끼부터 셈)
-        public int Kinds(int element) => beasts.Where(b => b.species < 12 && BranchElements[b.species] == element)
+        // 오행 시너지에 드는 종: 십이지(0–11)·사신(12–15)·계절 동물(16–19). 영물(20–)은 빠진다.
+        public const int SynergySpecies = 20;
+
+        // 같은 오행의 서로 다른 종 수(새끼부터 셈, 사신·계절 동물 포함 — 2026-12-15 사용자 요청)
+        public int Kinds(int element, DefenseData data) => beasts.Where(b => b.species < SynergySpecies && data.ElementOf(b.species) == element)
             .Select(b => b.species).Distinct().Count();
 
-        // 그 오행의 기본 동물 종 수(모을 수 있는 최대): 목·화·금·수 2, 토 4
-        public static int KindsTotal(int element) => BranchElements.Count(e => e == element);
+        // 그 오행의 종 수(모을 수 있는 최대): 목·화·금·수는 십이지 2 + 사신 1 + 계절 1 = 4, 토는 십이지 4
+        public static int KindsTotal(int element, DefenseData data) => Enumerable.Range(0, SynergySpecies).Count(s => data.ElementOf(s) == element);
 
         // 삼합·방합 한 조합에서 성체 이상으로 필드에 있는 종 수(0~3)
         public int GroupKinds(int[] group) => beasts.Where(b => b.tier >= 1 && Array.IndexOf(group, b.species) >= 0)
@@ -948,13 +951,14 @@ namespace Cheonmyeongrok
         public static int[] TrioOf(int species) => species < 12 ? Trios.First(t => Array.IndexOf(t, species) >= 0) : null;
         public static int[] SeasonOf(int species) => species < 12 ? Seasons.First(t => Array.IndexOf(t, species) >= 0) : null;
 
-        // 한 동물이 받는 조합 시너지 합(%): 공격·체력·방어(%p)·공격 속도·보스 피해. 기본 동물(십이지)만 받는다.
+        // 한 동물이 받는 조합 시너지 합(%): 공격·체력·방어(%p)·공격 속도·보스 피해.
+        // 오행 시너지는 십이지·사신·계절 동물이 받고, 삼합·방합 시너지는 성체 이상 십이지만 받는다.
         public void Synergy(int species, int tier, DefenseData data, out int attack, out int health, out int guard, out int speed, out int boss)
         {
             attack = health = guard = speed = boss = 0;
-            if (species >= 12) return;
-            int element = BranchElements[species];
-            int value = ElementSynergyValue(element, Kinds(element), data);
+            if (species >= SynergySpecies) return;
+            int element = data.ElementOf(species);
+            int value = ElementSynergyValue(element, Kinds(element, data), data);
             switch (ElementSynergyKind(element, data))
             {
                 case "attack": attack += value; break;
@@ -963,7 +967,7 @@ namespace Cheonmyeongrok
                 case "speed": speed += value; break;
                 case "boss": boss += value; break;
             }
-            if (tier < 1) return;   // 삼합·방합은 성체부터
+            if (species >= 12 || tier < 1) return;   // 삼합·방합은 십이지 성체부터
             attack += GroupSynergyValue(false, GroupKinds(TrioOf(species)), data);
             health += GroupSynergyValue(true, GroupKinds(SeasonOf(species)), data);
         }

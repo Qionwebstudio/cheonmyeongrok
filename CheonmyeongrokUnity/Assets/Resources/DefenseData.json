@@ -49,11 +49,11 @@
   "upgrade": {"cost": [5, 10, 20, 40], "specialCost": [40], "growth": 0.5, "attack": 8, "health": 8},
   "elementUpgrade": {"cost": 2, "step": 1, "attack": 25, "health": 25},
   "elementSynergy": [
-    {"kind": "health", "values": [0, 0, 12]},
-    {"kind": "attack", "values": [0, 0, 12]},
+    {"kind": "health", "values": [0, 0, 10, 16, 24]},
+    {"kind": "attack", "values": [0, 0, 10, 16, 24]},
     {"kind": "guard", "values": [0, 0, 6, 10, 15]},
-    {"kind": "boss", "values": [0, 0, 30]},
-    {"kind": "speed", "values": [0, 0, 15]}
+    {"kind": "boss", "values": [0, 0, 25, 40, 60]},
+    {"kind": "speed", "values": [0, 0, 10, 16, 24]}
   ],
   "trioSynergy": [0, 0, 10, 25],
   "seasonSynergy": [0, 0, 10, 25],
