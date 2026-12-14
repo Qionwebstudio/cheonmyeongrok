@@ -693,15 +693,21 @@ namespace Cheonmyeongrok
             "attack" => "공격", "health" => "체력", "guard" => "방어", "speed" => "공격 속도", "boss" => "보스 피해", _ => ""
         };
 
-        // 효과 글자: 켜졌으면 금색 "체력 +12%", 아니면 다음 단계를 회색 "2종 → 체력 +12%"
+        // 효과 글자(글자 바로 옆, 2026-12-15 사용자 요청): 채우면 받는 효과를 단계마다 "체력 +12%", 토처럼 여러 단계면 "방어 +6/10/15%".
+        // 지금 켜진 단계 숫자만 금색, 나머지는 회색.
         void SynergyEffect(Rect r, string kind, int[] values, int kinds)
         {
-            int now = values == null || values.Length == 0 ? 0 : values[Mathf.Min(kinds, values.Length - 1)];
-            int next = -1;
-            for (int k = kinds + 1; values != null && k < values.Length; k++) if (values[k] > now) { next = k; break; }
-            string text = now > 0 ? $"{kind} +{now}%" : next > 0 ? $"{next}종 → {kind} +{values[next]}%" : "-";
-            if (now > 0 && next > 0) text += $"  <color=#8A8F98>{next}종 +{values[next]}%</color>";
-            Label(r, text, FitSize(text, 11, r.width, FontStyle.Bold), now > 0 ? Gold : Muted, TextAnchor.MiddleRight, FontStyle.Bold);
+            if (values == null || values.Length == 0) return;
+            int now = values[Mathf.Min(kinds, values.Length - 1)];
+            string steps = "";
+            for (int k = 0, before = 0; k < values.Length; before = values[k], k++)
+            {
+                if (values[k] <= before) continue;
+                bool on = now > 0 && values[k] == now;
+                steps += (steps == "" ? "" : "/") + (on ? $"<color=#E9C982>{values[k]}</color>" : $"<color=#8A8F98>{values[k]}</color>");
+            }
+            string text = $"{kind} +{steps}%";
+            Label(r, text, FitSize(text, 12, r.width, FontStyle.Bold), now > 0 ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
         }
 
         // 칸 막대: total칸 중 filled칸을 tone으로 채운다(경험치 막대처럼). 오른쪽에 "filled/total".
@@ -723,8 +729,8 @@ namespace Cheonmyeongrok
         {
             string hanja = "";
             foreach (int s in group) hanja += DefenseRun.Branches[s];
-            Label(new Rect(x, y, 70, 18), hanja, 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-            SynergyEffect(new Rect(x + 60, y, w - 60, 18), season ? "체력" : "공격", season ? data.seasonSynergy : data.trioSynergy, kinds);
+            Label(new Rect(x, y, 50, 18), hanja, 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            SynergyEffect(new Rect(x + 50, y, w - 50, 18), season ? "체력" : "공격", season ? data.seasonSynergy : data.trioSynergy, kinds);
             const float gap = 3, h = 13, countW = 34;
             float seg = (w - countW - gap * 2) / 3, sy = y + 19;
             for (int k = 0; k < 3; k++)
@@ -769,8 +775,8 @@ namespace Cheonmyeongrok
             {
                 var rule = data.elementSynergy != null && e < data.elementSynergy.Length ? data.elementSynergy[e] : null;
                 Fill(new Rect(x, y + 4, 11, 11), Tones[e], 2);
-                Label(new Rect(x + 16, y, 30, 18), "목화토금수"[e].ToString(), 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-                if (rule != null) SynergyEffect(new Rect(x + 40, y, w - 40, 18), SynergyKindName(rule.kind), rule.values, synergyKinds[e]);
+                Label(new Rect(x + 16, y, 20, 18), "목화토금수"[e].ToString(), 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                if (rule != null) SynergyEffect(new Rect(x + 36, y, w - 36, 18), SynergyKindName(rule.kind), rule.values, synergyKinds[e]);
                 SynergyBar(x, y + 21, w, synergyKinds[e], DefenseRun.KindsTotal(e), Tones[e]);
                 y += SynergyRow;
             }
