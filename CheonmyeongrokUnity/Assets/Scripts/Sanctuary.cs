@@ -30,6 +30,11 @@ namespace Cheonmyeongrok
         // 동물 크기: 새끼는 그대로, 성체부터 크게. 삼합·방합 유닛은 3단계.
         static readonly float[] BasicSizes = { 68, 98, 124, 138 };
         static readonly float[] SpecialSizes = { 74, 96, 116 };
+        // rok 그림(2026-12-14): 동물은 512 캔버스 안에 단계별 크기가 그대로 들어 있고, 신수는 440 캔버스다.
+        // 전장에서는 rok 게임의 배율 그대로 그린다(동물 0.54 × 단계 1/0.83/0.79/0.81, 신수 캔버스 높이 140).
+        // RokToScreen: rok 전장 1px → 이 화면 px. 전장 전체 크기는 이 값 하나로 맞춘다.
+        const float RokToScreen = .8f, RokGuardianHeight = 140;
+        static readonly float[] RokStageScale = { .54f, .54f * .83f, .54f * .79f, .54f * .81f };
         static readonly string[] Pillars = { "연주", "월주", "일주", "시주" };
         static readonly string[] PhaseNames = { "명식", "정비", "전투 중", "방어 성공", "원정 승리", "산문 함락" };
         static readonly string[] LaneNames = { "양진", "음진" };
@@ -250,9 +255,7 @@ namespace Cheonmyeongrok
             bool over = GUI.enabled && Hover(r);
             Fill(r, over ? new Color(1, 1, 1, .14f) : new Color(1, 1, 1, .06f), 7);
             Outline(r, over ? tone : new Color(tone.r, tone.g, tone.b, .35f), over ? 2 : 1, 7);
-            var texture = Load(path);
-            if (texture != null)
-                DrawTexture(Fit(new Rect(r.x + 3, r.y + 2, r.width - 6, r.height - (caption.Length > 0 ? 12 : 4)), texture), texture, FacesLeft(path), GUI.enabled ? Color.white : new Color(1, 1, 1, .4f));
+            DrawArt(new Rect(r.x + 3, r.y + 2, r.width - 6, r.height - (caption.Length > 0 ? 12 : 4)), path, GUI.enabled ? Color.white : new Color(1, 1, 1, .4f));
             if (caption.Length > 0) Label(new Rect(r.x, r.yMax - 13, r.width, 12), caption, 9, Paper, TextAnchor.MiddleCenter);
             return Hit(r);
         }
@@ -1202,9 +1205,7 @@ namespace Cheonmyeongrok
                 {
                     var icon = new Rect(6, y, 30, 30);
                     string path = ArtPath(ally.species, ally.tier);
-                    var texture = Load(path);
-                    if (texture != null) DrawTexture(Fit(icon, texture), texture, FacesLeft(path), ally.hp > 0 ? Color.white : new Color(1, 1, 1, .4f));
-                    else Placeholder(icon, Name(ally.species).Substring(0, 1), Tones[data.ElementOf(ally.species)]);
+                    if (!DrawArt(icon, path, ally.hp > 0 ? Color.white : new Color(1, 1, 1, .4f))) Placeholder(icon, Name(ally.species).Substring(0, 1), Tones[data.ElementOf(ally.species)]);
                     Label(new Rect(barX, y - 2, 120, 16), $"{Name(ally.species)} <color=#{ColorUtility.ToHtmlStringRGB(TierColor(ally.species, ally.tier))}>Lv{ally.level}</color>", 11, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
                     if (statsView == 0)
                     {
@@ -1668,12 +1669,8 @@ namespace Cheonmyeongrok
             bool lit = bright >= .99f;
             Fill(r, lit ? new Color(1, 1, 1, .10f) : new Color(0, 0, 0, .45f), 7);
             Outline(r, lit ? tone : new Color(tone.r, tone.g, tone.b, .25f), lit ? 1.5f : 1, 7);
-            var texture = Load(path);
-            if (texture != null)
-            {
-                float v = Mathf.Lerp(.22f, 1, bright);
-                DrawTexture(Fit(new Rect(r.x + 3, r.y + 2, r.width - 6, r.height - 12), texture), texture, FacesLeft(path), new Color(v, v, v * 1.05f, Mathf.Lerp(.85f, 1, bright)));
-            }
+            float v = Mathf.Lerp(.22f, 1, bright);
+            DrawArt(new Rect(r.x + 3, r.y + 2, r.width - 6, r.height - 12), path, new Color(v, v, v * 1.05f, Mathf.Lerp(.85f, 1, bright)));
             Fill(new Rect(r.x + 2, r.yMax - 13, r.width - 4, 11), new Color(0, 0, 0, .55f), 3);
             Label(new Rect(r.x, r.yMax - 14, r.width, 13), caption, 9, lit ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
@@ -1798,11 +1795,14 @@ namespace Cheonmyeongrok
             var source = Load(resource);
             if (source == null) return silhouettes[resource] = null;
 
-            float scale = (float)OutlineRes / Mathf.Max(source.width, source.height);
-            int w = Mathf.Max(1, Mathf.RoundToInt(source.width * scale)), h = Mathf.Max(1, Mathf.RoundToInt(source.height * scale));
+            // 캔버스 그림은 실제 그림이 있는 부분(Crop)만으로 실루엣을 만든다(테두리 두께가 캔버스 여백에 따라 달라지지 않게).
+            var uv = Crop(resource);
+            float cw = source.width * uv.width, ch = source.height * uv.height;
+            float scale = OutlineRes / Mathf.Max(cw, ch);
+            int w = Mathf.Max(1, Mathf.RoundToInt(cw * scale)), h = Mathf.Max(1, Mathf.RoundToInt(ch * scale));
             var target = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
             var previous = RenderTexture.active;
-            Graphics.Blit(source, target);
+            Graphics.Blit(source, target, uv.size, uv.position);
             RenderTexture.active = target;
             var small = new Texture2D(w, h, TextureFormat.RGBA32, false);
             small.ReadPixels(new Rect(0, 0, w, h), 0, 0);
@@ -1853,14 +1853,77 @@ namespace Cheonmyeongrok
                 : new Rect(rect.x + (rect.width - rect.height * aspect) / 2, rect.y, rect.height * aspect, rect.height);
         }
 
-        static void DrawTexture(Rect rect, Texture texture, bool flip, Color color)
+        static readonly Rect FullUv = new Rect(0, 0, 1, 1);
+
+        static void DrawTexture(Rect rect, Texture texture, bool flip, Color color) => DrawTexture(rect, texture, flip, color, FullUv);
+
+        // uv: 그릴 부분(텍스처 좌표, 아래가 0). 뒤집으면 그 부분 안에서 좌우를 바꾼다.
+        static void DrawTexture(Rect rect, Texture texture, bool flip, Color color, Rect uv)
         {
             if (Event.current.type != EventType.Repaint) return;
             Color old = GUI.color;
             GUI.color = color;
-            if (flip) GUI.DrawTextureWithTexCoords(rect, texture, new Rect(1, 0, -1, 1), true);
-            else GUI.DrawTexture(rect, texture, ScaleMode.StretchToFill, true);
+            GUI.DrawTextureWithTexCoords(rect, texture, flip ? new Rect(uv.xMax, uv.y, -uv.width, uv.height) : uv, true);
             GUI.color = old;
+        }
+
+        // ── 캔버스 그림(rok 동물·신수): 넓은 투명 여백 안에 그림이 있다. 아이콘·칸에는 그림이 있는 부분만 잘라 맞춘다. ──
+        static bool CanvasArt(string resource) =>
+            resource.StartsWith("cubs/") || resource.StartsWith("adults/") || resource.StartsWith("kings/") || resource.StartsWith("spirits/") || resource.StartsWith("divine/");
+        readonly Dictionary<string, Rect> crops = new Dictionary<string, Rect>();
+
+        // 그림이 있는 부분(텍스처 좌표). 작게 줄여 알파를 읽어 한 번 재고 기억한다.
+        // 렌더 타깃을 바꾸므로 Repaint 도중에는 재지 않는다(그 사이에는 전체를 돌려준다. Layout 이벤트가 먼저 와서 보통 바로 잰다).
+        Rect Crop(string resource)
+        {
+            if (!CanvasArt(resource)) return FullUv;
+            if (crops.TryGetValue(resource, out var cached)) return cached;
+            if (Event.current != null && Event.current.type == EventType.Repaint) return FullUv;
+            var source = Load(resource);
+            if (source == null) return FullUv;
+            const int res = 128;
+            var target = RenderTexture.GetTemporary(res, res, 0, RenderTextureFormat.ARGB32);
+            var previous = RenderTexture.active;
+            Graphics.Blit(source, target);
+            RenderTexture.active = target;
+            var small = new Texture2D(res, res, TextureFormat.RGBA32, false);
+            small.ReadPixels(new Rect(0, 0, res, res), 0, 0);
+            RenderTexture.active = previous;
+            RenderTexture.ReleaseTemporary(target);
+            var pixels = small.GetPixels32();
+            Destroy(small);
+            int x0 = res, y0 = res, x1 = -1, y1 = -1;
+            for (int y = 0; y < res; y++)
+                for (int x = 0; x < res; x++)
+                    if (pixels[y * res + x].a > 8) { x0 = Mathf.Min(x0, x); x1 = Mathf.Max(x1, x); y0 = Mathf.Min(y0, y); y1 = Mathf.Max(y1, y); }
+            if (x1 < 0) return crops[resource] = FullUv;
+            // 줄인 한 칸만큼 넉넉히 잡는다.
+            x0 = Mathf.Max(0, x0 - 1); y0 = Mathf.Max(0, y0 - 1); x1 = Mathf.Min(res - 1, x1 + 1); y1 = Mathf.Min(res - 1, y1 + 1);
+            return crops[resource] = new Rect((float)x0 / res, (float)y0 / res, (float)(x1 - x0 + 1) / res, (float)(y1 - y0 + 1) / res);
+        }
+
+        // 칸 안에 그림이 있는 부분만 비율을 유지해 맞춘다. 왼쪽을 보는 그림은 뒤집는다. 그림이 없으면 false.
+        bool DrawArt(Rect box, string path, Color color)
+        {
+            var texture = Load(path);
+            if (texture == null) return false;
+            var uv = Crop(path);
+            float aspect = texture.width * uv.width / (texture.height * uv.height);
+            var fit = aspect > box.width / box.height
+                ? new Rect(box.x, box.y + (box.height - box.width / aspect) / 2, box.width, box.width / aspect)
+                : new Rect(box.x + (box.width - box.height * aspect) / 2, box.y, box.height * aspect, box.height);
+            DrawTexture(fit, texture, FacesLeft(path), color, uv);
+            return true;
+        }
+
+        // 전장에 그릴 그림 사각형(그림이 있는 부분만). 캔버스 그림은 rok 배율 그대로, 발끝(그림 아래)을 칸 아래에 둔다.
+        Rect FieldRect(Rect box, string path, Texture texture, int tier, float scale)
+        {
+            if (!CanvasArt(path)) return Fit(box, texture);
+            var uv = Crop(path);
+            float k = (path.StartsWith("divine/") ? RokGuardianHeight / texture.height : RokStageScale[Mathf.Clamp(tier, 0, 3)]) * RokToScreen * scale;
+            float w = texture.width * uv.width * k, h = texture.height * uv.height * k;
+            return new Rect(box.center.x - w / 2, box.yMax - h, w, h);
         }
 
         int UnderMouse(Vector2 mouse, Rect area, int except)
@@ -1976,7 +2039,8 @@ namespace Cheonmyeongrok
             }
             else
             {
-                var fit = Fit(box, texture);
+                var fit = FieldRect(box, path, texture, tier, scale);
+                var uv = Crop(path);
                 bool flip = FacesLeft(path);
                 Matrix4x4 matrix = GUI.matrix;
                 if (sway >= 0 && attack < 0 && hp > 0)
@@ -1993,7 +2057,7 @@ namespace Cheonmyeongrok
                     var ring = new Rect(fit.x - OutlinePad * k, fit.y - OutlinePad * k, fit.width + OutlinePad * 2 * k, fit.height + OutlinePad * 2 * k);
                     DrawTexture(ring, silhouette, flip, new Color(frame.r, frame.g, frame.b, frame.a * GUI.color.a));
                 }
-                if (attack < 0 || !DrawMotion(path, fit, texture, attack)) DrawTexture(fit, texture, flip, GUI.color);
+                if (attack < 0 || !DrawMotion(path, fit, texture, attack)) DrawTexture(fit, texture, flip, GUI.color, uv);
                 GUI.matrix = matrix;
             }
             GUI.color = color;
@@ -2012,15 +2076,8 @@ namespace Cheonmyeongrok
         }
 
         // 키는 정지 그림 경로. 새 모션을 추가하면 여기에 한 줄 넣는다.
-        static readonly Dictionary<string, Motion> Motions = new Dictionary<string, Motion>
-        {
-            // 호랑이왕: 2번 들어올림 → 4번 금빛 내려치기 (1·3번은 쓰지 않음)
-            ["kings/tiger"] = new Motion
-            {
-                frames = new[] { "motions/tiger-king-attack-2", "motions/tiger-king-attack-4" },
-                baseFoot = new Vector2(204.5f, 323), frameFoot = new Vector2(200, 405),
-            },
-        };
+        // 호랑이왕 모션(motions/tiger-king-attack-2·4)은 예전 왕 그림에 맞춘 것이라 rok 그림으로 바꾸며 뺐다(2026-12-14).
+        static readonly Dictionary<string, Motion> Motions = new Dictionary<string, Motion>();
 
         // 프레임 비율: 앞 40%는 들어올림처럼 준비 동작, 나머지는 타격 동작에 쓴다(프레임이 2장일 때).
         bool DrawMotion(string path, Rect fit, Texture still, float progress)
@@ -2438,22 +2495,16 @@ namespace Cheonmyeongrok
         }
 
         // 그림이 없으면 false를 돌려준다(자리표시 그림을 그리도록).
-        // 새 십이지 그림(새끼·성체·왕·영수)은 왼쪽을 보고 그려져 있다.
-        static bool FacesLeft(string resource) =>
-            resource.StartsWith("cubs/") || resource.StartsWith("adults/") || resource.StartsWith("kings/") || resource.StartsWith("spirits/");
+        // 십이지 그림(새끼·성체·왕·영수)과 신수 그림(rok, 2026-12-14)은 왼쪽을 보고 그려져 있다.
+        static bool FacesLeft(string resource) => CanvasArt(resource);
 
         bool Paint(Rect rect, string resource, ScaleMode mode = ScaleMode.ScaleToFit)
         {
+            // 왼쪽을 보는 캔버스 그림은 그림이 있는 부분만 비율을 유지해 맞추고 좌우를 뒤집어 오른쪽(적 방향)을 보게 한다.
+            if (CanvasArt(resource)) return DrawArt(rect, resource, GUI.color);
             var texture = Load(resource);
             if (texture == null) return false;
-            if (Event.current.type != EventType.Repaint) return true;
-            if (!FacesLeft(resource)) { GUI.DrawTexture(rect, texture, mode); return true; }
-            // 왼쪽을 보는 그림은 비율을 유지한 채 좌우를 뒤집어 오른쪽(적 방향)을 보게 한다.
-            float aspect = (float)texture.width / texture.height;
-            var fit = aspect > rect.width / rect.height
-                ? new Rect(rect.x, rect.y + (rect.height - rect.width / aspect) / 2, rect.width, rect.width / aspect)
-                : new Rect(rect.x + (rect.width - rect.height * aspect) / 2, rect.y, rect.height * aspect, rect.height);
-            GUI.DrawTextureWithTexCoords(fit, texture, new Rect(1, 0, -1, 1), true);
+            if (Event.current.type == EventType.Repaint) GUI.DrawTexture(rect, texture, mode);
             return true;
         }
 

@@ -1,9 +1,8 @@
-# HANDOFF
+﻿# HANDOFF
 
-- 날짜: 2026-12-03
-- 작업한 도구: Claude (앞서 Codex)
-- 한 일(Claude, 최근): 원형 전장 기획 논의를 `docs/ring-defense/`에 정리(README.md: [합의]/[제안]/[기각] 표시, simulations.md). 코드·AGENTS.md 설계 기준은 그대로.
-- 한 일(Claude, 앞서): 기획 재설계 논의 `docs/DESIGN-DISCUSSION.md`(결정 없음). 쥐왕 얼음 가시 새 시트 연결, 연습 모드 등.
-- 한 일(Codex): 쥐왕 화풍 얼음 가시 시트(`ArtConcepts/2026-12-01_쥐왕얼음가시/`).
-- 다음 할 일: `docs/ring-defense/README.md` 10번 남은 질문 정하기. 뼈대(원형 길·소환·구슬·1년 웨이브·오행 쏠림/태과)부터 만들기 권장. 정해지면 AGENTS.md 설계 기준에 반영. Unity에서 얼음 가시 확인 후 `Effects.json` 조정.
-- 알려진 문제: Unity 화면 미확인. 얼음 가시 시트 scale 조정 필요할 수 있음. pixelfx 그림 상업 라이선스 확인 필요. 다른 작업 트리의 `ArtConcepts/2026-11-30_상대몬스터분리/` 삭제는 커밋 안 됨(확인 필요).
+- 날짜: 2026-12-14
+- 작업한 도구: Claude
+- 한 일: rok 프로젝트(바탕화면 `rok\rok\rok`)의 십이지 그림 48장(새끼·성체·왕·영수)과 신수 5장을 `Resources/Art/cubs·adults·kings·spirits·divine/`에 크기 그대로 복사했다. 예전 그림은 `ArtConcepts/2026-12-14_rok동물신수교체/이전그림/`에 보관. 적 그림 4장은 rok과 같은 파일이라 바꾸지 않았다.
+- 한 일(코드): `Sanctuary`가 캔버스 그림을 rok 배율 그대로 그린다(동물 0.54 × 단계 1/0.83/0.79/0.81, 신수 캔버스 높이 140, 화면 환산 `RokToScreen` 0.8). 아이콘·조합 칸은 그림이 있는 부분만 잘라(`Crop`) 맞추고, 신수도 오른쪽을 보게 뒤집는다. 호랑이왕 공격 모션은 예전 그림용이라 뺐다.
+- 다음 할 일: Unity에서 전장 크기·아이콘·윤곽 테두리 확인. 크기 조정은 `RokToScreen`·`RokStageScale`·`RokGuardianHeight` 값으로.
+- 알려진 문제: Unity 화면·컴파일 미확인. rok 기준이라 신수가 왕보다 작게 보인다. 호랑이왕 모션 시트를 새 그림에 맞춰 다시 만들어야 한다. pixelfx 그림 상업 라이선스 확인 필요.
