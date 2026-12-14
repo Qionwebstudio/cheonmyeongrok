@@ -2465,10 +2465,10 @@ namespace Cheonmyeongrok
             else if (run.LaneCount(0) > data.laneLimit || run.LaneCount(1) > data.laneLimit)
             {
                 // 진영 마리 수 초과(2026-12-15 사용자 요청): 화면 전체가 흔들리고 명식판 위에 2초 알림
-                string over = "";
+                string crowded = "";
                 for (int lane = 0; lane < 2; lane++)
-                    if (run.LaneCount(lane) > data.laneLimit) over += (over == "" ? "" : " · ") + $"{LaneNames[lane]} {run.LaneCount(lane)}/{data.laneLimit}";
-                Notify($"⚠ 마리 수 초과 · {over}", true);
+                    if (run.LaneCount(lane) > data.laneLimit) crowded += (crowded == "" ? "" : " · ") + $"{LaneNames[lane]} {run.LaneCount(lane)}/{data.laneLimit}";
+                Notify($"⚠ 마리 수 초과 · {crowded}", true);
                 noticeShown = "";   // 같은 알림을 다시 눌러도 2초를 처음부터
                 shakeAt = Time.unscaledTime;
             }
