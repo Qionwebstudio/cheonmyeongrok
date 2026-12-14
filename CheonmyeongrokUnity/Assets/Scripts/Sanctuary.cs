@@ -662,12 +662,15 @@ namespace Cheonmyeongrok
         }
 
         // ── 조합 시너지(2026-12-15 사용자 결정): 전투 통계 버튼 바로 왼쪽 아이콘(오행 다섯 점)으로 여닫는다. 전투 통계 창과는 한 번에 하나만 열린다.
-        //    오행(새끼부터): 다섯 줄 모두, 줄마다 아래에 칸 막대(칸 = 그 오행 종 수, 모은 종 수만큼 채움)와 "모은/전체".
-        //    삼합·방합(성체부터): 성체 이상이 하나라도 있는 조합만, 아래에 구성 동물 칸(있으면 밝게)과 "모은/3". ──
+        //    한 줄에 [이름 | 효과 | 칸 막대 모은/전체]. 효과가 켜진 줄은 바탕이 금빛(2026-12-15 사용자 요청으로 두 줄 → 한 줄, 창 높이 약 2/3).
+        //    오행(새끼부터 셈): 다섯 줄 모두, 칸 = 그 오행 종 수, 모은 종 수만큼 채움.
+        //    삼합·방합(성체부터 셈): 성체 이상이 하나라도 있는 조합만, 칸 = 구성 동물(있으면 밝게). ──
         readonly int[] synergyKinds = new int[5], trioKinds = new int[4], seasonKinds = new int[4];
         int trioRows, seasonRows;
         bool showSynergy;
-        const float SynergyWidth = 270, SynergyRow = 36, SynergyHeader = 28;
+        const float SynergyWidth = 296, SynergyRow = 24, SynergyHeader = 26, SynergyTop = 30, SynergyEmpty = 20;
+        // 줄 안 칸 위치: 이름 0~SynergyName, 효과 ~SynergyBarX, 칸 막대 SynergyBarX~끝
+        const float SynergyName = 40, SynergyBarX = 148;
 
         Rect SynergyButton(Rect area) => new Rect(area.xMax - 54 - 8 - 44, area.y + 8, 44, 40);
 
@@ -683,8 +686,9 @@ namespace Cheonmyeongrok
                 if (seasonKinds[g] > 0) seasonRows++;
             }
             var button = SynergyButton(area);
-            float h = 32 + (SynergyHeader + 5 * SynergyRow) + (SynergyHeader + Mathf.Max(.6f, trioRows) * SynergyRow)
-                      + (SynergyHeader + Mathf.Max(.6f, seasonRows) * SynergyRow) + 4 + 6;
+            float h = SynergyTop + (SynergyHeader + 5 * SynergyRow)
+                      + (4 + SynergyHeader + (trioRows > 0 ? trioRows * SynergyRow : SynergyEmpty))
+                      + (4 + SynergyHeader + (seasonRows > 0 ? seasonRows * SynergyRow : SynergyEmpty)) + 8;
             return new Rect(button.xMax - SynergyWidth, area.y + 56, SynergyWidth, h);
         }
 
@@ -708,6 +712,14 @@ namespace Cheonmyeongrok
             }
             string text = $"{kind} +{steps}%";
             Label(r, text, FitSize(text, 12, r.width, FontStyle.Bold), now > 0 ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+        }
+
+        static int SynergyNow(int[] values, int kinds) => values == null || values.Length == 0 ? 0 : values[Mathf.Min(kinds, values.Length - 1)];
+
+        // 한 줄 바탕: 효과가 켜졌으면 금빛
+        void SynergyRowBase(float x, float y, float w, bool on)
+        {
+            if (on) Fill(new Rect(x - 6, y + 1, w + 12, SynergyRow - 2), new Color(Gold.r, Gold.g, Gold.b, .13f), 5);
         }
 
         // 분류 제목(오행 0·삼합 1·방합 2): 왼쪽 아이콘 + 줄 글자(13)보다 큰 금색 글자(16)
@@ -735,41 +747,43 @@ namespace Cheonmyeongrok
                 Segment(a, b, 2, tone); Segment(b, d, 2, tone);
                 foreach (var p in new[] { a, b, d }) Fill(new Rect(p.x - 3.5f, p.y - 3.5f, 7, 7), tone, 3.5f);
             }
-            Label(new Rect(x + 24, y, w - 24, 22), kind == 0 ? "오행" : kind == 1 ? "삼합" : "방합", 16, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(x + 24, y, w - 24, 22), kind == 0 ? "오행" : kind == 1 ? "삼합" : "방합", 15, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
         }
 
-        // 칸 막대: total칸 중 filled칸을 tone으로 채운다(경험치 막대처럼). 오른쪽에 "filled/total".
+        // 칸 막대(줄 오른쪽): total칸 중 filled칸을 tone으로 채운다(경험치 막대처럼). 오른쪽 끝에 "filled/total".
         void SynergyBar(float x, float y, float w, int filled, int total, Color tone)
         {
-            const float gap = 3, h = 9, countW = 34;
-            float seg = (w - countW - gap * (total - 1)) / total;
+            const float gap = 3, h = 10, countW = 30;
+            float seg = (w - countW - gap * (total - 1)) / total, by = y + (SynergyRow - h) / 2;
             for (int k = 0; k < total; k++)
             {
-                var s = new Rect(x + k * (seg + gap), y, seg, h);
+                var s = new Rect(x + k * (seg + gap), by, seg, h);
                 Fill(s, new Color(1, 1, 1, .10f), 2);
                 if (k < filled) Fill(s, tone, 2);
             }
-            Label(new Rect(x + w - countW, y - 4, countW, 16), $"{filled}/{total}", 11, filled >= total ? Gold : Paper, TextAnchor.MiddleRight, FontStyle.Bold);
+            Label(new Rect(x + w - countW, y, countW, SynergyRow), $"{filled}/{total}", 12, filled >= total ? Gold : Paper, TextAnchor.MiddleRight, FontStyle.Bold);
         }
 
-        // 삼합·방합 한 줄: 위에 지지 글자·효과, 아래에 구성 동물 칸(성체 이상이 있으면 그 동물 오행 색으로 밝게)
+        // 삼합·방합 한 줄: 지지 글자 | 효과 | 구성 동물 칸(성체 이상이 있으면 그 동물 오행 색으로 밝게) 모은/3
         void GroupRow(float x, float y, float w, int[] group, int kinds, bool season)
         {
+            int[] values = season ? data.seasonSynergy : data.trioSynergy;
+            SynergyRowBase(x, y, w, SynergyNow(values, kinds) > 0);
             string hanja = "";
             foreach (int s in group) hanja += DefenseRun.Branches[s];
-            Label(new Rect(x, y, 50, 18), hanja, 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-            SynergyEffect(new Rect(x + 50, y, w - 50, 18), season ? "체력" : "공격", season ? data.seasonSynergy : data.trioSynergy, kinds);
-            const float gap = 3, h = 13, countW = 34;
-            float seg = (w - countW - gap * 2) / 3, sy = y + 19;
+            Label(new Rect(x, y, SynergyName, SynergyRow), hanja, 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            SynergyEffect(new Rect(x + SynergyName, y, SynergyBarX - SynergyName - 6, SynergyRow), season ? "체력" : "공격", values, kinds);
+            const float gap = 3, h = 16, countW = 30;
+            float bx = x + SynergyBarX, bw = w - SynergyBarX, seg = (bw - countW - 4 - gap * 2) / 3, sy = y + (SynergyRow - h) / 2;
             for (int k = 0; k < 3; k++)
             {
                 int s = group[k];
                 bool have = run.GroupHas(group, s);
-                var slot = new Rect(x + k * (seg + gap), sy, seg, h);
+                var slot = new Rect(bx + k * (seg + gap), sy, seg, h);
                 Fill(slot, have ? Tones[DefenseRun.BranchElements[s]] : new Color(1, 1, 1, .08f), 3);
-                Label(slot, Name(s), 9, have ? Color.white : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(slot, Name(s), FitSize(Name(s), 10, seg - 2, FontStyle.Bold), have ? Color.white : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
-            Label(new Rect(x + w - countW, sy - 2, countW, 16), $"{kinds}/3", 11, kinds >= 3 ? Gold : Paper, TextAnchor.MiddleRight, FontStyle.Bold);
+            Label(new Rect(bx + bw - countW, y, countW, SynergyRow), $"{kinds}/3", 12, kinds >= 3 ? Gold : Paper, TextAnchor.MiddleRight, FontStyle.Bold);
         }
 
         void DrawSynergy(Rect area)
@@ -793,8 +807,8 @@ namespace Cheonmyeongrok
             var r = SynergyRect(area);
             Fill(r, new Color(.05f, .07f, .10f, .88f), 10);
             Outline(r, new Color(.92f, .79f, .51f, .35f), 1.5f, 10);
-            Label(new Rect(r.x + 14, r.y + 4, r.width - 28, 24), "조합 시너지", 17, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-            float x = r.x + 14, w = r.width - 28, y = r.y + 32;
+            Label(new Rect(r.x + 14, r.y + 4, r.width - 28, 24), "조합 시너지", 15, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            float x = r.x + 14, w = r.width - 28, y = r.y + SynergyTop;
 
             // 오행(새끼부터 셈): 같은 오행 서로 다른 종
             SynergyTitle(x, y, w, 0);
@@ -802,26 +816,28 @@ namespace Cheonmyeongrok
             for (int e = 0; e < 5; e++)
             {
                 var rule = data.elementSynergy != null && e < data.elementSynergy.Length ? data.elementSynergy[e] : null;
-                Fill(new Rect(x, y + 4, 11, 11), Tones[e], 2);
-                Label(new Rect(x + 16, y, 20, 18), "목화토금수"[e].ToString(), 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-                if (rule != null) SynergyEffect(new Rect(x + 36, y, w - 36, 18), SynergyKindName(rule.kind), rule.values, synergyKinds[e]);
-                SynergyBar(x, y + 21, w, synergyKinds[e], DefenseRun.KindsTotal(e), Tones[e]);
+                SynergyRowBase(x, y, w, rule != null && SynergyNow(rule.values, synergyKinds[e]) > 0);
+                Fill(new Rect(x + 1, y + (SynergyRow - 11) / 2, 11, 11), Tones[e], 2);
+                Label(new Rect(x + 17, y, SynergyName - 17, SynergyRow), "목화토금수"[e].ToString(), 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                if (rule != null) SynergyEffect(new Rect(x + SynergyName, y, SynergyBarX - SynergyName - 6, SynergyRow), SynergyKindName(rule.kind), rule.values, synergyKinds[e]);
+                SynergyBar(x + SynergyBarX, y, w - SynergyBarX, synergyKinds[e], DefenseRun.KindsTotal(e), Tones[e]);
                 y += SynergyRow;
             }
 
-            // 삼합(성체부터, 공격)·방합(성체부터, 체력): 성체 이상이 하나라도 있는 조합만
+            // 삼합(성체부터 셈, 공격)·방합(성체부터 셈, 체력): 성체 이상이 하나라도 있는 조합만
             for (int pass = 0; pass < 2; pass++)
             {
                 bool season = pass == 1;
+                y += 4;
                 Block(new Rect(x, y - 2, w, 1), new Color(1, 1, 1, .12f));
                 SynergyTitle(x, y + 2, w, season ? 2 : 1);
-                y += SynergyHeader + 2;
+                y += SynergyHeader;
                 int[][] groups = season ? DefenseRun.Seasons : DefenseRun.Trios;
                 int[] kinds = season ? seasonKinds : trioKinds;
                 if ((season ? seasonRows : trioRows) == 0)
                 {
-                    Label(new Rect(x, y, w, 18), "성체 없음", 11, Muted);
-                    y += SynergyRow * .6f;
+                    Label(new Rect(x, y, w, SynergyEmpty), "성체 없음", 11, Muted);
+                    y += SynergyEmpty;
                     continue;
                 }
                 for (int g = 0; g < 4; g++)
