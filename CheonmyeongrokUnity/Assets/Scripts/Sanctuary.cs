@@ -754,13 +754,14 @@ namespace Cheonmyeongrok
             {
                 dragging = -1;
                 foreach (var ally in run.allies.OrderBy(a => a.y)) DrawAlly(ally, area);
-                foreach (var enemy in run.enemies)
+                // 아래쪽(앞)에 있는 적을 나중에 그려 앞에 보이게 한다.
+                foreach (var enemy in run.enemies.OrderBy(e => data.LaneCenter(e.lane) + e.dy))
                 {
                     float x = (float)enemy.x * area.width;
-                    float y = (float)data.LaneCenter(enemy.lane) * area.height + Shift(enemy.lane);
-                    // 정규 보스·현상금 보스는 십이지 무리 그림을 아주 크게(구분선 위로 솟게) 그린다.
+                    float y = (float)(data.LaneCenter(enemy.lane) + enemy.dy) * area.height + Shift(enemy.lane);
+                    // 정규 보스·현상금 보스는 십이지 무리 그림을 아주 크게(구분선 위로 솟게) 그린다. 무리는 마리마다 크기가 조금씩 다르다.
                     bool giant = enemy.type == "warden" || enemy.type == "bounty";
-                    float size = giant ? BossSize : enemy.lane == Center ? 132 : 92;
+                    float size = giant ? BossSize : (enemy.lane == Center ? 132 : 92) * (float)enemy.Scale;
                     var box = new Rect(x - size / 2, y - size * (giant ? .78f : .55f), size, size);
                     if (!Paint(box, "enemies/" + (string.IsNullOrEmpty(enemy.art) ? enemy.type : enemy.art))) Placeholder(box, enemy.type == "bounty" ? "賞" : "鬼", new Color32(120, 60, 60, 255));
                     float bar = size * .6f;

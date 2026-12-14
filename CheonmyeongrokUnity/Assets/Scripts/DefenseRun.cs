@@ -26,6 +26,10 @@ namespace Cheonmyeongrok
         public int killXp, bossXp, sameSpeciesXp;
         // 라운드 적 난도 배율(2026-12-01, 공명 기둥만 소환으로 아군이 약해져 낮춤): 십이지 무리·정규 보스의 체력 × enemyHealth, 공격 × enemyAttack
         public double enemyHealth = 1, enemyAttack = 1;
+        // 적 등장 다양화(2026-12-14 사용자 요청): 이동 속도 × enemySpeed, 진영 가운데에서 위아래로 ±enemySpread(전장 높이 비율),
+        // 마리마다 속도 ±enemyPace·크기 ±enemySize, 1~enemyGroup마리씩 무리 지어 나오고, enemyStraggler 확률로 한 마리가 늦게 온다.
+        public double enemySpeed = 1, enemySpread, enemyPace, enemySize, enemyStraggler;
+        public int enemyGroup = 1;
         public Growth basicGrowth, specialGrowth;
         public UpgradeRule upgrade;
         public Unit[] animals, divine, seasonal, spirits;
@@ -153,6 +157,11 @@ namespace Cheonmyeongrok
             // killer: 막타를 친 아군 번호(처치 경험치를 받을 곳, 없으면 -1)
             public int killer = -1;
             public double hp, maxHp, x, cooldown, slow, slowLeft, burn, burnLeft;
+            // dy: 진영 가운데에서 벗어난 세로 위치(전장 높이 비율), pace: 속도 배율, scale: 크기 배율.
+            // 예전 저장은 0이라 가운데·배율 1로 친다(Pace·Scale).
+            public double dy, pace, scale;
+            public double Pace => pace > 0 ? pace : 1;
+            public double Scale => scale > 0 ? scale : 1;
         }
 
         public int RoundsToBoss(DefenseData data) => (data.bossEvery - wave % data.bossEvery) % data.bossEvery;
@@ -921,6 +930,22 @@ namespace Cheonmyeongrok
             return true;
         }
 
+        // 이번 라운드 i번째 적의 0~1 난수(판 씨앗·라운드로 정해져 저장 뒤 이어 해도 같다). salt로 용도를 나눈다.
+        double Chance(int salt, int i) => Mix(hordeSeed ^ (0x3C6EF372 + salt * 0x1B873593), wave * 1009 + i) % 10000 / 10000.0;
+
+        // i번째 적이 나오는 틱. 평균 간격 gap(초)은 그대로 두고, 1~enemyGroup마리씩 무리로 묶어 같은 때에 함께 내보낸다
+        // (무리 사이 간격은 무리 크기 × gap이라 라운드 전체 길이는 예전과 같다).
+        int SpawnTick(int i, double gap, DefenseData data)
+        {
+            int start = 0, most = Math.Max(1, data.enemyGroup);
+            for (int g = 0; ; g++)
+            {
+                int size = 1 + Mix(hordeSeed ^ 0x27D4EB2F, wave * 64 + g) % most;
+                if (i < start + size) return Round(start * gap * 10);
+                start += size;
+            }
+        }
+
         public void Tick(DefenseData data)
         {
             if (phase != Phase.Fight) return;
@@ -929,7 +954,7 @@ namespace Cheonmyeongrok
             int total = EncounterCount(data);
             // 예전 구성이 다 나오는 데 걸리던 시간 안에 30마리(+보스)를 고르게 나눠 내보낸다.
             double gap = LegacyCount(data) * Math.Max(.65, 1.12 - level * .016) / total;
-            while (spawned < total && Round(spawned * gap * 10) <= tickCount)
+            while (spawned < total && SpawnTick(spawned, gap, data) <= tickCount)
             {
                 int i = spawned++;
                 int lane = LanePattern[i % 5] ^ ((wave - 1) / 2 % 2);
@@ -946,7 +971,11 @@ namespace Cheonmyeongrok
                 var horde = Horde(data);
                 // 공망 대운: 5마리 중 1마리는 체력 1인 빈 껍데기
                 int hordeHp = Has(Fortune.Void) && h % 5 == 4 ? 1 : Share(horde.hp, h);
-                enemies.Add(new Enemy { type = $"{horde.name}-{HordeVariant(h) + 1:D2}", hp = hordeHp, maxHp = hordeHp, x = 1.035, cooldown = .35,
+                // 한 줄로 오지 않게: 진영 안 세로 위치·속도·크기를 마리마다 조금씩 다르게 하고, 가끔 한 마리는 뒤처져(더 오른쪽에서) 온다.
+                double late = Chance(3, i) < data.enemyStraggler ? .10 + Chance(4, i) * .15 : 0;
+                enemies.Add(new Enemy { type = $"{horde.name}-{HordeVariant(h) + 1:D2}", hp = hordeHp, maxHp = hordeHp, cooldown = .35,
+                    x = 1.035 + Chance(5, i) * .05 + late, dy = (Chance(0, i) * 2 - 1) * data.enemySpread,
+                    pace = 1 + (Chance(1, i) * 2 - 1) * data.enemyPace, scale = 1 + (Chance(2, i) * 2 - 1) * data.enemySize,
                     lane = lane, attack = horde.attack, soul = Share(horde.soul, h), breach = Share(horde.breach, h) });
             }
             foreach (var ally in allies)
@@ -993,7 +1022,9 @@ namespace Cheonmyeongrok
                 double stop = defender == null ? .02 : defender.x + .05;
                 double cold = center ? 0 : chill[enemy.lane];
                 double speed = card.speed * (1 + Math.Min(level, 18) * .010) * (enemy.slowLeft > 0 ? 1 - enemy.slow : 1) * (1 - cold)
-                    * (Has(Fortune.Blossom) ? .75 : 1);
+                    * (Has(Fortune.Blossom) ? .75 : 1)
+                    // 십이지 무리만 enemySpeed로 조금 느리게, 마리마다 pace만큼 다르게(보스 걸음 0.04는 그대로)
+                    * (IsHorde(enemy.type) ? data.enemySpeed * enemy.Pace : 1);
                 if (enemy.slowLeft > 0) { enemy.slowLeft -= dt; if (enemy.slowLeft <= 0) enemy.slow = 0; }
                 if (enemy.x > stop + .004) enemy.x = Math.Max(stop, enemy.x - speed * dt);
                 else if (defender == null)
@@ -1123,7 +1154,7 @@ namespace Cheonmyeongrok
                 double divider = data.LaneCenter(Center), side = ally.lane == 0 ? -1 : 1;
                 return melee ? divider + side * .035 + spread * .5 : ally.hy + (divider + side * .06 - ally.hy) * .7;
             }
-            double aim = data.LaneCenter(foe.lane);
+            double aim = data.LaneCenter(foe.lane) + foe.dy;
             return melee ? aim + spread : ally.hy + (aim - ally.hy) * .5;
         }
 
@@ -1141,7 +1172,7 @@ namespace Cheonmyeongrok
             ally.casts++;
             ally.strike = .25;
             ally.tx = target.x;
-            ally.ty = data.LaneCenter(target.lane);
+            ally.ty = data.LaneCenter(target.lane) + target.dy;
             int damage = Round(ally.attack * (ally.casts % ally.cycle == 0 ? 1 + skill.crit : 1));
             Hurt(ally, target, damage);
             if (skill.slow > 0) { target.slow = Math.Max(target.slow, skill.slow); target.slowLeft = 1.5; }
