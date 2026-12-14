@@ -26,7 +26,8 @@ namespace Cheonmyeongrok
         public int killXp, bossXp, sameSpeciesXp;
         // 라운드 적 난도 배율(2026-12-01, 공명 기둥만 소환으로 아군이 약해져 낮춤): 십이지 무리·정규 보스의 체력 × enemyHealth, 공격 × enemyAttack
         public double enemyHealth = 1, enemyAttack = 1;
-        // 적 등장 다양화(2026-12-14 사용자 요청): 이동 속도 × enemySpeed, 진영 가운데에서 위아래로 ±enemySpread(전장 높이 비율),
+        // 적 등장 다양화(2026-12-14 사용자 요청): 이동 속도 × enemySpeed, 진영 가운데에서 위아래로 퍼지는 정도 enemySpread
+        // (진영 높이 비율: 1이면 진영 위 끝부터 아래 끝까지 전부, 0이면 가운데 한 줄),
         // 마리마다 속도 ±enemyPace·크기 ±enemySize, 1~enemyGroup마리씩 무리 지어 나오고, enemyStraggler 확률로 한 마리가 늦게 온다.
         public double enemySpeed = 1, enemySpread, enemyPace, enemySize, enemyStraggler;
         public int enemyGroup = 1;
@@ -974,7 +975,7 @@ namespace Cheonmyeongrok
                 // 한 줄로 오지 않게: 진영 안 세로 위치·속도·크기를 마리마다 조금씩 다르게 하고, 가끔 한 마리는 뒤처져(더 오른쪽에서) 온다.
                 double late = Chance(3, i) < data.enemyStraggler ? .10 + Chance(4, i) * .15 : 0;
                 enemies.Add(new Enemy { type = $"{horde.name}-{HordeVariant(h) + 1:D2}", hp = hordeHp, maxHp = hordeHp, cooldown = .35,
-                    x = 1.035 + Chance(5, i) * .05 + late, dy = (Chance(0, i) * 2 - 1) * data.enemySpread,
+                    x = 1.035 + Chance(5, i) * .05 + late, dy = (Chance(0, i) * 2 - 1) * data.enemySpread * (data.laneBottom[lane] - data.laneTop[lane]) / 2,
                     pace = 1 + (Chance(1, i) * 2 - 1) * data.enemyPace, scale = 1 + (Chance(2, i) * 2 - 1) * data.enemySize,
                     lane = lane, attack = horde.attack, soul = Share(horde.soul, h), breach = Share(horde.breach, h) });
             }

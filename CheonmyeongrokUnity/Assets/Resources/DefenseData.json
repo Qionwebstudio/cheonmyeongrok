@@ -34,7 +34,7 @@
   "enemyHealth": 0.55,
   "enemyAttack": 0.6,
   "enemySpeed": 0.425,
-  "enemySpread": 0.11,
+  "enemySpread": 1,
   "enemyPace": 0.12,
   "enemySize": 0.15,
   "enemyGroup": 4,

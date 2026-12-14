@@ -54,6 +54,8 @@ namespace Cheonmyeongrok
         DefenseRun run;
         GUIStyle text, button;
         double elapsed;
+        // 배속: 버튼을 누를 때마다 1 → 2 → … → MaxSpeed → 1
+        const int MaxSpeed = 5;
         int speed = 1;
         int selected = -1, dragging = -1, pendingTarget = -1, pendingFodder = -1;
         Vector2 dragFrom;
@@ -129,7 +131,8 @@ namespace Cheonmyeongrok
             {
                 elapsed -= data.tick;
                 run.Tick(data);
-                if (run.tickCount % 10 == 0 || run.phase != Phase.Fight) Save();
+                // 실제 시간 약 1초마다 저장(배속이 빨라도 저장 횟수는 늘지 않게)
+                if (run.tickCount % (10 * speed) == 0 || run.phase != Phase.Fight) Save();
             }
         }
 
@@ -2242,7 +2245,7 @@ namespace Cheonmyeongrok
             else if (run.phase == Phase.Fight)
             {
                 if (RoundButton(PauseCircle, paused ? "▶" : "❚❚", paused ? "재개" : "멈춤")) paused = !paused;
-                if (RoundButton(SpeedCircle, $"×{speed}", "배속")) speed = speed % 3 + 1;
+                if (RoundButton(SpeedCircle, $"×{speed}", "배속")) speed = speed % MaxSpeed + 1;
             }
         }
 
