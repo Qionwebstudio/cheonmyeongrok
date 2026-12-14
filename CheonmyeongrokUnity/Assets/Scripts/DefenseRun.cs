@@ -31,6 +31,10 @@ namespace Cheonmyeongrok
         // 마리마다 속도 ±enemyPace·크기 ±enemySize, 1~enemyGroup마리씩 무리 지어 나오고, enemyStraggler 확률로 한 마리가 늦게 온다.
         public double enemySpeed = 1, enemySpread, enemyPace, enemySize, enemyStraggler;
         public int enemyGroup = 1;
+        // 영수 승급(2026-12-15 사용자 결정): 최대 레벨 왕이 정수 ascendEssence개로 영수가 된다.
+        public int ascendEssence = 5;
+        // 유료 리롤 비용 증가분: 정수 rerollEssence, +step, +2step …
+        public int rerollEssenceStep = 1;
         public Growth basicGrowth, specialGrowth;
         public UpgradeRule upgrade;
         public Unit[] animals, divine, seasonal, spirits;
@@ -325,14 +329,18 @@ namespace Cheonmyeongrok
         public bool Editable => phase == Phase.Prepare || phase == Phase.Arrange;
 
         // ── 명식과 리롤 ──
-        public bool FreeRoll(DefenseData data) => rolls < data.rerolls + (Has(Fortune.LeapMonth) ? 1 : 0);
-        public bool CanRoll(DefenseData data) => phase == Phase.Prepare && !FortunePending && (FreeRoll(data) || essence >= data.rerollEssence);
+        public int FreeRolls(DefenseData data) => data.rerolls + (Has(Fortune.LeapMonth) ? 1 : 0);
+        public bool FreeRoll(DefenseData data) => rolls < FreeRolls(data);
+        public int FreeRollsLeft(DefenseData data) => Math.Max(0, FreeRolls(data) - rolls);
+        // 다음 리롤 정수 비용(2026-12-15 사용자 요청): 무료를 다 쓴 뒤 rerollEssence부터 한 번마다 rerollEssenceStep씩 늘어난다(라운드마다 처음부터).
+        public int RollCost(DefenseData data) => FreeRoll(data) ? 0 : data.rerollEssence + (rolls - FreeRolls(data)) * data.rerollEssenceStep;
+        public bool CanRoll(DefenseData data) => phase == Phase.Prepare && !FortunePending && essence >= RollCost(data);
 
         // column -1이면 행 전체, Part.All은 기둥(또는 네 기둥) 전체. 천간·지지 리롤은 상대 글자의 음양에 맞는 후보에서 균등 추첨한다.
         public bool Roll(int column, Part part, DefenseData data, Func<int, int> draw)
         {
             if (!CanRoll(data) || column < -1 || column >= hand.Length) return false;
-            if (!FreeRoll(data)) essence -= data.rerollEssence;
+            essence -= RollCost(data);
             for (int i = 0; i < hand.Length; i++)
             {
                 if (column >= 0 && i != column) continue;
@@ -397,7 +405,7 @@ namespace Cheonmyeongrok
         public static int EssenceOf(Recipe recipe, DefenseData data) => recipe.essence ? data.fuseEssence : 0;
 
         // 칸마다 쓸 동물(없으면 null). 베이스는 정확히 그 종·그 등급만(사용자 규칙: 여름제비는 뱀 왕만, 뱀 영수는 안 됨). baseBeast가 null이면 그 등급 중 레벨이 가장 높은 것.
-        // 재료는 tier 이상인 동물 중 가장 낮은 등급·레벨부터 쓴다.
+        // 재료도 정확히 그 등급만 쓴다(2026-12-15 사용자 결정: 성체 칸에 왕을 넣어 전력을 크게 잃지 않게). 그 등급 중 레벨이 가장 낮은 것부터.
         public Beast[] Gather(Recipe recipe, Beast baseBeast)
         {
             var got = new Beast[recipe.species.Length];
@@ -405,9 +413,31 @@ namespace Cheonmyeongrok
                 ? (baseBeast.species == recipe.species[0] && baseBeast.tier == recipe.tiers[0] ? baseBeast : null)
                 : beasts.Where(b => b.species == recipe.species[0] && b.tier == recipe.tiers[0]).OrderByDescending(b => b.level).FirstOrDefault();
             for (int k = 1; k < got.Length; k++)
-                got[k] = beasts.Where(b => b != baseBeast && Array.IndexOf(got, b) < 0 && b.species == recipe.species[k] && b.tier >= recipe.tiers[k])
-                    .OrderBy(b => b.tier).ThenBy(b => b.level).FirstOrDefault();
+                got[k] = beasts.Where(b => b != got[0] && Array.IndexOf(got, b) < 0 && b.species == recipe.species[k] && b.tier == recipe.tiers[k])
+                    .OrderBy(b => b.level).FirstOrDefault();
             return got;
+        }
+
+        // ── 영수 승급(2026-12-15 사용자 결정): 십이지 왕이 경험치·레벨을 모두 채우면(최대 레벨) 정수 ascendEssence개로 영수가 된다.
+        //    영수는 소환 시작 레벨(stageStart[3], Lv20)에서 시작하고 단련·흡수 보너스는 그대로 가져간다(영수 Lv20이 왕 Lv30보다 강하다).
+        //    같은 동물 공명 4개로 영수를 바로 소환하는 길도 그대로 둔다. ──
+        public const int SpiritTier = 3;
+
+        public static bool AscendReady(Beast beast, DefenseData data) =>
+            beast != null && beast.species < 12 && beast.tier == XpTierCap && beast.level >= GrowthOf(beast.species, data).maxLevel;
+
+        public bool CanAscend(Beast beast, DefenseData data) => Editable && AscendReady(beast, data) && essence >= data.ascendEssence;
+
+        public bool Ascend(int id, DefenseData data)
+        {
+            var beast = Find(id);
+            if (!CanAscend(beast, data)) return false;
+            essence -= data.ascendEssence;
+            beast.tier = SpiritTier;
+            beast.level = GrowthOf(beast.species, data).stageStart[SpiritTier];
+            beast.xp = 0;
+            beast.stageHealth = beast.stageAttack = 0;
+            return true;
         }
 
         public bool CanMake(Recipe recipe, Beast baseBeast, DefenseData data) =>

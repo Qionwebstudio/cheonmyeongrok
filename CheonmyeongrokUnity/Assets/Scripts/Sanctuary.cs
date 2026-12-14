@@ -1255,7 +1255,7 @@ namespace Cheonmyeongrok
         bool OverStats(Vector2 mouse, Rect area)
         {
             var screen = mouse + area.position;
-            return recipeStrip.Contains(mouse) || beastCardRect.Contains(mouse) || StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
+            return recipeStrip.Contains(mouse) || ascendButton.Contains(mouse) || beastCardRect.Contains(mouse) || StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
                 || CombosButton(area).Contains(screen) || showCombos && CombosPanel(area).Contains(screen)
                 || CodexButton(area).Contains(screen) || SynergyButton(area).Contains(screen) || showSynergy && SynergyRect(area).Contains(screen)
                 || WheelRect(area).Contains(screen) || OverInterface(screen);
@@ -1368,7 +1368,7 @@ namespace Cheonmyeongrok
             if (confirming) { card = pendingOn; feeder = run.Find(pendingFodder); }
             else if (held != null) { if (hover >= 0 && hoverOk) { card = run.Find(hover); feeder = held; } }
             else card = run.Find(pointed >= 0 ? pointed : selected);
-            recipeStrip = beastCardRect = new Rect();
+            recipeStrip = beastCardRect = ascendButton = new Rect();
             if (card != null) BeastCard(card, feeder, area);
             // 합성 확인 창: 위 '합성', 아래 '취소'
             if (confirming)
@@ -1511,11 +1511,24 @@ namespace Cheonmyeongrok
             // 뱀 성체·뱀 영수·재료 동물을 누르면 나오지 않는다). 모두 모이면 줄이 빛나며 눌러서 조합한다.
             var recipe = fodder == null && run.Editable ? RecipeOf(b.species) : null;
             if (recipe != null && b.tier != recipe.tiers[0]) recipe = null;
-            var r = CardRect(At(b, area), Size(b.species, b.tier), h + (recipe != null ? RecipeHeight + 4 : 0), area);
+            // 최대 레벨 왕이면 정보창 바로 아래에 영수 승급 버튼(정수 ascendEssence개)을 붙인다. 조합식 줄은 그 아래.
+            bool ascend = fodder == null && run.Editable && AscendReady(b, data);
+            float extra = (ascend ? AscendHeight + 4 : 0) + (recipe != null ? RecipeHeight + 4 : 0);
+            var r = CardRect(At(b, area), Size(b.species, b.tier), h + extra, area);
+            if (ascend)
+            {
+                ascendButton = new Rect(r.x, r.y + h + 4, r.width, AscendHeight);
+                if (AscendButton(ascendButton, run.CanAscend(b, data)) && run.Ascend(b.id, data))
+                {
+                    Save();
+                    summonFx[b.id] = Time.unscaledTime;
+                    Notify($"{Name(b.species)} 영수 승급", false);
+                }
+            }
             if (recipe != null)
             {
                 float rw = RecipeWidth(recipe);
-                recipeStrip = new Rect(Mathf.Clamp(r.x + (r.width - rw) / 2, 4, area.width - rw - 4), r.y + h + 4, rw, RecipeHeight);
+                recipeStrip = new Rect(Mathf.Clamp(r.x + (r.width - rw) / 2, 4, area.width - rw - 4), r.y + h + 4 + (ascend ? AscendHeight + 4 : 0), rw, RecipeHeight);
                 if (RecipeRow(recipeStrip, recipe, b, true))
                 {
                     Save();
@@ -1584,6 +1597,21 @@ namespace Cheonmyeongrok
                     Label(new Rect(x, ty + 14, w, 15), $"같은 등급 {Name(b.species)}가 둘 이상이면 능력치 ½", 10, c);
                 }
             }
+        }
+
+        // 영수 승급 버튼: 금빛 띠에 "영수 ◆5". 정수가 모자라면 어둡게(누를 수 없음).
+        const float AscendHeight = 40;
+        Rect ascendButton;
+
+        bool AscendButton(Rect r, bool ok)
+        {
+            bool over = ok && Hover(r);
+            float pulse = ok ? .5f + .5f * Mathf.Sin(Time.unscaledTime * 4) : 0;
+            Fill(r, ok ? new Color(.55f, .40f, .12f, .92f) : new Color(.12f, .11f, .10f, .9f), 8);
+            Outline(r, ok ? new Color(Gold.r, Gold.g, Gold.b, .55f + .45f * (over ? 1 : pulse)) : new Color(1, 1, 1, .12f), over ? 2.5f : 1.5f, 8);
+            Color text = ok ? Gold : Muted;
+            Label(r, $"✦ 영수   <color=#{ColorUtility.ToHtmlStringRGB(ok ? (Color)Paper : Muted)}>◆ {data.ascendEssence}</color>", 15, text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            return ok && Hit(r);
         }
 
         // 능력치 칸: 위에 아이콘+값, 아래에 이름
@@ -2228,6 +2256,14 @@ namespace Cheonmyeongrok
             if (run.phase == Phase.Prepare)
             {
                 var r = SideCircle;
+                // 리롤 비용 표: 소환 버튼 바로 위. 무료가 남으면 "↻ 무료 n", 다 쓰면 다음 리롤 정수 "↻ ◆ n"(모자라면 빨강).
+                int freeLeft = run.FreeRollsLeft(data), cost = run.RollCost(data);
+                var tag = new Rect(r.x - 10, r.y - 46, r.width + 20, 36);
+                bool paid = freeLeft == 0, poor = paid && run.essence < cost;
+                Fill(tag, new Color(.04f, .06f, .09f, .88f), 10);
+                Outline(tag, paid ? (poor ? Warn : Gold) : new Color(1, 1, 1, .18f), paid ? 2 : 1, 10);
+                Label(tag, paid ? $"↻ <color=#{ColorUtility.ToHtmlStringRGB(poor ? Warn : Gold)}>◆ {cost}</color>" : $"↻ 무료 {freeLeft}",
+                    paid ? 19 : 16, paid ? Paper : (Color)new Color32(142, 224, 122, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
                 bool over = Hover(r);
                 Fill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), new Color(.92f, .79f, .51f, over ? .35f : .18f), r.width / 2 + 4);
                 Fill(r, over ? new Color32(245, 219, 160, 255) : new Color32(228, 199, 135, 255), r.width / 2, Vertical);
