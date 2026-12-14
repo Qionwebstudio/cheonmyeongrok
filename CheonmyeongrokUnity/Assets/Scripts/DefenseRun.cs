@@ -1136,12 +1136,13 @@ namespace Cheonmyeongrok
                     .OrderByDescending(a => a.x).FirstOrDefault();
                 double stop = defender == null ? .02 : defender.x + .05;
                 double cold = center ? 0 : chill[enemy.lane];
-                // 십이지 무리 기본 속도: hordeSpeed가 있으면 그 값(2026-12-15 사용자 요청으로 보스 걸음 0.04와 같게), 없으면 예전 구성 평균
-                double walk = IsHorde(enemy.type) && data.hordeSpeed > 0 ? data.hordeSpeed : card.speed;
+                // 보스가 아닌 모든 적(오른쪽에서 몰려오는 무리)은 보스와 같은 걸음 hordeSpeed(2026-12-15 사용자 요청, 0.04)로 걷는다.
+                // 그 위에 enemySpeed 배율·마리마다 pace(enemyPace)를 곱한다(지금은 1·0이라 보스와 똑같다). 감속·대운은 보스와 같게 적용.
+                bool isBoss = enemy.type == "warden" || enemy.type == "bounty";
+                double walk = !isBoss && data.hordeSpeed > 0 ? data.hordeSpeed : card.speed;
                 double speed = walk * (1 + Math.Min(level, 18) * .010) * (enemy.slowLeft > 0 ? 1 - enemy.slow : 1) * (1 - cold)
                     * (Has(Fortune.Blossom) ? .75 : 1)
-                    // 십이지 무리만 enemySpeed로 조금 느리게, 마리마다 pace만큼 다르게(보스 걸음 0.04는 그대로)
-                    * (IsHorde(enemy.type) ? data.enemySpeed * enemy.Pace : 1);
+                    * (isBoss ? 1 : data.enemySpeed * enemy.Pace);
                 if (enemy.slowLeft > 0) { enemy.slowLeft -= dt; if (enemy.slowLeft <= 0) enemy.slow = 0; }
                 if (enemy.x > stop + .004) enemy.x = Math.Max(stop, enemy.x - speed * dt);
                 else if (defender == null)

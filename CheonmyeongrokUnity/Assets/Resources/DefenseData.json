@@ -40,7 +40,7 @@
   "enemySpeed": 1.0,
   "hordeSpeed": 0.04,
   "enemySpread": 1,
-  "enemyPace": 0.12,
+  "enemyPace": 0,
   "enemySize": 0.15,
   "enemyGroup": 4,
   "enemyStraggler": 0.15,
