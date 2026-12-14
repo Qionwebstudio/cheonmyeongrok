@@ -660,25 +660,81 @@ namespace Cheonmyeongrok
             Label(new Rect(x, y + 48, r.width - 28, 18), info, 11, Muted, TextAnchor.MiddleLeft);
         }
 
-        // ── 조합 시너지: 전투 통계 버튼 바로 왼쪽 아이콘(오행 다섯 점)으로 여닫는다. 오행마다 편성한 종 수와 시너지(같은 오행 다른 종).
-        //    전투 통계 창과는 한 번에 하나만 열린다. ──
-        readonly int[] synergyKinds = new int[5], synergyBonus = new int[5];
-        int synergyRows;
+        // ── 조합 시너지(2026-12-15 사용자 결정): 전투 통계 버튼 바로 왼쪽 아이콘(오행 다섯 점)으로 여닫는다. 전투 통계 창과는 한 번에 하나만 열린다.
+        //    오행(새끼부터): 다섯 줄 모두, 줄마다 아래에 칸 막대(칸 = 그 오행 종 수, 모은 종 수만큼 채움)와 "모은/전체".
+        //    삼합·방합(성체부터): 성체 이상이 하나라도 있는 조합만, 아래에 구성 동물 칸(있으면 밝게)과 "모은/3". ──
+        readonly int[] synergyKinds = new int[5], trioKinds = new int[4], seasonKinds = new int[4];
+        int trioRows, seasonRows;
         bool showSynergy;
+        const float SynergyWidth = 270, SynergyRow = 36, SynergyHeader = 20;
 
         Rect SynergyButton(Rect area) => new Rect(area.xMax - 54 - 8 - 44, area.y + 8, 44, 40);
 
         Rect SynergyRect(Rect area)
         {
-            synergyRows = 0;
-            for (int e = 0; e < 5; e++)
+            for (int e = 0; e < 5; e++) synergyKinds[e] = run.Kinds(e);
+            trioRows = seasonRows = 0;
+            for (int g = 0; g < 4; g++)
             {
-                synergyKinds[e] = run.Kinds(e);
-                synergyBonus[e] = run.SynergyBonus(e, data);
-                if (synergyKinds[e] > 0) synergyRows++;
+                trioKinds[g] = run.GroupKinds(DefenseRun.Trios[g]);
+                seasonKinds[g] = run.GroupKinds(DefenseRun.Seasons[g]);
+                if (trioKinds[g] > 0) trioRows++;
+                if (seasonKinds[g] > 0) seasonRows++;
             }
             var button = SynergyButton(area);
-            return new Rect(button.xMax - 176, area.y + 56, 176, 32 + Mathf.Max(1, synergyRows) * 21);
+            float h = 32 + (SynergyHeader + 5 * SynergyRow) + (SynergyHeader + Mathf.Max(.6f, trioRows) * SynergyRow)
+                      + (SynergyHeader + Mathf.Max(.6f, seasonRows) * SynergyRow) + 6;
+            return new Rect(button.xMax - SynergyWidth, area.y + 56, SynergyWidth, h);
+        }
+
+        static string SynergyKindName(string kind) => kind switch
+        {
+            "attack" => "공격", "health" => "체력", "guard" => "방어", "speed" => "공격 속도", "boss" => "보스 피해", _ => ""
+        };
+
+        // 효과 글자: 켜졌으면 금색 "체력 +12%", 아니면 다음 단계를 회색 "2종 → 체력 +12%"
+        void SynergyEffect(Rect r, string kind, int[] values, int kinds)
+        {
+            int now = values == null || values.Length == 0 ? 0 : values[Mathf.Min(kinds, values.Length - 1)];
+            int next = -1;
+            for (int k = kinds + 1; values != null && k < values.Length; k++) if (values[k] > now) { next = k; break; }
+            string text = now > 0 ? $"{kind} +{now}%" : next > 0 ? $"{next}종 → {kind} +{values[next]}%" : "-";
+            if (now > 0 && next > 0) text += $"  <color=#8A8F98>{next}종 +{values[next]}%</color>";
+            Label(r, text, FitSize(text, 11, r.width, FontStyle.Bold), now > 0 ? Gold : Muted, TextAnchor.MiddleRight, FontStyle.Bold);
+        }
+
+        // 칸 막대: total칸 중 filled칸을 tone으로 채운다(경험치 막대처럼). 오른쪽에 "filled/total".
+        void SynergyBar(float x, float y, float w, int filled, int total, Color tone)
+        {
+            const float gap = 3, h = 9, countW = 34;
+            float seg = (w - countW - gap * (total - 1)) / total;
+            for (int k = 0; k < total; k++)
+            {
+                var s = new Rect(x + k * (seg + gap), y, seg, h);
+                Fill(s, new Color(1, 1, 1, .10f), 2);
+                if (k < filled) Fill(s, tone, 2);
+            }
+            Label(new Rect(x + w - countW, y - 4, countW, 16), $"{filled}/{total}", 11, filled >= total ? Gold : Paper, TextAnchor.MiddleRight, FontStyle.Bold);
+        }
+
+        // 삼합·방합 한 줄: 위에 지지 글자·효과, 아래에 구성 동물 칸(성체 이상이 있으면 그 동물 오행 색으로 밝게)
+        void GroupRow(float x, float y, float w, int[] group, int kinds, bool season)
+        {
+            string hanja = "";
+            foreach (int s in group) hanja += DefenseRun.Branches[s];
+            Label(new Rect(x, y, 70, 18), hanja, 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            SynergyEffect(new Rect(x + 60, y, w - 60, 18), season ? "체력" : "공격", season ? data.seasonSynergy : data.trioSynergy, kinds);
+            const float gap = 3, h = 13, countW = 34;
+            float seg = (w - countW - gap * 2) / 3, sy = y + 19;
+            for (int k = 0; k < 3; k++)
+            {
+                int s = group[k];
+                bool have = run.GroupHas(group, s);
+                var slot = new Rect(x + k * (seg + gap), sy, seg, h);
+                Fill(slot, have ? Tones[DefenseRun.BranchElements[s]] : new Color(1, 1, 1, .08f), 3);
+                Label(slot, Name(s), 9, have ? Color.white : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+            Label(new Rect(x + w - countW, sy - 2, countW, 16), $"{kinds}/3", 11, kinds >= 3 ? Gold : Paper, TextAnchor.MiddleRight, FontStyle.Bold);
         }
 
         void DrawSynergy(Rect area)
@@ -702,21 +758,43 @@ namespace Cheonmyeongrok
             var r = SynergyRect(area);
             Fill(r, new Color(.05f, .07f, .10f, .88f), 10);
             Outline(r, new Color(.92f, .79f, .51f, .35f), 1.5f, 10);
-            Label(new Rect(r.x + 12, r.y + 4, r.width - 24, 24), "조합 시너지", 13, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            if (synergyRows == 0)
-            {
-                Label(new Rect(r.x + 12, r.y + 29, r.width - 24, 20), "편성한 동물 없음", 12, Muted);
-                return;
-            }
-            float y = r.y + 29;
+            Label(new Rect(r.x + 14, r.y + 4, r.width - 28, 24), "조합 시너지", 14, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            float x = r.x + 14, w = r.width - 28, y = r.y + 32;
+
+            // 오행(새끼부터): 같은 오행 서로 다른 종
+            Label(new Rect(x, y, w, SynergyHeader - 2), "오행 · 새끼부터", 10, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            y += SynergyHeader;
             for (int e = 0; e < 5; e++)
             {
-                if (synergyKinds[e] == 0) continue;
-                Fill(new Rect(r.x + 12, y + 5, 10, 10), Tones[e], 2);
-                Label(new Rect(r.x + 28, y, 80, 20), $"{"목화토금수"[e]} {synergyKinds[e]}종", 12, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-                Label(new Rect(r.x + 96, y, r.width - 108, 20), synergyBonus[e] > 0 ? $"+{synergyBonus[e]}%" : "-", 12,
-                    synergyBonus[e] > 0 ? Gold : Muted, TextAnchor.MiddleRight, FontStyle.Bold);
-                y += 21;
+                var rule = data.elementSynergy != null && e < data.elementSynergy.Length ? data.elementSynergy[e] : null;
+                Fill(new Rect(x, y + 4, 11, 11), Tones[e], 2);
+                Label(new Rect(x + 16, y, 30, 18), "목화토금수"[e].ToString(), 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                if (rule != null) SynergyEffect(new Rect(x + 40, y, w - 40, 18), SynergyKindName(rule.kind), rule.values, synergyKinds[e]);
+                SynergyBar(x, y + 21, w, synergyKinds[e], DefenseRun.KindsTotal(e), Tones[e]);
+                y += SynergyRow;
+            }
+
+            // 삼합(성체부터, 공격)·방합(성체부터, 체력): 성체 이상이 하나라도 있는 조합만
+            for (int pass = 0; pass < 2; pass++)
+            {
+                bool season = pass == 1;
+                Block(new Rect(x, y - 2, w, 1), new Color(1, 1, 1, .12f));
+                Label(new Rect(x, y, w, SynergyHeader - 2), season ? "방합 · 성체부터" : "삼합 · 성체부터", 10, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+                y += SynergyHeader;
+                int[][] groups = season ? DefenseRun.Seasons : DefenseRun.Trios;
+                int[] kinds = season ? seasonKinds : trioKinds;
+                if ((season ? seasonRows : trioRows) == 0)
+                {
+                    Label(new Rect(x, y, w, 18), "성체 없음", 11, Muted);
+                    y += SynergyRow * .6f;
+                    continue;
+                }
+                for (int g = 0; g < 4; g++)
+                {
+                    if (kinds[g] == 0) continue;
+                    GroupRow(x, y, w, groups[g], kinds[g], season);
+                    y += SynergyRow;
+                }
             }
         }
 
@@ -885,8 +963,7 @@ namespace Cheonmyeongrok
             y = panel.yMax - 50;
             Block(new Rect(x, y, w, 1), new Color(1, 1, 1, .12f));
             Label(new Rect(x, y + 4, w, 20), "소환 · 같은 동물 공명 1 새끼 · 2 성체 · 3 왕 · 4 영수", 11, Paper);
-            int[] synergy = data.synergy;
-            Label(new Rect(x, y + 24, w, 20), $"오행 시너지 · 같은 오행 다른 종 2종 +{synergy[Mathf.Min(2, synergy.Length - 1)]}% · 3종 +{synergy[synergy.Length - 1]}%", 11, Paper);
+            Label(new Rect(x, y + 24, w, 20), "시너지 · 오행 새끼부터 · 삼합 공격 · 방합 체력 성체부터", 11, Paper);
         }
 
         static readonly string[] ComboTabs = { "삼합 · 사신", "방합 · 계절" };
@@ -1581,7 +1658,8 @@ namespace Cheonmyeongrok
             // 4) 능력치 칸: 공격 · 공격 속도 · 방어(공격은 숫자가 길어지므로 가장 넓게)
             var unit = data.UnitAt(b.species);
             StatCell(new Rect(x, y + 104, w * .46f - 3, 36), "⚔", $"{attack}" + Boost(upAttack) + Delta(toAttack - attack), "공격", new Color32(240, 128, 112, 255));
-            StatCell(new Rect(x + w * .46f, y + 104, w * .28f - 3, 36), "⚡", $"{1 / unit.period:0.0}/초", "공격 속도", new Color32(240, 210, 110, 255));
+            run.Synergy(b.species, b.tier, data, out _, out _, out _, out int synergySpeed, out _);
+            StatCell(new Rect(x + w * .46f, y + 104, w * .28f - 3, 36), "⚡", $"{(1 + synergySpeed / 100f) / unit.period:0.0}/초", "공격 속도", new Color32(240, 210, 110, 255));
             StatCell(new Rect(x + w * .74f, y + 104, w * .26f, 36), "◈", $"{guard * 100:0}%", "방어", new Color32(143, 184, 240, 255));
 
             // 5) 조합 특성(맨 아래)
@@ -1816,7 +1894,7 @@ namespace Cheonmyeongrok
             // 공격 · 공격 속도(초당 공격 횟수, 봄사슴 등 가속 포함) · 방어: 정비 때 정보창과 같은 칸
             StatCell(new Rect(x, r.y + 52, w * .46f - 3, 36), "⚔", $"{a.attack:0}" + Boost(upAttack), "공격", new Color32(240, 128, 112, 255));
             StatCell(new Rect(x + w * .46f, r.y + 52, w * .28f - 3, 36), "⚡", $"{1 / a.period:0.0}/초", "공격 속도", new Color32(240, 210, 110, 255));
-            StatCell(new Rect(x + w * .74f, r.y + 52, w * .26f, 36), "◈", $"{data.UnitAt(a.species).skill.guard * 100:0}%", "방어", new Color32(143, 184, 240, 255));
+            StatCell(new Rect(x + w * .74f, r.y + 52, w * .26f, 36), "◈", $"{System.Math.Min(.8, data.UnitAt(a.species).skill.guard + a.guardBonus) * 100:0}%", "방어", new Color32(143, 184, 240, 255));
             // 전투 중에도 보유 동물의 경험치를 보여 준다(막타 처치 경험치로 바로 오른다).
             if (owner != null)
             {

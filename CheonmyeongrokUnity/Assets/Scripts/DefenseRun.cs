@@ -10,7 +10,14 @@ namespace Cheonmyeongrok
         // fodderRefund: 제물이 그 단계에서 더 쌓은 경험치 중 받는 쪽에 넘겨주는 비율
         public double tick, zoneLeft, zoneRight, moveLeft, moveRight, sight, walkSpeed, fodderRefund;
         public double[] tierAttack, tierHealth, specialAttack, specialHealth, laneTop, laneBottom;
-        public int[] fodderXp, specialFodderXp, synergy;
+        public int[] fodderXp, specialFodderXp;
+        // ── 조합 시너지(2026-12-15 사용자 결정) ──
+        // 오행 시너지: 같은 오행의 서로 다른 기본 동물 종 수(새끼부터 셈)로 elementSynergy[오행].values[종 수]%. 그 오행 기본 동물에게만.
+        //   kind: health 체력·attack 공격·guard 방어(%p)·boss 보스 피해·speed 공격 속도. 목 체력, 화 공격, 토 방어, 금 보스 피해, 수 공격 속도.
+        // 삼합·방합 시너지: 그 조합 동물 중 성체 이상인 종 수로 trioSynergy[종 수]% 공격 / seasonSynergy[종 수]% 체력. 성체 이상 구성원에게만.
+        public SynergyRule[] elementSynergy;
+        public int[] trioSynergy, seasonSynergy;
+        [Serializable] public sealed class SynergyRule { public string kind; public int[] values; }
         // fodderBonus: 제물 한 마리를 먹을 때마다 받는 쪽 체력·공격에 영구로 더하는 %(단련, 등급과 상관없이 같은 값)
         public int fodderBonus;
         // fodderAbsorb: 제물의 기본 체력·공격(+제물이 흡수해 둔 값) 중 받는 쪽에 영구로 더하는 비율(흡수)
@@ -150,6 +157,8 @@ namespace Cheonmyeongrok
             public int lane, species, tier, level, casts, cycle, owner = -1;
             // hy: 전투 시작 때 세로 자리. 적이 없으면 이 자리로 돌아간다(옛 저장은 0이라 y로 대신한다).
             public double x, y, hy, hp, maxHp, attack, period, cooldown, range, strike, tx, ty, dealt, taken;
+            // 조합 시너지로 더한 방어(0~1에 더하는 값)·보스 피해 %(예전 저장은 0)
+            public double guardBonus, bossDamage;
         }
 
         [Serializable] public sealed class Enemy
@@ -797,7 +806,14 @@ namespace Cheonmyeongrok
                 health = Round(health * data.selfPunishRate);
                 attack = Round(attack * data.selfPunishRate);
             }
-            guard = data.UnitAt(beast.species).skill.guard;
+            guard = GuardOf(beast.species, beast.tier, data);
+        }
+
+        // 방어: 동물 기본 방어 + 토 오행 시너지(최대 80%)
+        public double GuardOf(int species, int tier, DefenseData data)
+        {
+            Synergy(species, tier, data, out _, out _, out int guard, out _, out _);
+            return Math.Min(.8, data.UnitAt(species).skill.guard + guard / 100d);
         }
 
         // ── 조합 특성 · 자형(自刑, 2026-12-02 사용자 결정): 전통에서 같은 지지끼리 스스로 해치는 辰辰·午午·酉酉·亥亥(용·말·닭·돼지).
@@ -829,11 +845,11 @@ namespace Cheonmyeongrok
             double level = 1 + growth.perLevel * (lv - growth.stageStart[tier]);
             int upgraded = withUpgrades ? (special ? specialUpgrades[0] : upgrades[tier]) : 0;
             int element = withUpgrades ? elementUpgrades[data.ElementOf(species)] : 0;
-            int synergy = species < 12 ? SynergyBonus(BranchElements[species], data) : 0;
+            Synergy(species, tier, data, out int synergyAttack, out int synergyHealth, out _, out _, out _);
             health = Round(unit.hp * (special ? data.specialHealth : data.tierHealth)[tier] * level
-                           * (1 + (upgraded * data.upgrade.health + element * data.elementUpgrade.health) / 100d));
+                           * (1 + (synergyHealth + upgraded * data.upgrade.health + element * data.elementUpgrade.health) / 100d));
             attack = Round(unit.attack * (special ? data.specialAttack : data.tierAttack)[tier] * level
-                           * (1 + (buff + synergy + upgraded * data.upgrade.attack + element * data.elementUpgrade.attack) / 100d));
+                           * (1 + (buff + synergyAttack + upgraded * data.upgrade.attack + element * data.elementUpgrade.attack) / 100d));
         }
 
         // ── 소울 업그레이드: 기본 동물은 새끼·성체·왕·영수 단계별, 신수(삼합·방합)는 한 칸(stage 0)으로 공격·체력을 올린다. 할 때마다 비용이 늘어난다. ──
@@ -905,11 +921,52 @@ namespace Cheonmyeongrok
             challenge = false;
         }
 
-        // 같은 오행의 서로 다른 기본 동물 종 수
+        // ── 조합 시너지(2026-12-15 사용자 결정) ──
+        // 같은 오행의 서로 다른 기본 동물 종 수(새끼부터 셈)
         public int Kinds(int element) => beasts.Where(b => b.species < 12 && BranchElements[b.species] == element)
             .Select(b => b.species).Distinct().Count();
 
-        public int SynergyBonus(int element, DefenseData data) => data.synergy[Math.Min(Kinds(element), data.synergy.Length - 1)];
+        // 그 오행의 기본 동물 종 수(모을 수 있는 최대): 목·화·금·수 2, 토 4
+        public static int KindsTotal(int element) => BranchElements.Count(e => e == element);
+
+        // 삼합·방합 한 조합에서 성체 이상으로 필드에 있는 종 수(0~3)
+        public int GroupKinds(int[] group) => beasts.Where(b => b.tier >= 1 && Array.IndexOf(group, b.species) >= 0)
+            .Select(b => b.species).Distinct().Count();
+
+        public bool GroupHas(int[] group, int species) => Array.IndexOf(group, species) >= 0 && beasts.Any(b => b.tier >= 1 && b.species == species);
+
+        static int Step(int[] values, int kinds) => values == null || values.Length == 0 ? 0 : values[Math.Min(kinds, values.Length - 1)];
+
+        public static int ElementSynergyValue(int element, int kinds, DefenseData data) =>
+            data.elementSynergy != null && element < data.elementSynergy.Length ? Step(data.elementSynergy[element].values, kinds) : 0;
+
+        public static string ElementSynergyKind(int element, DefenseData data) =>
+            data.elementSynergy != null && element < data.elementSynergy.Length ? data.elementSynergy[element].kind : "";
+
+        public static int GroupSynergyValue(bool season, int kinds, DefenseData data) => Step(season ? data.seasonSynergy : data.trioSynergy, kinds);
+
+        public static int[] TrioOf(int species) => species < 12 ? Trios.First(t => Array.IndexOf(t, species) >= 0) : null;
+        public static int[] SeasonOf(int species) => species < 12 ? Seasons.First(t => Array.IndexOf(t, species) >= 0) : null;
+
+        // 한 동물이 받는 조합 시너지 합(%): 공격·체력·방어(%p)·공격 속도·보스 피해. 기본 동물(십이지)만 받는다.
+        public void Synergy(int species, int tier, DefenseData data, out int attack, out int health, out int guard, out int speed, out int boss)
+        {
+            attack = health = guard = speed = boss = 0;
+            if (species >= 12) return;
+            int element = BranchElements[species];
+            int value = ElementSynergyValue(element, Kinds(element), data);
+            switch (ElementSynergyKind(element, data))
+            {
+                case "attack": attack += value; break;
+                case "health": health += value; break;
+                case "guard": guard += value; break;
+                case "speed": speed += value; break;
+                case "boss": boss += value; break;
+            }
+            if (tier < 1) return;   // 삼합·방합은 성체부터
+            attack += GroupSynergyValue(false, GroupKinds(TrioOf(species)), data);
+            health += GroupSynergyValue(true, GroupKinds(SeasonOf(species)), data);
+        }
 
         public bool CanFight(DefenseData data) => phase == Phase.Arrange && beasts.Count > 0 &&
             LaneCount(0) <= data.laneLimit && LaneCount(1) <= data.laneLimit;
@@ -935,13 +992,16 @@ namespace Cheonmyeongrok
             foreach (var b in beasts)
             {
                 var unit = data.UnitAt(b.species);
-                StatsOf(b, data, out int hp, out int attack, out _);
+                StatsOf(b, data, out int hp, out int attack, out double guard);
+                // 조합 시너지: 토 방어(StatsOf의 guard에 포함), 수 공격 속도, 금 보스 피해
+                Synergy(b.species, b.tier, data, out _, out _, out _, out int speed, out int boss);
                 allies.Add(new Ally
                 {
                     x = b.x, y = b.y, hy = b.y, lane = b.lane, species = b.species, tier = b.tier, level = b.level,
                     hp = hp, maxHp = hp, range = unit.range, attack = attack,
-                    period = unit.period / (1 + haste[b.lane]), cycle = Math.Max(2, 4 - quicken[b.lane]),
-                    cooldown = .12 + order++ % 4 * .05, owner = b.id
+                    period = unit.period / (1 + haste[b.lane]) / (1 + speed / 100d), cycle = Math.Max(2, 4 - quicken[b.lane]),
+                    cooldown = .12 + order++ % 4 * .05, owner = b.id,
+                    guardBonus = guard - unit.skill.guard, bossDamage = boss
                 });
             }
             // 대운: 역마살(공격 속도 +25%), 괴강살(진영마다 레벨이 가장 높은 1마리 공격·체력 2배)
@@ -1107,7 +1167,7 @@ namespace Cheonmyeongrok
                     if (enemy.cooldown <= 0)
                     {
                         enemy.cooldown = card.period;
-                        double hit = Round(enemy.attack * (1 - data.UnitAt(defender.species).skill.guard));
+                        double hit = Round(enemy.attack * (1 - Math.Min(.8, data.UnitAt(defender.species).skill.guard + defender.guardBonus)));
                         defender.taken += Math.Min(hit, defender.hp);
                         defender.hp = Math.Max(0, defender.hp - hit);
                         // 반조살 대운: 받은 피해의 40%를 때린 적에게 되돌린다(쓰러뜨리면 다음 틱에 처치된다).
@@ -1256,6 +1316,8 @@ namespace Cheonmyeongrok
         void Hurt(Ally ally, Enemy foe, double damage)
         {
             double before = foe.hp;
+            // 금 오행 시너지: 정규·현상금 보스에게 주는 피해 +bossDamage%
+            if (ally.bossDamage > 0 && (foe.type == "bounty" || foe.type == "warden")) damage *= 1 + ally.bossDamage / 100;
             foe.hp = Math.Max(0, foe.hp - damage);
             ally.dealt += before - foe.hp;
             if (before > 0 && foe.hp <= 0) foe.killer = allies.IndexOf(ally);
