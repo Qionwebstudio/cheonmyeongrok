@@ -37,7 +37,7 @@
   "sameSpeciesXp": 5,
   "enemyHealth": 0.55,
   "enemyAttack": 0.6,
-  "enemySpeed": 1.0,
+  "enemySpeed": 2.0,
   "enemySpread": 1,
   "enemyPace": 0.12,
   "enemySize": 0.15,

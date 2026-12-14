@@ -667,7 +667,7 @@ namespace Cheonmyeongrok
         readonly int[] synergyKinds = new int[5], trioKinds = new int[4], seasonKinds = new int[4];
         int trioRows, seasonRows;
         bool showSynergy;
-        const float SynergyWidth = 270, SynergyRow = 36, SynergyHeader = 20;
+        const float SynergyWidth = 270, SynergyRow = 36, SynergyHeader = 28;
 
         Rect SynergyButton(Rect area) => new Rect(area.xMax - 54 - 8 - 44, area.y + 8, 44, 40);
 
@@ -684,7 +684,7 @@ namespace Cheonmyeongrok
             }
             var button = SynergyButton(area);
             float h = 32 + (SynergyHeader + 5 * SynergyRow) + (SynergyHeader + Mathf.Max(.6f, trioRows) * SynergyRow)
-                      + (SynergyHeader + Mathf.Max(.6f, seasonRows) * SynergyRow) + 6;
+                      + (SynergyHeader + Mathf.Max(.6f, seasonRows) * SynergyRow) + 4 + 6;
             return new Rect(button.xMax - SynergyWidth, area.y + 56, SynergyWidth, h);
         }
 
@@ -708,6 +708,34 @@ namespace Cheonmyeongrok
             }
             string text = $"{kind} +{steps}%";
             Label(r, text, FitSize(text, 12, r.width, FontStyle.Bold), now > 0 ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+        }
+
+        // 분류 제목(오행 0·삼합 1·방합 2): 왼쪽 아이콘 + 줄 글자(13)보다 큰 금색 글자(16)
+        void SynergyTitle(float x, float y, float w, int kind)
+        {
+            var c = new Vector2(x + 9, y + 11);
+            if (kind == 0)
+            {
+                // 오행: 다섯 색 점 오각형(시너지 버튼과 같은 모양)
+                for (int e = 0; e < 5; e++)
+                {
+                    float angle = e / 5f * Mathf.PI * 2;
+                    var p = c + new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle)) * 6.5f;
+                    Fill(new Rect(p.x - 3.5f, p.y - 3.5f, 7, 7), Ink, 3.5f);
+                    Fill(new Rect(p.x - 2.5f, p.y - 2.5f, 5, 5), Color.Lerp(Tones[e], Color.white, .2f), 2.5f);
+                }
+            }
+            else
+            {
+                // 삼합: 세 점을 이은 삼각형 / 방합: 세 점을 한 줄로 이은 모양(이웃한 세 지지)
+                Color tone = kind == 1 ? TrioTone : SeasonTone;
+                Vector2 a, b, d;
+                if (kind == 1) { a = c + new Vector2(0, -7); b = c + new Vector2(-7.5f, 6); d = c + new Vector2(7.5f, 6); Segment(d, a, 2, tone); }
+                else { a = c + new Vector2(-8, 0); b = c; d = c + new Vector2(8, 0); }
+                Segment(a, b, 2, tone); Segment(b, d, 2, tone);
+                foreach (var p in new[] { a, b, d }) Fill(new Rect(p.x - 3.5f, p.y - 3.5f, 7, 7), tone, 3.5f);
+            }
+            Label(new Rect(x + 24, y, w - 24, 22), kind == 0 ? "오행" : kind == 1 ? "삼합" : "방합", 16, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
         }
 
         // 칸 막대: total칸 중 filled칸을 tone으로 채운다(경험치 막대처럼). 오른쪽에 "filled/total".
@@ -765,11 +793,11 @@ namespace Cheonmyeongrok
             var r = SynergyRect(area);
             Fill(r, new Color(.05f, .07f, .10f, .88f), 10);
             Outline(r, new Color(.92f, .79f, .51f, .35f), 1.5f, 10);
-            Label(new Rect(r.x + 14, r.y + 4, r.width - 28, 24), "조합 시너지", 14, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(r.x + 14, r.y + 4, r.width - 28, 24), "조합 시너지", 17, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
             float x = r.x + 14, w = r.width - 28, y = r.y + 32;
 
-            // 오행(새끼부터): 같은 오행 서로 다른 종
-            Label(new Rect(x, y, w, SynergyHeader - 2), "오행 · 새끼부터", 10, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            // 오행(새끼부터 셈): 같은 오행 서로 다른 종
+            SynergyTitle(x, y, w, 0);
             y += SynergyHeader;
             for (int e = 0; e < 5; e++)
             {
@@ -786,8 +814,8 @@ namespace Cheonmyeongrok
             {
                 bool season = pass == 1;
                 Block(new Rect(x, y - 2, w, 1), new Color(1, 1, 1, .12f));
-                Label(new Rect(x, y, w, SynergyHeader - 2), season ? "방합 · 성체부터" : "삼합 · 성체부터", 10, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
-                y += SynergyHeader;
+                SynergyTitle(x, y + 2, w, season ? 2 : 1);
+                y += SynergyHeader + 2;
                 int[][] groups = season ? DefenseRun.Seasons : DefenseRun.Trios;
                 int[] kinds = season ? seasonKinds : trioKinds;
                 if ((season ? seasonRows : trioRows) == 0)
