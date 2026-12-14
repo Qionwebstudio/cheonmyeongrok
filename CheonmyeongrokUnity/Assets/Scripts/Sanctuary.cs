@@ -161,7 +161,8 @@ namespace Cheonmyeongrok
                 button = new GUIStyle(GUI.skin.button) { font = font, fontSize = 15, richText = true };
             }
             float scale = Mathf.Min(Screen.width / Width, Screen.height / Height);
-            GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - Width * scale) / 2, (Screen.height - Height * scale) / 2),
+            var shake = ShakeOffset() * scale;
+            GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - Width * scale) / 2 + shake.x, (Screen.height - Height * scale) / 2 + shake.y),
                 Quaternion.identity, new Vector3(scale, scale, 1));
             // 대운을 고르는 동안에는 대운 화면만 입력을 받는다(다른 버튼보다 먼저 이벤트를 가져간다).
             if (run.FortunePending) FortuneInput();
@@ -2402,7 +2403,7 @@ namespace Cheonmyeongrok
         }
 
         // ── 라운드 시작: 몬스터가 들어오는 길 앞(전장 오른쪽, 음양 구분선 높이)에 원 안의 해골.
-        //    소환을 마친 정비 단계에만 나온다. 진영 마리 수 제한을 넘으면 눌러도 아무 일도 일어나지 않는다. ──
+        //    소환을 마친 정비 단계에만 나온다. 진영 마리 수 제한을 넘으면 시작하지 않고 화면이 흔들리며 알림이 뜬다. ──
         Rect SkullRect(Rect area)
         {
             const float d = 68;
@@ -2422,10 +2423,34 @@ namespace Cheonmyeongrok
             Label(r, "☠", 36, over ? Color.white : new Color(.96f, .88f, .84f), TextAnchor.MiddleCenter, FontStyle.Bold);
             // 전투 통계 창이 위에 열려 있으면 그 창을 누른 것으로 본다.
             if (showStats && StatsPanel(area).Overlaps(r)) return;
-            if (Hit(r) && run.CanFight(data) && run.Start(data))
+            if (!Hit(r)) return;
+            if (run.CanFight(data) && run.Start(data))
             {
                 selected = -1; dragging = -1; notice = ""; paused = false; elapsed = 0; Save();
             }
+            else if (run.LaneCount(0) > data.laneLimit || run.LaneCount(1) > data.laneLimit)
+            {
+                // 진영 마리 수 초과(2026-12-15 사용자 요청): 화면 전체가 흔들리고 명식판 위에 2초 알림
+                string over = "";
+                for (int lane = 0; lane < 2; lane++)
+                    if (run.LaneCount(lane) > data.laneLimit) over += (over == "" ? "" : " · ") + $"{LaneNames[lane]} {run.LaneCount(lane)}/{data.laneLimit}";
+                Notify($"⚠ 마리 수 초과 · {over}", true);
+                noticeShown = "";   // 같은 알림을 다시 눌러도 2초를 처음부터
+                shakeAt = Time.unscaledTime;
+            }
+        }
+
+        // ── 화면 흔들림: shakeAt부터 ShakeTime초 동안 전체 화면을 좌우로 떨다가 잦아든다. ──
+        const float ShakeTime = .45f, ShakePower = 12;
+        float shakeAt = -1;
+
+        Vector2 ShakeOffset()
+        {
+            if (shakeAt < 0) return Vector2.zero;
+            float t = Time.unscaledTime - shakeAt;
+            if (t >= ShakeTime) { shakeAt = -1; return Vector2.zero; }
+            float power = ShakePower * (1 - t / ShakeTime);
+            return new Vector2(Mathf.Sin(t * 75) * power, Mathf.Cos(t * 55) * power * .4f);
         }
 
         // ── 업그레이드 칸: 새끼·성체·왕·영수 단계별로 소울을 써서 공격·체력을 올린다. 반환값은 아래쪽 y. ──
