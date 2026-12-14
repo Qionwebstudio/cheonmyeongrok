@@ -26,8 +26,8 @@ namespace Cheonmyeongrok
         public int killXp, bossXp, sameSpeciesXp;
         // 라운드 적 난도 배율(2026-12-01, 공명 기둥만 소환으로 아군이 약해져 낮춤): 십이지 무리·정규 보스의 체력 × enemyHealth, 공격 × enemyAttack
         public double enemyHealth = 1, enemyAttack = 1;
-        // 적 등장 다양화(2026-12-14 사용자 요청): 이동 속도 × enemySpeed, 진영 가운데에서 위아래로 퍼지는 정도 enemySpread
-        // (진영 높이 비율: 1이면 진영 위 끝부터 아래 끝까지 전부, 0이면 가운데 한 줄),
+        // 적 등장 다양화(2026-12-14 사용자 요청): 이동 속도 × enemySpeed, 위아래로 퍼지는 정도 enemySpread
+        // (전장 높이 비율: 1이면 전장(양 진영 위 끝 ~ 음 진영 아래 끝) 어디서나, 0이면 구분선 한 줄. 나온 높이로 진영을 정한다),
         // 마리마다 속도 ±enemyPace·크기 ±enemySize, 1~enemyGroup마리씩 무리 지어 나오고, enemyStraggler 확률로 한 마리가 늦게 온다.
         public double enemySpeed = 1, enemySpread, enemyPace, enemySize, enemyStraggler;
         public int enemyGroup = 1;
@@ -91,7 +91,6 @@ namespace Cheonmyeongrok
         // 토 영물 도깨비(종 20): 조합식은 지웠다. 예전 저장에 남은 도깨비는 그대로 싸운다.
         public const int Dokkaebi = 20, Dog = 10, Ox = 1, Monkey = 8;
         public const int Center = 2;
-        static readonly int[] LanePattern = { 0, 1, 1, 0, 0 };
         // 같은 오행의 반대 음양 지지: 子↔亥, 丑↔辰, 寅↔卯, 巳↔午, 未↔戌, 申↔酉
         static readonly int[] OppositeBranch = { 11, 4, 3, 2, 1, 6, 5, 10, 9, 8, 7, 0 };
 
@@ -958,7 +957,6 @@ namespace Cheonmyeongrok
             while (spawned < total && SpawnTick(spawned, gap, data) <= tickCount)
             {
                 int i = spawned++;
-                int lane = LanePattern[i % 5] ^ ((wave - 1) / 2 % 2);
                 // 정규 보스(산문귀)는 여섯 번째로 나와 음양 구분선을 따라 온다.
                 if (BossRound(data) && i == BossSlot)
                 {
@@ -972,10 +970,14 @@ namespace Cheonmyeongrok
                 var horde = Horde(data);
                 // 공망 대운: 5마리 중 1마리는 체력 1인 빈 껍데기
                 int hordeHp = Has(Fortune.Void) && h % 5 == 4 ? 1 : Share(horde.hp, h);
-                // 한 줄로 오지 않게: 진영 안 세로 위치·속도·크기를 마리마다 조금씩 다르게 하고, 가끔 한 마리는 뒤처져(더 오른쪽에서) 온다.
+                // 한 줄로 오지 않게: 전장 위 끝부터 아래 끝까지 어디서나 나오고, 나온 높이로 진영을 정한다(구분선 위 = 양, 아래 = 음).
+                // 속도·크기도 마리마다 조금씩 다르고, 가끔 한 마리는 뒤처져(더 오른쪽에서) 온다.
+                double top = data.laneTop[0], bottom = data.laneBottom[1], middle = (top + bottom) / 2;
+                double y = middle + (Chance(0, i) * 2 - 1) * data.enemySpread * (bottom - top) / 2;
+                int lane = y < data.LaneCenter(Center) ? 0 : 1;
                 double late = Chance(3, i) < data.enemyStraggler ? .10 + Chance(4, i) * .15 : 0;
                 enemies.Add(new Enemy { type = $"{horde.name}-{HordeVariant(h) + 1:D2}", hp = hordeHp, maxHp = hordeHp, cooldown = .35,
-                    x = 1.035 + Chance(5, i) * .05 + late, dy = (Chance(0, i) * 2 - 1) * data.enemySpread * (data.laneBottom[lane] - data.laneTop[lane]) / 2,
+                    x = 1.035 + Chance(5, i) * .05 + late, dy = y - data.LaneCenter(lane),
                     pace = 1 + (Chance(1, i) * 2 - 1) * data.enemyPace, scale = 1 + (Chance(2, i) * 2 - 1) * data.enemySize,
                     lane = lane, attack = horde.attack, soul = Share(horde.soul, h), breach = Share(horde.breach, h) });
             }

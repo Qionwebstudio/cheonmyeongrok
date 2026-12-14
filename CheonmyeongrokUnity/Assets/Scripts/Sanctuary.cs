@@ -30,6 +30,8 @@ namespace Cheonmyeongrok
         // 동물 크기: 새끼는 그대로, 성체부터 크게. 삼합·방합 유닛은 3단계.
         static readonly float[] BasicSizes = { 68, 98, 124, 138 };
         static readonly float[] SpecialSizes = { 74, 96, 116 };
+        // 모든 캐릭터(아군·적·보스) 크기 배율(2026-12-14 사용자 요청으로 80%). 그림·누르는 칸·체력 막대가 함께 줄어든다.
+        const float CharacterScale = .8f;
         // rok 그림(2026-12-14): 동물은 512 캔버스 안에 단계별 크기가 그대로 들어 있고, 신수는 440 캔버스다.
         // 전장에서는 rok 게임의 배율대로 그린다(동물 0.54 × 단계 1/0.83/0.79/0.81).
         // 신수는 캔버스 높이 183: 그림 평균 키가 왕(약 147)과 영수(약 164) 사이인 약 155가 되게 했다(rok은 140).
@@ -764,7 +766,7 @@ namespace Cheonmyeongrok
                     float y = (float)(data.LaneCenter(enemy.lane) + enemy.dy) * area.height + Shift(enemy.lane);
                     // 정규 보스·현상금 보스는 십이지 무리 그림을 아주 크게(구분선 위로 솟게) 그린다. 무리는 마리마다 크기가 조금씩 다르다.
                     bool giant = enemy.type == "warden" || enemy.type == "bounty";
-                    float size = giant ? BossSize : (enemy.lane == Center ? 132 : 92) * (float)enemy.Scale;
+                    float size = (giant ? BossSize : (enemy.lane == Center ? 132 : 92) * (float)enemy.Scale) * CharacterScale;
                     var box = new Rect(x - size / 2, y - size * (giant ? .78f : .55f), size, size);
                     if (!Paint(box, "enemies/" + (string.IsNullOrEmpty(enemy.art) ? enemy.type : enemy.art))) Placeholder(box, enemy.type == "bounty" ? "賞" : "鬼", new Color32(120, 60, 60, 255));
                     float bar = size * .6f;
@@ -1777,7 +1779,7 @@ namespace Cheonmyeongrok
         }
 
         static Vector2 At(Beast b, Rect area) => new Vector2((float)b.x * area.width, (float)b.y * area.height);
-        static float Size(int species, int tier) => IsSpecial(species) ? SpecialSizes[Mathf.Min(tier, 2)] : BasicSizes[tier];
+        static float Size(int species, int tier) => (IsSpecial(species) ? SpecialSizes[Mathf.Min(tier, 2)] : BasicSizes[tier]) * CharacterScale;
         static Rect UnitBox(Vector2 p, float size) => new Rect(p.x - size / 2, p.y - size * .58f, size, size);
 
         // 등급 색: 새끼 흰색, 성체 연두, 왕 파랑, 영수 보라 / 삼합·방합 1단계 연노랑(노랑+흰색), 2단계 노랑, 3단계 노랑+보라
@@ -1926,7 +1928,7 @@ namespace Cheonmyeongrok
         {
             if (!CanvasArt(path)) return Fit(box, texture);
             var uv = Crop(path);
-            float k = (path.StartsWith("divine/") ? RokGuardianHeight / texture.height : RokStageScale[Mathf.Clamp(tier, 0, 3)]) * RokToScreen * scale;
+            float k = (path.StartsWith("divine/") ? RokGuardianHeight / texture.height : RokStageScale[Mathf.Clamp(tier, 0, 3)]) * RokToScreen * CharacterScale * scale;
             float w = texture.width * uv.width * k, h = texture.height * uv.height * k;
             return new Rect(box.center.x - w / 2, box.yMax - h, w, h);
         }
