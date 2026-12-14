@@ -2068,6 +2068,7 @@ namespace Cheonmyeongrok
             var box = UnitBox(point, size);
             string path = ArtPath(species, tier);
             var texture = Load(path);
+            float head = box.y; // 머리 위 끝(체력 막대·레벨 위치). 그림이 있으면 실제 그림 위 끝을 쓴다.
             if (texture == null)
             {
                 if (frame.a > 0) Outline(new Rect(box.x - 3, box.y - 3, box.width + 6, box.height + 6), frame, 3, 8);
@@ -2076,6 +2077,7 @@ namespace Cheonmyeongrok
             else
             {
                 var fit = FieldRect(box, path, texture, tier, scale);
+                head = fit.y; // 숨쉬기 전 높이라 막대가 들썩이지 않는다
                 var uv = Crop(path);
                 bool flip = FacesLeft(path);
                 Matrix4x4 matrix = GUI.matrix;
@@ -2097,8 +2099,10 @@ namespace Cheonmyeongrok
                 GUI.matrix = matrix;
             }
             GUI.color = color;
-            Label(new Rect(point.x + size * .12f, box.y - 6, 44, 14), "Lv" + level, 10, TierColor(species, tier), TextAnchor.MiddleLeft, FontStyle.Bold);
-            if (live) Meter(new Rect(point.x - 16, box.yMax + 2, 32, 4), hp, new Color(.40f, .82f, .48f));
+            // 체력 막대는 머리 바로 위, 레벨은 막대 오른쪽에 붙인다(2026-12-15 사용자 요청).
+            float barY = head - 8;
+            Label(new Rect(point.x + 18, barY - 5, 44, 14), "Lv" + level, 10, TierColor(species, tier), TextAnchor.MiddleLeft, FontStyle.Bold);
+            if (live) Meter(new Rect(point.x - 16, barY, 32, 4), hp, new Color(.40f, .82f, .48f));
         }
 
         // ── 공격 모션: Art/motions/<동물id>-<단계>-attack-<번호>.png ──
