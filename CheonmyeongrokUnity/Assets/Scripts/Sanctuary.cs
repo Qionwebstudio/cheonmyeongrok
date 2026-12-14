@@ -31,9 +31,10 @@ namespace Cheonmyeongrok
         static readonly float[] BasicSizes = { 68, 98, 124, 138 };
         static readonly float[] SpecialSizes = { 74, 96, 116 };
         // rok 그림(2026-12-14): 동물은 512 캔버스 안에 단계별 크기가 그대로 들어 있고, 신수는 440 캔버스다.
-        // 전장에서는 rok 게임의 배율 그대로 그린다(동물 0.54 × 단계 1/0.83/0.79/0.81, 신수 캔버스 높이 140).
-        // RokToScreen: rok 전장 1px → 이 화면 px. 전장 전체 크기는 이 값 하나로 맞춘다.
-        const float RokToScreen = .8f, RokGuardianHeight = 140;
+        // 전장에서는 rok 게임의 배율대로 그린다(동물 0.54 × 단계 1/0.83/0.79/0.81).
+        // 신수는 캔버스 높이 183: 그림 평균 키가 왕(약 147)과 영수(약 164) 사이인 약 155가 되게 했다(rok은 140).
+        // RokToScreen: rok 전장 1px → 이 화면 px. 전장 전체 크기는 이 값 하나로 맞춘다(전투 화면 비율에 맞춰 0.8 → 0.72).
+        const float RokToScreen = .72f, RokGuardianHeight = 183;
         static readonly float[] RokStageScale = { .54f, .54f * .83f, .54f * .79f, .54f * .81f };
         static readonly string[] Pillars = { "연주", "월주", "일주", "시주" };
         static readonly string[] PhaseNames = { "명식", "정비", "전투 중", "방어 성공", "원정 승리", "산문 함락" };
