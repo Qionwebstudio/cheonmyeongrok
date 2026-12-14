@@ -26,7 +26,8 @@ namespace Cheonmyeongrok
             Label(r, caption, 14, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
             return Hit(r);
         }
-        const float Width = 1360, Height = 800;
+        // 설계 좌표: 16:9(1422.2×800). 1920×1080 화면이면 1.35배로 꽉 찬다(2026-12-14, 예전 1360×800).
+        const float Height = 800, Width = Height * 16 / 9;
         // 동물 크기: 새끼는 그대로, 성체부터 크게. 삼합·방합 유닛은 3단계.
         static readonly float[] BasicSizes = { 68, 98, 124, 138 };
         static readonly float[] SpecialSizes = { 74, 96, 116 };
@@ -438,13 +439,13 @@ namespace Cheonmyeongrok
             }
         }
 
-        // ── 화면 배치(1360×800 기준) ──
+        // ── 화면 배치(Width×Height 기준, 오른쪽·가운데 요소는 Width에 맞춰 둔다) ──
         // 명식판: 폭 460(디자인 1130×508을 축소) → 화면 가운데 아래. 오른쪽에 동그란 소환 버튼(전투 중엔 멈춤·배속).
         const float BoardScreenWidth = 460;
         static readonly Rect BoardRect = new Rect((Width - BoardScreenWidth) / 2, Height - 8 - BoardScreenWidth * 508 / 1130,
             BoardScreenWidth, BoardScreenWidth * 508 / 1130);
         // 오른쪽 위: 새 원정(도감은 왼쪽 위 아이콘, 디자인 전환 버튼은 없앴다)
-        static readonly Rect[] TopRects = { new Rect(1032, 8, 88, 40), new Rect(936, 8, 88, 40) };
+        static readonly Rect[] TopRects = { new Rect(Width - 328, 8, 88, 40), new Rect(Width - 424, 8, 88, 40) };
 
         // 명식판 왼쪽 아이콘 버튼(좌우로 나란히, 아래쪽 맞춤): 업그레이드(굵은 위 화살표), 현상금 보스(해골과 엇갈린 뼈).
         // 누르면 명식판 위로 칸이 열린다(한 번에 하나). 쓸 수 있는 것이 있으면 금색 점.
@@ -2461,11 +2462,11 @@ namespace Cheonmyeongrok
         void DrawCodex()
         {
             int total = 12 + data.divine.Length + data.seasonal.Length + data.spirits.Length;
-            var r = new Rect(224, 100, 910, 590);
+            var r = new Rect((Width - 910) / 2, 100, 910, 590);   // 화면 가운데
             Block(r, Ink);
-            Label(new Rect(248, 110, 500, 45), "수호수 도감", 29, Gold);
-            if (Click(new Rect(1018, 119, 98, 32), "닫기")) codex = false;
-            scroll = GUI.BeginScrollView(new Rect(248, 164, 865, 502), scroll, new Rect(0, 0, 836, total * 78));
+            Label(new Rect(r.x + 24, 110, 500, 45), "수호수 도감", 29, Gold);
+            if (Click(new Rect(r.x + 794, 119, 98, 32), "닫기")) codex = false;
+            scroll = GUI.BeginScrollView(new Rect(r.x + 24, 164, 865, 502), scroll, new Rect(0, 0, 836, total * 78));
             clipDepth++;
             for (int i = 0; i < total; i++)
             {
@@ -2484,10 +2485,11 @@ namespace Cheonmyeongrok
 
         void DrawReset()
         {
-            Block(new Rect(470, 281, 420, 185), Ink);
-            Label(new Rect(490, 295, 380, 58), "현재 원정 기록을 지우고 새로 시작할까요?", 19, Paper, TextAnchor.MiddleCenter);
-            if (Click(new Rect(500, 376, 170, 44), "취소")) confirmReset = false;
-            if (Click(new Rect(690, 376, 170, 44), "새 원정 시작"))
+            float left = (Width - 420) / 2;   // 화면 가운데
+            Block(new Rect(left, 281, 420, 185), Ink);
+            Label(new Rect(left + 20, 295, 380, 58), "현재 원정 기록을 지우고 새로 시작할까요?", 19, Paper, TextAnchor.MiddleCenter);
+            if (Click(new Rect(left + 30, 376, 170, 44), "취소")) confirmReset = false;
+            if (Click(new Rect(left + 220, 376, 170, 44), "새 원정 시작"))
             {
                 run = New(data, Draw); run.practice = practicing; paused = false; selected = dragging = -1; elapsed = 0; confirmReset = false; notice = ""; Save();
             }
