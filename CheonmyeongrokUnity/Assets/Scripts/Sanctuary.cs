@@ -1436,7 +1436,8 @@ namespace Cheonmyeongrok
         }
 
         // ── 능력치 창 ──
-        const float CardWidth = 200;
+        // 정보창 폭(2026-12-15 사용자 요청으로 200 → 250: 공격 숫자가 잘리고 답답해서)
+        const float CardWidth = 250;
 
         static bool CardOnRight(Vector2 point, float size, Rect area) => point.x + size / 2 + 6 + CardWidth <= area.width - 4;
 
@@ -1501,11 +1502,10 @@ namespace Cheonmyeongrok
             int gain = 0, toHealth = health, toAttack = attack;
             if (fodder != null) after = run.FeedPreview(b, fodder, data, out gain, out toHealth, out toAttack);
 
-            // 조합 특성(자형 등): 해당 동물만 정보창 아래쪽에 칸을 만든다.
+            // 조합 특성(자형 등): 해당 동물만 정보창 맨 아래에 칸을 만든다.
             bool punishable = HasSelfPunish(b.species, data), punished = punishable && run.SelfPunished(b, data);
-            int traits = punishable ? 1 : 0;
-            const float body = 124;
-            float h = body + (traits > 0 ? 20 + traits * 30 : 0);
+            const float body = 146;
+            float h = body + TraitHeight(b.species);
 
             // 누른 동물이 조합식의 베이스와 종·등급이 정확히 같을 때만 정보창 바로 아래에 조합식 줄을 붙인다(사용자 규칙: 여름제비는 뱀 왕만,
             // 뱀 성체·뱀 영수·재료 동물을 누르면 나오지 않는다). 모두 모이면 줄이 빛나며 눌러서 조합한다.
@@ -1541,18 +1541,19 @@ namespace Cheonmyeongrok
             beastCardRect = r;
             CardBase(r, b.species, b.tier);
             Color tone = TierColor(b.species, b.tier);
-            float x = r.x + 10, w = r.width - 18, y = r.y;
+            float x = r.x + 12, w = r.width - 24, y = r.y;
             // 1) 이름·레벨
-            CardTitle(x, y + 3, b.species, b.tier, b.lane);
+            CardTitle(x, y + 6, b.species, b.tier, b.lane);
             string level = after != null && after.level > b.level ? $"Lv {b.level} <color=#8EE07A>→ {after.level}</color>" : $"Lv {b.level}";
-            Label(new Rect(r.xMax - 96, y + 3, 88, 20), level, 13, tone, TextAnchor.MiddleRight, FontStyle.Bold);
+            Label(new Rect(r.xMax - 108, y + 6, 96, 20), level, 13, tone, TextAnchor.MiddleRight, FontStyle.Bold);
 
             // 2) 체력 막대(정비 중이라 가득). 합치면 늘어나는 체력은 초록으로 막대 위에 덧붙인다.
             run.UpgradeGain(b.species, b.tier, b.level, data, out int upHealth, out int upAttack);
-            var hpBar = new Rect(x, y + 25, w, 13);
+            var hpBar = new Rect(x, y + 31, w, 15);
             Fill(hpBar, new Color(0, 0, 0, .45f), 4);
             Fill(new Rect(hpBar.x + 1, hpBar.y + 1, hpBar.width - 2, hpBar.height - 2), punished ? new Color(.85f, .45f, .30f) : new Color(.35f, .78f, .42f), 3);
-            Label(hpBar, $"♥ {health}" + Boost(upHealth) + Delta(toHealth - health), 10, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            string hpText = $"♥ {health}" + Boost(upHealth) + Delta(toHealth - health);
+            Label(hpBar, hpText, FitSize(hpText, 11, hpBar.width - 8, FontStyle.Bold), Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
 
             // 3) 경험치 줄·진화 막대·남은 경험치
             int need = run.XpNeed(b, data);
@@ -1562,8 +1563,8 @@ namespace Cheonmyeongrok
                 int afterNeed = run.XpNeed(after, data);
                 xpLine += afterNeed > 0 ? $" <color=#8EE07A>→ Lv{after.level} {after.xp}/{afterNeed}</color>" : $" <color=#8EE07A>→ Lv{after.level} 최대</color>";
             }
-            Label(new Rect(x, y + 41, w, 18), xpLine, 11, Paper);
-            StageBar(new Rect(x, y + 60, w, 9), b, after);
+            Label(new Rect(x, y + 51, w, 18), xpLine, FitSize(xpLine, 11, w, FontStyle.Normal), Paper);
+            StageBar(new Rect(x, y + 71, w, 9), b, after);
             StageRange(b, data, out _, out int end, out bool final);
             int left = XpToNextStage(b, data);
             string remain;
@@ -1575,28 +1576,42 @@ namespace Cheonmyeongrok
                 int afterLeft = after != null ? XpToNextStage(after, data) : left;
                 remain = $"{goal}까지 {left}" + (afterLeft != left ? $" <color=#8EE07A>→ {afterLeft}</color>" : "");
             }
-            Label(new Rect(x, y + 70, w, 16), remain, 10, Muted);
+            Label(new Rect(x, y + 82, w, 16), remain, FitSize(remain, 10, w, FontStyle.Normal), Muted);
 
-            // 4) 능력치 칸: 공격 · 공격 속도 · 방어
+            // 4) 능력치 칸: 공격 · 공격 속도 · 방어(공격은 숫자가 길어지므로 가장 넓게)
             var unit = data.UnitAt(b.species);
-            StatCell(new Rect(x, y + 88, w * .42f - 2, 32), "⚔", $"{attack}" + Boost(upAttack) + Delta(toAttack - attack), "공격", new Color32(240, 128, 112, 255));
-            StatCell(new Rect(x + w * .42f, y + 88, w * .29f - 2, 32), "⚡", $"{1 / unit.period:0.0}/초", "공격 속도", new Color32(240, 210, 110, 255));
-            StatCell(new Rect(x + w * .71f, y + 88, w * .29f, 32), "◈", $"{guard * 100:0}%", "방어", new Color32(143, 184, 240, 255));
+            StatCell(new Rect(x, y + 104, w * .46f - 3, 36), "⚔", $"{attack}" + Boost(upAttack) + Delta(toAttack - attack), "공격", new Color32(240, 128, 112, 255));
+            StatCell(new Rect(x + w * .46f, y + 104, w * .28f - 3, 36), "⚡", $"{1 / unit.period:0.0}/초", "공격 속도", new Color32(240, 210, 110, 255));
+            StatCell(new Rect(x + w * .74f, y + 104, w * .26f, 36), "◈", $"{guard * 100:0}%", "방어", new Color32(143, 184, 240, 255));
 
-            // 5) 조합 특성
-            if (traits > 0)
+            // 5) 조합 특성(맨 아래)
+            TraitSection(x, y + body, w, b.species, punished);
+        }
+
+        // ── 조합 특성 칸(정보창 맨 아래): 자형 동물(용·말·닭·돼지)만. 같은 종·같은 등급이 필드에 둘 이상일 때만 적용(빨강), 아니면 회색. ──
+        float TraitHeight(int species) => HasSelfPunish(species, data) ? 52 : 0;
+
+        void TraitSection(float x, float y, float w, int species, bool punished)
+        {
+            if (!HasSelfPunish(species, data)) return;
+            Block(new Rect(x, y, w, 1), new Color(1, 1, 1, .12f));
+            Label(new Rect(x, y + 4, w, 16), "조합 특성", 11, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Color c = punished ? (Color)new Color32(240, 120, 100, 255) : Muted;
+            Label(new Rect(x, y + 20, w, 15), "자형(自刑)" + (punished ? " · 적용 중" : ""), 11, c, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(x, y + 34, w, 15), $"같은 등급 {Name(species)} 2+ → 체력·공격 ×{data.selfPunishRate:0.##}", 10, c);
+        }
+
+        // 글자가 width 안에 들어가도록 글씨 크기를 줄인다(최소 8). 정보창 숫자가 길어져도 잘리지 않게.
+        int FitSize(string value, int size, float width, FontStyle style)
+        {
+            text.fontStyle = style;
+            text.wordWrap = false;
+            for (; size > 8; size--)
             {
-                float ty = y + body;
-                Block(new Rect(x, ty, w, 1), new Color(1, 1, 1, .12f));
-                Label(new Rect(x, ty + 2, w, 16), "조합 특성", 11, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-                ty += 18;
-                if (punishable)
-                {
-                    Color c = punished ? (Color)new Color32(240, 120, 100, 255) : Muted;
-                    Label(new Rect(x, ty, w, 15), "자형(自刑)" + (punished ? " · 적용 중" : ""), 11, c, TextAnchor.MiddleLeft, FontStyle.Bold);
-                    Label(new Rect(x, ty + 14, w, 15), $"같은 등급 {Name(b.species)}가 둘 이상이면 능력치 ½", 10, c);
-                }
+                text.fontSize = size;
+                if (text.CalcSize(new GUIContent(value)).x <= width) break;
             }
+            return size;
         }
 
         // 영수 승급 버튼: 금빛 띠에 "영수 ◆5". 정수가 모자라면 어둡게(누를 수 없음).
@@ -1618,8 +1633,9 @@ namespace Cheonmyeongrok
         void StatCell(Rect r, string icon, string value, string caption, Color tone)
         {
             Fill(r, new Color(1, 1, 1, .05f), 5);
-            Label(new Rect(r.x + 2, r.y + 1, r.width - 4, 18), $"<color=#{ColorUtility.ToHtmlStringRGB(tone)}>{icon}</color> {value}", 11, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(r.x, r.y + 18, r.width, 13), caption, 9, Muted, TextAnchor.MiddleCenter);
+            string line = $"<color=#{ColorUtility.ToHtmlStringRGB(tone)}>{icon}</color> {value}";
+            Label(new Rect(r.x + 2, r.y + 2, r.width - 4, 20), line, FitSize(line, 12, r.width - 6, FontStyle.Bold), Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(r.x, r.y + 21, r.width, 13), caption, 9, Muted, TextAnchor.MiddleCenter);
         }
 
         // ── 조합식 줄(히랜디식): [결과] = [베이스] + [재료] + [재료] (+ [정수]). 유닛 그림을 네모 칸에 넣고,
@@ -1780,31 +1796,36 @@ namespace Cheonmyeongrok
         // 전투 중 아군의 능력치 창(체력은 현재값)
         void AllyCard(Ally a, Rect area)
         {
-            const float h = 84;
+            const float body = 116;
+            var owner = run.Find(a.owner);
+            float h = body + TraitHeight(a.species);
             var point = new Vector2((float)a.x * area.width, (float)a.y * area.height);
             var r = CardRect(point, Size(a.species, a.tier), h, area);
             CardBase(r, a.species, a.tier);
-            float x = r.x + 10, w = r.width - 18;
-            CardTitle(x, r.y + 3, a.species, a.tier, a.lane);
-            Label(new Rect(r.xMax - 56, r.y + 3, 48, 20), $"Lv {a.level}", 13, TierColor(a.species, a.tier), TextAnchor.MiddleRight, FontStyle.Bold);
+            float x = r.x + 12, w = r.width - 24;
+            CardTitle(x, r.y + 6, a.species, a.tier, a.lane);
+            Label(new Rect(r.xMax - 68, r.y + 6, 56, 20), $"Lv {a.level}", 13, TierColor(a.species, a.tier), TextAnchor.MiddleRight, FontStyle.Bold);
             run.UpgradeGain(a.species, a.tier, a.level, data, out int upHealth, out int upAttack);
             // 체력 막대(지금 체력 / 최대)
-            var hpBar = new Rect(x, r.y + 25, w, 13);
+            var hpBar = new Rect(x, r.y + 31, w, 15);
             float hpRatio = (float)(a.hp / System.Math.Max(1, a.maxHp));
             Fill(hpBar, new Color(0, 0, 0, .45f), 4);
             if (hpRatio > 0) Fill(new Rect(hpBar.x + 1, hpBar.y + 1, (hpBar.width - 2) * hpRatio, hpBar.height - 2), Color.Lerp(new Color(.85f, .30f, .25f), new Color(.35f, .78f, .42f), hpRatio), 3);
-            Label(hpBar, $"♥ {Mathf.CeilToInt((float)a.hp)}/{a.maxHp:0}" + Boost(upHealth), 10, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(x, r.y + 42, w - 108, 20), $"<color=#F08070>⚔</color> {a.attack:0}" + Boost(upAttack), 12, Paper);
-            // 공격 속도(초당 공격 횟수, 봄사슴 등 가속 포함)·방어
-            Label(new Rect(r.xMax - 112, r.y + 42, 106, 20), $"<color=#F0D26E>⚡</color> {1 / a.period:0.0}/초  <color=#8FB8F0>◈</color> {data.UnitAt(a.species).skill.guard * 100:0}%", 11, Paper, TextAnchor.MiddleRight);
+            string hpText = $"♥ {Mathf.CeilToInt((float)a.hp)}/{a.maxHp:0}" + Boost(upHealth);
+            Label(hpBar, hpText, FitSize(hpText, 11, hpBar.width - 8, FontStyle.Bold), Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            // 공격 · 공격 속도(초당 공격 횟수, 봄사슴 등 가속 포함) · 방어: 정비 때 정보창과 같은 칸
+            StatCell(new Rect(x, r.y + 52, w * .46f - 3, 36), "⚔", $"{a.attack:0}" + Boost(upAttack), "공격", new Color32(240, 128, 112, 255));
+            StatCell(new Rect(x + w * .46f, r.y + 52, w * .28f - 3, 36), "⚡", $"{1 / a.period:0.0}/초", "공격 속도", new Color32(240, 210, 110, 255));
+            StatCell(new Rect(x + w * .74f, r.y + 52, w * .26f, 36), "◈", $"{data.UnitAt(a.species).skill.guard * 100:0}%", "방어", new Color32(143, 184, 240, 255));
             // 전투 중에도 보유 동물의 경험치를 보여 준다(막타 처치 경험치로 바로 오른다).
-            var owner = run.Find(a.owner);
             if (owner != null)
             {
                 int need = run.XpNeed(owner, data);
                 string line = need > 0 ? $"Lv {owner.level} · 경험치 {owner.xp}/{need}" : IsSpecial(owner.species) ? "신수" : "최대 레벨";
-                Label(new Rect(x, r.y + 61, w, 18), line, 11, Paper);
+                Label(new Rect(x, r.y + 92, w, 18), line, FitSize(line, 11, w, FontStyle.Normal), Paper);
             }
+            // 조합 특성(맨 아래): 전투 능력치는 시작 때 정해지므로 보유 동물 기준으로 적용 여부를 본다.
+            TraitSection(x, r.y + body, w, a.species, owner != null && run.SelfPunished(owner, data));
         }
 
         static Vector2 At(Beast b, Rect area) => new Vector2((float)b.x * area.width, (float)b.y * area.height);
