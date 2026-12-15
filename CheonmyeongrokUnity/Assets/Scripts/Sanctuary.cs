@@ -486,7 +486,7 @@ namespace Cheonmyeongrok
         // 열린 칸: 아이콘 바로 위. 오른쪽 끝을 명식판 왼쪽 끝 앞에 맞춰 명식판을 가리지 않는다.
         static Rect DockPanel(Dock d)
         {
-            float w = 420, h = d == Dock.Upgrade ? 164 : 100;
+            float w = 420, h = d == Dock.Upgrade ? 164 : 122;
             var icon = DockButton(Dock.Bounty);
             return new Rect(BoardRect.x - 6 - w, icon.y - 8 - h, w, h);
         }
@@ -656,7 +656,7 @@ namespace Cheonmyeongrok
             bool on = GUI.enabled;
             for (int boss = 1; boss <= count; boss++)
             {
-                var cell = new Rect(x + (boss - 1) * (w + gap), y, w, 44);
+                var cell = new Rect(x + (boss - 1) * (w + gap), y, w, 64);
                 bool ready = run.Editable && run.BountyAvailable(boss, data);
                 bool chosen = run.Challenged(boss);
                 GUI.enabled = on && run.Editable && (ready || chosen);
@@ -664,7 +664,13 @@ namespace Cheonmyeongrok
                 Outline(cell, chosen ? Gold : ready ? new Color(.92f, .79f, .51f, .6f) : new Color(1, 1, 1, .12f), chosen ? 2 : 1, 6);
                 Label(new Rect(cell.x, cell.y + 3, cell.width, 20), $"보스 {boss}", 13, ready || chosen ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 string state = chosen ? "도전" : ready ? "가능" : $"{run.BountyReady(boss, data)}R";
-                Label(new Rect(cell.x, cell.y + 22, cell.width, 18), state, 11, chosen ? Gold : ready ? Paper : Muted, TextAnchor.MiddleCenter);
+                Label(new Rect(cell.x, cell.y + 21, cell.width, 18), state, 11, chosen ? Gold : ready ? Paper : Muted, TextAnchor.MiddleCenter);
+                // 보상(2026-12-15 사용자 요청): 정수 아이콘 + 개수
+                string prize = data.bounty.reward[boss - 1].ToString();
+                text.fontSize = 14; text.fontStyle = FontStyle.Bold;
+                float pw = text.CalcSize(new GUIContent(prize)).x, px = cell.center.x - (14 + 4 + pw) / 2;
+                EssenceIcon(new Vector2(px + 7, cell.y + 50), 6);
+                Label(new Rect(px + 18, cell.y + 40, pw + 6, 20), prize, 14, ready || chosen ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
                 if (Hit(cell)) { run.SetChallenge(!chosen, boss, data); Save(); }
             }
             GUI.enabled = on;
@@ -676,7 +682,7 @@ namespace Cheonmyeongrok
                 : run.bounty == Bounty.Waiting ? "라운드 적을 모두 잡으면 현상금 보스가 나옵니다."
                 : !run.Editable ? "명식·정비 단계에서 도전을 정할 수 있습니다."
                 : "도전할 보스를 고르세요. 높은 보스일수록 놓쳤을 때 성문 피해가 큽니다.";
-            Label(new Rect(x, y + 48, r.width - 28, 18), info, 11, Muted, TextAnchor.MiddleLeft);
+            Label(new Rect(x, y + 70, r.width - 28, 18), info, 11, Muted, TextAnchor.MiddleLeft);
         }
 
         // ── 조합 시너지(2026-12-15 사용자 결정): 전투 통계 버튼 바로 왼쪽 아이콘(오행 다섯 점)으로 여닫는다. 전투 통계 창과는 한 번에 하나만 열린다.
@@ -1237,21 +1243,24 @@ namespace Cheonmyeongrok
             Fill(bar, new Color(.06f, .08f, .12f, .92f), 10);
             Outline(bar, new Color(.92f, .79f, .51f, .35f), 1.5f, 10);
             int total = run.EncounterCount(data), toBoss = run.RoundsToBoss(data);
-            string[] cells =
-            {
-                $"<color=#E8766A>♥</color> {run.gate}",
-                $"<color=#B9A7F2>◈</color> {run.soul}",
-                $"<color=#E9C982>◆</color> {run.essence}",
-                $"<color=#F5D76E>◎</color> {run.gold}",
-                $"<color=#B8C0C8>☠</color> {run.defeated}/{total}",
-                toBoss == 0 ? "<color=#E8766A>보스 라운드</color>" : $"보스까지 <color=#E9C982>{toBoss}</color>"
-            };
-            float[] widths = { 88, 88, 88, 96, 112, 160 };
+            // 칸 순서(2026-12-15 사용자 요청): 금전(엽전) 맨 왼쪽 · 성문 · 소울(혼불) · 정수(보라 보석) · 처치 · 보스까지
+            float[] widths = { 104, 88, 88, 88, 112, 152 };
             float x = bar.x;
-            for (int i = 0; i < cells.Length; i++)
+            for (int i = 0; i < widths.Length; i++)
             {
                 if (i > 0) Block(new Rect(x, bar.y + 9, 1, bar.height - 18), new Color(1, 1, 1, .15f));
-                Label(new Rect(x, bar.y, widths[i], bar.height), cells[i], 18, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+                var cell = new Rect(x, bar.y, widths[i], bar.height);
+                switch (i)
+                {
+                    case 0: HudCell(cell, 0, run.gold.ToString()); break;
+                    case 1: HudCell(cell, 1, run.gate.ToString()); break;
+                    case 2: HudCell(cell, 2, run.soul.ToString()); break;
+                    case 3: HudCell(cell, 3, run.essence.ToString()); break;
+                    case 4: HudCell(cell, 4, $"{run.defeated}/{total}"); break;
+                    default:
+                        Label(cell, toBoss == 0 ? "<color=#E8766A>보스 라운드</color>" : $"보스까지 <color=#E9C982>{toBoss}</color>", 18, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+                        break;
+                }
                 x += widths[i];
             }
 
@@ -2433,12 +2442,21 @@ namespace Cheonmyeongrok
                 var r = SideCircle;
                 // 리롤 비용 표: 소환 버튼 바로 위. 무료가 남으면 "↻ 무료 n", 다 쓰면 다음 리롤 정수 "↻ ◆ n"(모자라면 빨강).
                 int freeLeft = run.FreeRollsLeft(data), cost = run.RollCost(data);
-                var tag = new Rect(r.x - 10, r.y - 46, r.width + 20, 36);
+                // 2026-12-15 사용자 요청: 위에 "리롤 비용", 아래에 "무료 n회"(한글) 또는 정수 아이콘 + 숫자(모자라면 빨강)
+                var tag = new Rect(r.x - 14, r.y - 62, r.width + 28, 52);
                 bool paid = freeLeft == 0, poor = paid && run.essence < cost;
-                Fill(tag, new Color(.04f, .06f, .09f, .88f), 10);
+                Fill(tag, new Color(.04f, .06f, .09f, .9f), 10);
                 Outline(tag, paid ? (poor ? Warn : Gold) : new Color(1, 1, 1, .18f), paid ? 2 : 1, 10);
-                Label(tag, paid ? $"↻ <color=#{ColorUtility.ToHtmlStringRGB(poor ? Warn : Gold)}>◆ {cost}</color>" : $"↻ 무료 {freeLeft}",
-                    paid ? 19 : 16, paid ? Paper : (Color)new Color32(142, 224, 122, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(tag.x, tag.y + 3, tag.width, 18), "리롤 비용", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                if (paid)
+                {
+                    string rollPrice = cost.ToString();
+                    text.fontSize = 20; text.fontStyle = FontStyle.Bold;
+                    float tw = text.CalcSize(new GUIContent(rollPrice)).x, left = tag.center.x - (16 + 6 + tw) / 2;
+                    EssenceIcon(new Vector2(left + 8, tag.y + 35), 8);
+                    Label(new Rect(left + 22, tag.y + 22, tw + 6, 26), rollPrice, 20, poor ? Warn : Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                }
+                else Label(new Rect(tag.x, tag.y + 22, tag.width, 26), $"무료 {freeLeft}회", 17, new Color32(142, 224, 122, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
                 // 소환 버튼: 안에 이번 소환 금전 비용(라운드 안에서 한 번마다 오름). 모자라면 어둡게, 비용은 빨강.
                 bool can = run.CanSummon(data), on = GUI.enabled;
                 int price = run.SummonCost(data);
@@ -2447,7 +2465,10 @@ namespace Cheonmyeongrok
                 Fill(r, !can ? new Color32(96, 90, 78, 255) : over ? new Color32(245, 219, 160, 255) : new Color32(228, 199, 135, 255), r.width / 2, Vertical);
                 Outline(r, new Color32(176, 140, 80, 255), 2, r.width / 2);
                 Label(new Rect(r.x, r.y + 12, r.width, 26), "소환", 19, can ? new Color32(42, 33, 20, 255) : new Color32(40, 36, 30, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
-                Label(new Rect(r.x, r.y + 38, r.width, 24), $"◎ {price}", 16, can ? new Color32(110, 70, 20, 255) : (Color32)Warn, TextAnchor.MiddleCenter, FontStyle.Bold);
+                text.fontSize = 16; text.fontStyle = FontStyle.Bold;
+                float pw = text.CalcSize(new GUIContent(price.ToString())).x, px = r.center.x - (14 + 4 + pw) / 2;
+                GoldIcon(new Vector2(px + 7, r.y + 50), 7);
+                Label(new Rect(px + 18, r.y + 38, pw + 6, 24), price.ToString(), 16, can ? new Color32(110, 70, 20, 255) : (Color32)Warn, TextAnchor.MiddleLeft, FontStyle.Bold);
                 GUI.enabled = on && can;
                 bool pressed = Hit(r);
                 GUI.enabled = on;

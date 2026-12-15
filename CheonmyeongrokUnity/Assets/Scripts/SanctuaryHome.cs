@@ -476,14 +476,78 @@ namespace Cheonmyeongrok
         }
 
 
-        // ── 조합 시너지 현황(롤토체스식, 2026-12-15 사용자 요청): 효과가 하나라도 켜지면 오른쪽 위 통계 버튼 바로 아래에
-        //    켜진 조합만 좁은 줄로 쌓는다. 줄 = 문양(오행 한자 / 신수 그림) · 이름 · 칸 막대 · 모은 수/전체. 누르면 조합 시너지 표를 연다. ──
-        const float TrackerWidth = 148, TrackerHeight = 40, TrackerGap = 5;
-        const int TrackerMax = 9;
-        // 켜진 조합: x = 0 오행·1 삼합·2 방합, y = 오행 번호나 조합 번호
+        // ── 재화 아이콘(2026-12-15 사용자 요청): 금전 = 엽전, 소울 = 혼불(작은 넋), 정수 = 보라 보석. c는 가운데, s는 반지름 정도 ──
+        static readonly Color CoinGold = new Color32(245, 208, 96, 255), CoinRim = new Color32(168, 118, 36, 255);
+        static readonly Color SoulBlue = new Color32(140, 214, 255, 255), GemPurple = new Color32(168, 96, 236, 255);
+
+        static void GoldIcon(Vector2 c, float s)
+        {
+            Fill(new Rect(c.x - s, c.y - s, s * 2, s * 2), CoinRim, s);
+            Fill(new Rect(c.x - s + 1.5f, c.y - s + 1.5f, s * 2 - 3, s * 2 - 3), CoinGold, s - 1.5f);
+            Outline(new Rect(c.x - s * .62f, c.y - s * .62f, s * 1.24f, s * 1.24f), new Color(CoinRim.r, CoinRim.g, CoinRim.b, .7f), 1, s * .62f);
+            float h = s * .34f;
+            Fill(new Rect(c.x - h, c.y - h, h * 2, h * 2), new Color32(60, 40, 16, 255), 1);   // 엽전 네모 구멍
+        }
+
+        static void SoulIcon(Vector2 c, float s)
+        {
+            // 위로 꼬리가 휘어 오르는 혼불 + 두 눈
+            Fill(new Rect(c.x - s * 1.4f, c.y - s * 1.4f, s * 2.8f, s * 2.8f), new Color(SoulBlue.r, SoulBlue.g, SoulBlue.b, .18f), s * 1.4f);
+            Fill(new Rect(c.x + s * .15f, c.y - s * 1.25f, s * .5f, s * .5f), SoulBlue, s * .25f);
+            Fill(new Rect(c.x - s * .1f, c.y - s * .95f, s * .8f, s * .8f), SoulBlue, s * .4f);
+            Fill(new Rect(c.x - s * .55f, c.y - s * .55f, s * 1.2f, s * 1.2f), SoulBlue, s * .6f);
+            Fill(new Rect(c.x - s * .85f, c.y - s * .2f, s * 1.7f, s * 1.2f), SoulBlue, s * .6f);
+            Fill(new Rect(c.x - s * .45f, c.y + s * .05f, s * .28f, s * .36f), new Color32(30, 50, 80, 255), s * .14f);
+            Fill(new Rect(c.x + s * .17f, c.y + s * .05f, s * .28f, s * .36f), new Color32(30, 50, 80, 255), s * .14f);
+        }
+
+        static void EssenceIcon(Vector2 c, float s)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            // 45도 돌린 네모(마름모) 보석 + 왼쪽 위 밝은 면
+            Matrix4x4 old = GUI.matrix;
+            GUI.matrix = old * Matrix4x4.TRS(c, Quaternion.Euler(0, 0, 45), Vector3.one) * Matrix4x4.TRS(-c, Quaternion.identity, Vector3.one);
+            float h = s * .82f;
+            Fill(new Rect(c.x - h - 1, c.y - h - 1, h * 2 + 2, h * 2 + 2), new Color32(70, 30, 110, 255), 2);
+            Fill(new Rect(c.x - h, c.y - h, h * 2, h * 2), GemPurple, 2);
+            Fill(new Rect(c.x - h, c.y - h, h, h), new Color32(214, 170, 255, 255), 1.5f);
+            Fill(new Rect(c.x - h * .3f, c.y - h * .3f, h * .6f, h * .6f), new Color(1, 1, 1, .35f), 1);
+            GUI.matrix = old;
+        }
+
+        // 정보줄 한 칸: 아이콘(0 금전·1 성문·2 소울·3 정수·4 처치) + 숫자를 칸 가운데에
+        void HudCell(Rect r, int icon, string value)
+        {
+            text.fontSize = 18;
+            text.fontStyle = FontStyle.Bold;
+            float tw = text.CalcSize(new GUIContent(value)).x;
+            const float iw = 20, gap = 6;
+            float x0 = r.center.x - (iw + gap + tw) / 2;
+            var c = new Vector2(x0 + iw / 2, r.center.y);
+            switch (icon)
+            {
+                case 0: GoldIcon(c, 9); break;
+                case 1: Label(new Rect(x0 - 2, r.y, iw + 4, r.height), "♥", 18, new Color32(232, 118, 106, 255), TextAnchor.MiddleCenter, FontStyle.Bold); break;
+                case 2: SoulIcon(c, 8); break;
+                case 3: EssenceIcon(c, 8); break;
+                default: Label(new Rect(x0 - 2, r.y, iw + 4, r.height), "☠", 18, new Color32(184, 192, 200, 255), TextAnchor.MiddleCenter, FontStyle.Bold); break;
+            }
+            Label(new Rect(x0 + iw + gap, r.y, tw + 6, r.height), value, 18, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+        }
+
+        // ── 조합 시너지 현황(롤토체스식, 2026-12-15 사용자 요청): 오행·삼합·방합 중 한 종이라도 모이면(효과가 켜지지 않았어도)
+        //    오른쪽 위 통계 버튼 바로 아래에 좁은 줄로 쌓는다. 효과가 켜진 줄은 금테·밝게, 아직이면 어둡게. 켜진 줄부터, 많이 모은 순.
+        //    줄 = 문양(오행 한자 / 신수 그림) · 이름 · 칸 막대 · 모은 수/전체. 누르면 조합 시너지 표를 연다. ──
+        const float TrackerWidth = 148, TrackerHeight = 38, TrackerGap = 4;
+        // 줄 정보: x = 0 오행·1 삼합·2 방합, y = 오행 번호나 조합 번호
         readonly List<Vector2Int> tracked = new List<Vector2Int>();
         // 이번 프레임에 현황이 보였는지(연습 칸이 그 왼쪽으로 비켜 선다)
         bool trackerShown;
+
+        int TrackedKinds(Vector2Int t) => t.x == 0 ? synergyKinds[t.y] : t.x == 1 ? trioKinds[t.y] : seasonKinds[t.y];
+        bool TrackedOn(Vector2Int t) => t.x == 0
+            ? data.elementSynergy != null && t.y < data.elementSynergy.Length && SynergyNow(data.elementSynergy[t.y].values, synergyKinds[t.y]) > 0
+            : SynergyNow(t.x == 1 ? data.trioSynergy : data.seasonSynergy, TrackedKinds(t)) > 0;
 
         void DrawSynergyTracker(Rect area)
         {
@@ -491,31 +555,34 @@ namespace Cheonmyeongrok
             if (showSynergy || showStats || run.FortunePending) return;
             SynergyCounts();
             tracked.Clear();
-            for (int e = 0; e < 5; e++)
-            {
-                var rule = data.elementSynergy != null && e < data.elementSynergy.Length ? data.elementSynergy[e] : null;
-                if (rule != null && SynergyNow(rule.values, synergyKinds[e]) > 0) tracked.Add(new Vector2Int(0, e));
-            }
-            for (int g = 0; g < 4; g++) if (SynergyNow(data.trioSynergy, trioKinds[g]) > 0) tracked.Add(new Vector2Int(1, g));
-            for (int g = 0; g < 4; g++) if (SynergyNow(data.seasonSynergy, seasonKinds[g]) > 0) tracked.Add(new Vector2Int(2, g));
+            for (int e = 0; e < 5; e++) if (synergyKinds[e] > 0) tracked.Add(new Vector2Int(0, e));
+            for (int g = 0; g < 4; g++) if (trioKinds[g] > 0) tracked.Add(new Vector2Int(1, g));
+            for (int g = 0; g < 4; g++) if (seasonKinds[g] > 0) tracked.Add(new Vector2Int(2, g));
             if (tracked.Count == 0) return;
             trackerShown = true;
+            // 켜진 줄 먼저, 그다음 많이 모은 순(같으면 원래 순서)
+            for (int i = 1; i < tracked.Count; i++)
+                for (int j = i; j > 0 && TrackerRank(tracked[j]) > TrackerRank(tracked[j - 1]); j--)
+                    (tracked[j], tracked[j - 1]) = (tracked[j - 1], tracked[j]);
 
-            // 통계 버튼 오른쪽 끝에 맞춰 바로 아래
+            // 통계 버튼 오른쪽 끝에 맞춰 바로 아래. 라운드 시작 해골이 있는 높이는 건너뛴다.
             var stats = StatsButton(area);
             float x = stats.xMax - TrackerWidth, y = stats.yMax + 8;
-            var skull = run.Editable ? SkullRect(area) : new Rect();
-            for (int i = 0; i < tracked.Count && i < TrackerMax; i++)
+            var skull = run.Editable && run.beasts.Count > 0 ? Grow(SkullRect(area), 4) : new Rect();
+            foreach (var t in tracked)
             {
                 var r = new Rect(x, y, TrackerWidth, TrackerHeight);
-                TrackerRow(r, tracked[i].x, tracked[i].y);
-                // 라운드 시작 해골과 겹치면 해골을 먼저 누르게 한다.
-                if (!skull.Overlaps(r) && Hit(r)) { showSynergy = true; showStats = false; }
+                if (skull.Overlaps(r)) { y = skull.yMax + 4; r.y = y; }
+                if (r.yMax > area.yMax - 120) break;
+                TrackerRow(r, t.x, t.y, TrackedOn(t));
+                if (Hit(r)) { showSynergy = true; showStats = false; }
                 y += TrackerHeight + TrackerGap;
             }
         }
 
-        void TrackerRow(Rect r, int kind, int index)
+        int TrackerRank(Vector2Int t) => (TrackedOn(t) ? 100 : 0) + TrackedKinds(t);
+
+        void TrackerRow(Rect r, int kind, int index, bool on)
         {
             int kinds, total;
             int[] values;
@@ -533,54 +600,56 @@ namespace Cheonmyeongrok
                 values = season ? data.seasonSynergy : data.trioSynergy;
                 name = Name((season ? 16 : 12) + index); tone = season ? SeasonTone : TrioTone;
             }
-            bool full = kinds >= total || SynergyNow(values, kinds) >= values[values.Length - 1];
+            bool full = kinds >= total || on && SynergyNow(values, kinds) >= values[values.Length - 1];
             float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 3 + r.y * .05f);
             if (full) Fill(Grow(r, 3), new Color(Gold.r, Gold.g, Gold.b, .10f + .12f * pulse), 12);
-            Fill(r, Hover(r) ? new Color(.10f, .14f, .20f, .94f) : new Color(.05f, .07f, .11f, .88f), 10);
-            Outline(r, full ? Gold : new Color(tone.r, tone.g, tone.b, .75f), full ? 2 : 1.5f, 10);
+            Fill(r, Hover(r) ? new Color(.10f, .14f, .20f, .94f) : on ? new Color(.06f, .08f, .12f, .92f) : new Color(.04f, .05f, .08f, .78f), 10);
+            Outline(r, full ? Gold : on ? new Color(tone.r, tone.g, tone.b, .85f) : new Color(1, 1, 1, .14f), full || on ? 1.8f : 1, 10);
+            float dim = on ? 1 : .55f;
 
             // 문양: 오행은 색 바탕 한자, 삼합·방합은 신수 그림
             var emblem = new Rect(r.x + 4, r.y + 4, r.height - 8, r.height - 8);
             if (kind == 0)
             {
-                Fill(emblem, Color.Lerp(TileTones[index], Color.black, .1f), 8);
-                Outline(emblem, new Color(1, 1, 1, .5f), 1.2f, 8);
-                Label(emblem, "木火土金水"[index].ToString(), 19, Color.white, TextAnchor.MiddleCenter);
+                Fill(emblem, Color.Lerp(Color.Lerp(TileTones[index], Color.black, .1f), new Color(.15f, .16f, .18f), 1 - dim), 8);
+                Outline(emblem, new Color(1, 1, 1, .5f * dim), 1.2f, 8);
+                Label(emblem, "木火土金水"[index].ToString(), 18, new Color(1, 1, 1, .4f + .6f * dim), TextAnchor.MiddleCenter);
             }
             else
             {
-                Fill(emblem, new Color(tone.r, tone.g, tone.b, .25f), 8);
-                Outline(emblem, tone, 1.2f, 8);
+                Fill(emblem, new Color(tone.r, tone.g, tone.b, .25f * dim), 8);
+                Outline(emblem, new Color(tone.r, tone.g, tone.b, dim), 1.2f, 8);
                 int result = (kind == 2 ? 16 : 12) + index;
-                if (!DrawArt(Grow(emblem, -2), ArtPath(result, DivineTier), Color.white)) Label(emblem, Name(result).Substring(0, 1), 14, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                if (!DrawArt(Grow(emblem, -2), ArtPath(result, DivineTier), on ? Color.white : new Color(.6f, .6f, .62f, .8f)))
+                    Label(emblem, Name(result).Substring(0, 1), 14, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
             // 이름(위) + 칸 막대(아래), 오른쪽에 크게 모은 수/전체
             float tx = emblem.xMax + 7, countW = 40, tw = r.xMax - 6 - countW - tx;
-            Label(new Rect(tx, r.y + 3, tw, 18), name, FitSize(name, 13, tw, FontStyle.Bold), Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(tx, r.y + 2, tw, 18), name, FitSize(name, 13, tw, FontStyle.Bold), on ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
             const float segGap = 2;
             float seg = (tw - segGap * (total - 1)) / total;
             for (int k = 0; k < total; k++)
             {
-                var s = new Rect(tx + k * (seg + segGap), r.y + 25, seg, 7);
+                var s = new Rect(tx + k * (seg + segGap), r.y + 24, seg, 7);
                 Fill(s, new Color(1, 1, 1, .12f), 2);
-                if (k < kinds) Fill(s, Color.Lerp(tone, Color.white, .15f), 2);
+                if (k < kinds) Fill(s, Color.Lerp(tone, Color.white, on ? .15f : -.0f) * new Color(1, 1, 1, on ? 1 : .6f), 2);
             }
-            Label(new Rect(r.xMax - 6 - countW, r.y, countW, r.height), $"{kinds}/{total}", 16, full ? Gold : Cream, TextAnchor.MiddleRight, FontStyle.Bold);
+            Label(new Rect(r.xMax - 6 - countW, r.y, countW, r.height), $"{kinds}/{total}", 16, full ? Gold : on ? Cream : Muted, TextAnchor.MiddleRight, FontStyle.Bold);
         }
 
-        // ── 업적(2026-12-15 사용자 요청): 왼쪽 위 트로피 버튼(도감 오른쪽) → 업적 칸(2열 작은 카드).
-        //    받을 보상이 있으면 버튼에 금색 점, 카드를 누르면 금전을 받는다. ──
+        // ── 업적(2026-12-15 사용자 요청): 왼쪽 위 트로피 버튼(도감 오른쪽) → 업적 칸(1열, 위아래로 끌거나 휠로 넘김).
+        //    받을 보상이 있으면 버튼에 금색 점, '받기'를 누르면 금전. ──
         bool showAchievements;
-        const float AchievementCardWidth = 178, AchievementCardHeight = 60, AchievementGap = 6, AchievementHead = 38;
+        const float AchievementRowHeight = 100, AchievementGap = 8, AchievementHead = 40, AchievementWidth = 400, AchievementMaxHeight = 600;
+        float achievementScroll, achievementDragY, achievementDragFrom;
+        bool achievementDragging, achievementMoved;
 
         Rect AchievementsButton(Rect area) => new Rect(area.x + 10 + (44 + 8) * 2, area.y + 8, 44, 40);
 
-        Rect AchievementsPanel(Rect area)
-        {
-            int rows = ((data.achievements?.Length ?? 0) + 1) / 2;
-            return new Rect(area.x + 10, area.y + 56, AchievementCardWidth * 2 + AchievementGap + 20,
-                AchievementHead + rows * (AchievementCardHeight + AchievementGap) + 6);
-        }
+        float AchievementContent => (data.achievements?.Length ?? 0) * (AchievementRowHeight + AchievementGap) + AchievementGap;
+
+        Rect AchievementsPanel(Rect area) =>
+            new Rect(area.x + 10, area.y + 56, AchievementWidth, Mathf.Min(AchievementMaxHeight, AchievementHead + AchievementContent));
 
         static void Trophy(Vector2 c, Color color)
         {
@@ -616,62 +685,127 @@ namespace Cheonmyeongrok
             if (!showAchievements) return;
 
             var panel = AchievementsPanel(area);
-            Fill(panel, new Color(.05f, .07f, .10f, .95f), 10);
+            Fill(panel, new Color(.05f, .07f, .10f, .96f), 10);
             Outline(panel, new Color(.92f, .79f, .51f, .45f), 1.5f, 10);
-            Trophy(new Vector2(panel.x + 24, panel.y + 20), Gold);
-            Label(new Rect(panel.x + 42, panel.y + 4, 160, 30), $"업적  <color=#9AA0A6>{done}/{list.Length}</color>", 16, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(panel.xMax - 150, panel.y + 4, 136, 30), $"◎ {run.gold}", 15, new Color32(245, 215, 110, 255), TextAnchor.MiddleRight, FontStyle.Bold);
-            for (int i = 0; i < list.Length; i++)
+            Trophy(new Vector2(panel.x + 24, panel.y + 21), Gold);
+            Label(new Rect(panel.x + 42, panel.y + 5, 200, 30), $"업적  <color=#9AA0A6>{done}/{list.Length}</color>", 17, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            GoldIcon(new Vector2(panel.xMax - 90, panel.y + 20), 8);
+            Label(new Rect(panel.xMax - 78, panel.y + 5, 64, 30), run.gold.ToString(), 16, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            // 목록: 휠이나 위아래 끌기(터치 포함)로 넘긴다. 짧게 누르면 '받기' 버튼이 눌린다(끌면 버튼은 눌리지 않음).
+            var view = new Rect(panel.x + 4, panel.y + AchievementHead, panel.width - 8, panel.height - AchievementHead - 4);
+            float content = AchievementContent, maxScroll = Mathf.Max(0, content - view.height);
+            var e = Event.current;
+            if (view.Contains(e.mousePosition))
             {
-                float x = panel.x + 10 + i % 2 * (AchievementCardWidth + AchievementGap);
-                float y = panel.y + AchievementHead + i / 2 * (AchievementCardHeight + AchievementGap);
-                AchievementCard(new Rect(x, y, AchievementCardWidth, AchievementCardHeight), list[i]);
+                if (e.type == EventType.ScrollWheel) { achievementScroll += e.delta.y * 30; e.Use(); }
+                else if (e.type == EventType.MouseDown && e.button == 0)
+                { achievementDragging = true; achievementMoved = false; achievementDragY = achievementDragFrom = e.mousePosition.y; }
+            }
+            if (achievementDragging)
+            {
+                if (e.type == EventType.MouseDrag)
+                {
+                    if (Mathf.Abs(e.mousePosition.y - achievementDragFrom) > 6) achievementMoved = true;
+                    if (achievementMoved) { achievementScroll -= e.mousePosition.y - achievementDragY; e.Use(); }
+                    achievementDragY = e.mousePosition.y;
+                }
+                else if (e.type == EventType.MouseUp)
+                {
+                    achievementDragging = false;
+                    // 끌었으면 버튼이 눌리지 않게 이 손뗌을 먹는다.
+                    if (achievementMoved) { GUIUtility.hotControl = 0; e.Use(); }
+                }
+            }
+            achievementScroll = Mathf.Clamp(achievementScroll, 0, maxScroll);
+
+            GUI.BeginClip(view);
+            clipDepth++;
+            float y = AchievementGap - achievementScroll;
+            foreach (var a in list)
+            {
+                if (y > view.height) break;
+                if (y + AchievementRowHeight > 0) AchievementRow(new Rect(6, y, view.width - 16, AchievementRowHeight), a, view.height);
+                y += AchievementRowHeight + AchievementGap;
+            }
+            clipDepth--;
+            GUI.EndClip();
+            if (maxScroll > 0)
+            {
+                float thumb = Mathf.Max(28, view.height * view.height / content);
+                float top = view.y + (view.height - thumb) * (achievementScroll / maxScroll);
+                Fill(new Rect(view.xMax - 5, view.y, 3, view.height), new Color(1, 1, 1, .06f), 1.5f);
+                Fill(new Rect(view.xMax - 5, top, 3, thumb), new Color(.92f, .79f, .51f, .6f), 1.5f);
             }
         }
 
-        // 작은 카드: 문양 | 이름 / 목표 · 진행 / 막대 + 보상(받을 수 있으면 '받기', 받았으면 ✔). 받을 수 있으면 카드 전체를 누른다.
-        void AchievementCard(Rect r, DefenseData.Achievement a)
+        // 한 줄(1열): 문양 | 이름 · 목표 · 진행 / (동물 조건이면 종마다 초상화 + 모은 수, 아니면 진행 막대) | 보상 · 받기(또는 완료)
+        void AchievementRow(Rect r, DefenseData.Achievement a, float viewHeight)
         {
             bool claim = run.CanClaim(a), done = run.rewarded != null && run.rewarded.Contains(a.id);
             run.AchievementProgress(a, data, out int now, out int goal);
             if (claim || done) now = goal;
             float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 3 + r.y * .03f);
-            if (claim) Fill(Grow(r, 3), new Color(Gold.r, Gold.g, Gold.b, .12f + .14f * pulse), 11);
-            Fill(r, claim && Hover(r) ? new Color(.14f, .17f, .22f, .97f) : done ? new Color(.06f, .09f, .10f, .9f) : new Color(.08f, .11f, .16f, .95f), 9);
-            Outline(r, claim ? Gold : done ? new Color(.55f, .85f, .55f, .55f) : new Color(1, 1, 1, .12f), claim ? 2 : 1.2f, 9);
+            if (claim) Fill(Grow(r, 2), new Color(Gold.r, Gold.g, Gold.b, .12f + .14f * pulse), 12);
+            Fill(r, done ? new Color(.06f, .09f, .10f, .92f) : new Color(.08f, .11f, .16f, .96f), 10);
+            Outline(r, claim ? Gold : done ? new Color(.55f, .85f, .55f, .55f) : new Color(1, 1, 1, .12f), claim ? 2 : 1.2f, 10);
 
-            var icon = new Rect(r.x + 6, r.y + 8, 42, 42);
+            var icon = new Rect(r.x + 8, r.y + 10, 46, 46);
             AchievementIcon(icon, a, done);
-            float tx = icon.xMax + 7, tw = r.xMax - 6 - tx;
-            Label(new Rect(tx, r.y + 3, tw, 18), a.name, FitSize(a.name, 13, tw, FontStyle.Bold), done ? Muted : Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            string goalText = $"{a.goal} {Mathf.Min(now, goal)}/{goal}";
-            Label(new Rect(tx, r.y + 21, tw, 15), goalText, FitSize(goalText, 11, tw, FontStyle.Normal), done ? Muted : Cream);
-            // 진행 막대 + 보상
-            var pill = new Rect(r.xMax - 56, r.y + 37, 50, 19);
-            var bar = new Rect(tx, r.y + 43, pill.x - 6 - tx, 7);
-            Fill(bar, new Color(1, 1, 1, .10f), 3);
-            Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(goal > 0 ? (float)now / goal : 0), bar.height), done ? new Color(.55f, .85f, .55f, .8f) : Gold, 3);
-            if (done) Label(pill, "✔", 15, new Color(.6f, .88f, .6f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            else if (claim)
+            float tx = icon.xMax + 10, right = r.xMax - 92, tw = right - tx;
+            Label(new Rect(tx, r.y + 6, tw, 22), a.name, 16, done ? Muted : Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(tx, r.y + 28, tw, 18), $"{a.goal} · {Mathf.Min(now, goal)}/{goal}", 13, done ? Muted : Cream);
+
+            bool members = (string.IsNullOrEmpty(a.kind) || a.kind == "own") && a.members != null && a.members.Length > 0;
+            if (members)
             {
-                Fill(pill, new Color32(228, 199, 135, 255), 9, Vertical);
-                Outline(pill, new Color32(176, 140, 80, 255), 1.2f, 9);
-                Label(pill, "받기", 12, new Color32(42, 33, 20, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
+                // 종마다 초상화 + 모은 수(많으면 작게)
+                float slot = a.members.Length > 6 ? 22 : 30, gap = a.members.Length > 6 ? 2 : 6;
+                for (int k = 0; k < a.members.Length; k++)
+                {
+                    int s = a.members[k], have = run.AchievementHave(a, s);
+                    bool enough = done || claim || have >= a.count;
+                    Color tone = Tones[s < 12 ? BranchElements[s] : data.ElementOf(s)];
+                    var box = new Rect(tx + k * (slot + gap), r.y + 50, slot, slot);
+                    Fill(box, enough ? new Color(tone.r, tone.g, tone.b, .35f) : new Color(0, 0, 0, .35f), 6);
+                    Outline(box, enough ? tone : new Color(1, 1, 1, .14f), enough ? 1.5f : 1, 6);
+                    if (!DrawArt(Grow(box, -2), ArtPath(s, Mathf.Clamp(a.tier, 0, 3)), enough ? Color.white : new Color(.5f, .5f, .53f, .85f)))
+                        Label(box, Name(s).Substring(0, 1), 12, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Label(new Rect(box.x - 4, box.yMax, slot + 8, 15), $"{Mathf.Min(have, a.count)}/{a.count}", 10, enough ? Gold : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                }
             }
             else
             {
-                Fill(pill, new Color(.96f, .84f, .43f, .14f), 9);
-                Outline(pill, new Color(.96f, .84f, .43f, .7f), 1, 9);
-                Label(pill, $"◎{a.gold}", 11, new Color32(245, 215, 110, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
+                var bar = new Rect(tx, r.y + 62, tw, 10);
+                Fill(bar, new Color(1, 1, 1, .10f), 4);
+                Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(goal > 0 ? (float)now / goal : 0), bar.height), done ? new Color(.55f, .85f, .55f, .8f) : Gold, 4);
             }
-            if (claim && Hit(r) && run.Claim(a))
+
+            // 보상 칩 + 받기/완료
+            var chip = new Rect(r.xMax - 84, r.y + 10, 76, 26);
+            Fill(chip, new Color(.96f, .84f, .43f, .14f), 13);
+            Outline(chip, new Color(.96f, .84f, .43f, .7f), 1, 13);
+            GoldIcon(new Vector2(chip.x + 15, chip.center.y), 7);
+            Label(new Rect(chip.x + 26, chip.y, chip.width - 30, chip.height), a.gold.ToString(), 14, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            var take = new Rect(r.xMax - 84, r.y + 46, 76, 42);
+            if (done) Label(take, "✔ 완료", 14, new Color(.6f, .88f, .6f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            else if (claim)
             {
-                Notify($"업적 · {a.name} · ◎ +{a.gold}", false);
-                Save();
+                // 목록 창 밖으로 잘린 버튼은 누르지 않는다.
+                bool visible = take.y >= 0 && take.yMax <= viewHeight;
+                bool on = GUI.enabled;
+                GUI.enabled = on && visible;
+                if (GoldButton(take, "받기", 17) && run.Claim(a))
+                {
+                    Notify($"업적 · {a.name} · ◎ +{a.gold}", false);
+                    Save();
+                }
+                GUI.enabled = on;
             }
+            else Label(take, "진행 중", 12, Muted, TextAnchor.MiddleCenter);
         }
 
-        // 업적 문양: 동물 조건은 그 동물 그림, 신수 조건은 신수 그림, 나머지는 기호
+        // 업적 문양: 동물 조건은 그 동물 그림, 신수 조건은 신수 그림, 재화는 아이콘, 나머지는 기호
         void AchievementIcon(Rect r, DefenseData.Achievement a, bool done)
         {
             Color shade = done ? new Color(.6f, .6f, .62f, .8f) : Color.white;
@@ -683,14 +817,14 @@ namespace Cheonmyeongrok
                     for (int e = 0; e < 5; e++)
                     {
                         float angle = e / 5f * Mathf.PI * 2;
-                        var p = r.center + new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle)) * 12;
-                        Fill(new Rect(p.x - 5, p.y - 5, 10, 10), Color.Lerp(Tones[e], Color.white, done ? .5f : .2f), 5);
+                        var p = r.center + new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle)) * 13;
+                        Fill(new Rect(p.x - 5.5f, p.y - 5.5f, 11, 11), Color.Lerp(Tones[e], Color.white, done ? .5f : .2f), 5.5f);
                     }
                     return;
                 case "trio": case "season": case "divine":
                     if (DrawArt(Grow(r, -3), ArtPath(a.kind == "season" ? 16 : 12, DivineTier), shade)) return;
                     glyph = "神"; break;
-                case "gold": glyph = "◎"; break;
+                case "gold": GoldIcon(r.center, 14); return;
                 case "wave": glyph = "⚔"; break;
                 case "kills": glyph = "☠"; break;
                 case "bounty": SkullAndBones(r.center, done ? Muted : Gold); return;
@@ -701,21 +835,7 @@ namespace Cheonmyeongrok
                     if (DrawArt(Grow(r, -3), ArtPath(a.members != null && a.members.Length > 0 ? a.members[0] : 4, Mathf.Clamp(a.tier, 0, 3)), shade)) return;
                     break;
                 default:
-                    if (a.members != null && a.members.Length > 0)
-                    {
-                        // 두 동물이면 둘을 겹쳐, 셋 이상이면 첫 동물 + 남은 수
-                        int tier = Mathf.Clamp(a.tier, 0, 3);
-                        if (a.members.Length == 2)
-                        {
-                            DrawArt(new Rect(r.x - 2, r.y + 6, r.width * .62f, r.height * .62f), ArtPath(a.members[0], tier), shade);
-                            DrawArt(new Rect(r.xMax - r.width * .62f + 2, r.y + 2, r.width * .62f, r.height * .62f), ArtPath(a.members[1], tier), shade);
-                            return;
-                        }
-                        DrawArt(Grow(r, -3), ArtPath(a.members[0], tier), shade);
-                        if (a.members.Length > 2)
-                            Label(new Rect(r.xMax - 22, r.yMax - 15, 26, 15), $"+{a.members.Length - 1}", 10, Gold, TextAnchor.MiddleRight, FontStyle.Bold);
-                        return;
-                    }
+                    if (a.members != null && a.members.Length > 0) { glyph = a.members.Length >= 12 ? "十二" : null; if (glyph == null) { Trophy(r.center, done ? Muted : Gold); return; } }
                     break;
             }
             if (glyph != null) Label(r, glyph, 22, done ? Muted : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
