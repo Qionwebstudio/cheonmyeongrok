@@ -127,7 +127,7 @@ namespace Cheonmyeongrok
         public Phase phase;
         public Bounty bounty;
         public int wave = 1, gate, essence, soul, rolls, buff, tickCount, spawned, defeated, leaks, nextId, bossTicks, difficulty = 1, nextBounty;
-        // 현상금 보스 1–5에 각각 다시 도전할 수 있는 라운드(nextBounty는 예전 저장 호환용)
+        // 현상금 보스 1–7에 각각 다시 도전할 수 있는 라운드(nextBounty는 예전 저장 호환용)
         public int[] bountyReady;
         // 현상금 보스 중복 도전(2026-12-01 사용자 결정): challenges[k-1] = 1이면 이번 라운드에 보스 k에 도전한다(여럿 가능).
         // bountyBosses는 이번 전투에 나올 보스 번호들, bountyKills는 이번 전투에서 잡은 수. challenge·difficulty는 예전 저장 호환용.
@@ -215,7 +215,7 @@ namespace Cheonmyeongrok
 
         public static DefenseRun New(DefenseData data, Func<int, int> draw) =>
             new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start, summoned = new int[5], gold = data.goldStart, goldVersion = 1,
-                bountyReady = Enumerable.Repeat(data.bounty.start, data.bounty.hp.Length).ToArray(), hordeSeed = draw(1000000), xpScale = XpScale };
+                bountyReady = Enumerable.Repeat(data.bounty.start, data.bounty.hp.Length).ToArray(), challenges = new int[data.bounty.hp.Length], hordeSeed = draw(1000000), xpScale = XpScale };
 
         public double Level(DefenseData data) => 1 + (wave - 1) * 19.0 / Math.Max(1, data.waves - 1);
         public bool BossRound(DefenseData data) => wave % data.bossEvery == 0;
@@ -860,15 +860,17 @@ namespace Cheonmyeongrok
             // 레벨당 경험치가 줄었을 때 남는 경험치를 레벨로 바꾼다(진화 레벨에 닿으면 진화).
             foreach (var b in beasts) GainXp(b, 0, data);
             // 보스별 쿨타임이 없던 예전 저장은 예전 공통 대기 라운드로 채운다.
-            if (bountyReady == null || bountyReady.Length != data.bounty.hp.Length)
-                bountyReady = Enumerable.Repeat(Math.Max(data.bounty.start, nextBounty), data.bounty.hp.Length).ToArray();
-            difficulty = Math.Max(1, Math.Min(data.bounty.hp.Length, difficulty));
+            // 보스 수가 늘면(5 → 7, 2026-12-15) 있던 보스의 쿨타임·도전은 그대로 두고 새 보스만 채운다.
+            int bossCount = data.bounty.hp.Length;
+            if (bountyReady == null)
+                bountyReady = Enumerable.Repeat(Math.Max(data.bounty.start, nextBounty), bossCount).ToArray();
+            else if (bountyReady.Length != bossCount)
+                bountyReady = Enumerable.Range(0, bossCount).Select(k => k < bountyReady.Length ? bountyReady[k] : data.bounty.start).ToArray();
+            difficulty = Math.Max(1, Math.Min(bossCount, difficulty));
             // 중복 도전 이전 저장: 고른 보스 하나(challenge·difficulty)를 새 목록으로 옮긴다.
-            if (challenges == null || challenges.Length != data.bounty.hp.Length)
-            {
-                challenges = new int[data.bounty.hp.Length];
-                if (challenge) challenges[difficulty - 1] = 1;
-            }
+            if (challenges == null || challenges.Length != bossCount)
+                challenges = Enumerable.Range(0, bossCount).Select(k => challenges != null && k < challenges.Length ? challenges[k] : 0).ToArray();
+            if (challenge && !challenges.Contains(1)) challenges[difficulty - 1] = 1;
             bountyBosses ??= new List<int>();
             if ((bounty == Bounty.Waiting || bounty == Bounty.Active) && bountyBosses.Count == 0) bountyBosses.Add(difficulty);
             // 소환 오행 기록이 없던 예전 저장은 지금 보유한 동물로 대신 채운다.

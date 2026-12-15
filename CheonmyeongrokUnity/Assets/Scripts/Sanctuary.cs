@@ -471,6 +471,8 @@ namespace Cheonmyeongrok
         enum Dock { None, Upgrade, Bounty }
         Dock dock;
         const float DockSize = 58, DockGap = 10;
+        // 현상금 칸: 첫 줄 위치(제목·열 이름 아래), 줄 높이(누르는 칸 40 + 간격 4)
+        const float BountyTop = 48, BountyRow = 44;
         // 현상금 보스를 지금 도전할 수 없을 때 아이콘 바로 위에 잠깐(2초) 뜨는 안내
         string dockToast = "";
         float dockToastAt = -9;
@@ -484,9 +486,10 @@ namespace Cheonmyeongrok
         }
 
         // 열린 칸: 아이콘 바로 위. 오른쪽 끝을 명식판 왼쪽 끝 앞에 맞춰 명식판을 가리지 않는다.
-        static Rect DockPanel(Dock d)
+        Rect DockPanel(Dock d)
         {
-            float w = 420, h = d == Dock.Upgrade ? 164 : 122;
+            // 현상금 칸은 보스마다 한 줄(BountyRow) + 제목·열 이름·아래 안내
+            float w = 420, h = d == Dock.Upgrade ? 164 : BountyTop + data.bounty.hp.Length * BountyRow + 30;
             var icon = DockButton(Dock.Bounty);
             return new Rect(BoardRect.x - 6 - w, icon.y - 8 - h, w, h);
         }
@@ -649,40 +652,50 @@ namespace Cheonmyeongrok
 
         void DrawBountyPanel(Rect r)
         {
-            // 보스 1–5 버튼: 준비된 보스는 눌러서 도전(다시 누르면 취소), 쿨타임 중이면 다시 도전할 수 있는 라운드를 보여 준다.
+            // 보스 1–7(2026-12-15 사용자 요청으로 5 → 7): 보스마다 한 줄. 준비된 보스는 눌러서 도전(다시 누르면 취소), 쿨타임 중이면 다시 도전할 수 있는 라운드.
+            // 줄마다 보상을 미리 보여 준다(2026-12-15 사용자 요청): 정수 아이콘 + 개수, 막타 경험치(bossXp), 놓쳤을 때 성문 피해.
             DockFrame(r, "현상금 보스");
             int count = run.bountyReady.Length;
-            float x = r.x + 14, y = r.y + 32, gap = 6, w = (r.width - 28 - gap * (count - 1)) / count;
+            float x = r.x + 14, w = r.width - 28;
+            // 열 위치(줄 안): 보스 | 상태 | 보상(정수·경험치) | 놓치면(성문)
+            const float ColState = 66, ColPrize = 122, ColExp = 184, ColMiss = 270;
+            float head = r.y + 28;
+            Label(new Rect(x + 8, head, 60, 16), "보스", 11, Muted, TextAnchor.MiddleLeft);
+            Label(new Rect(x + ColState, head, 50, 16), "상태", 11, Muted, TextAnchor.MiddleLeft);
+            Label(new Rect(x + ColPrize, head, 120, 16), "보상", 11, Muted, TextAnchor.MiddleLeft);
+            Label(new Rect(x + ColMiss, head, w - ColMiss - 10, 16), "놓치면", 11, Muted, TextAnchor.MiddleRight);
             bool on = GUI.enabled;
             for (int boss = 1; boss <= count; boss++)
             {
-                var cell = new Rect(x + (boss - 1) * (w + gap), y, w, 64);
+                var cell = new Rect(x, r.y + BountyTop + (boss - 1) * BountyRow, w, BountyRow - 4);
                 bool ready = run.Editable && run.BountyAvailable(boss, data);
                 bool chosen = run.Challenged(boss);
-                GUI.enabled = on && run.Editable && (ready || chosen);
+                bool lit = ready || chosen;
+                GUI.enabled = on && run.Editable && lit;
                 Fill(cell, chosen ? new Color(.35f, .26f, .10f, .96f) : CellFill(Hover(cell)), 6);
                 Outline(cell, chosen ? Gold : ready ? new Color(.92f, .79f, .51f, .6f) : new Color(1, 1, 1, .12f), chosen ? 2 : 1, 6);
-                Label(new Rect(cell.x, cell.y + 3, cell.width, 20), $"보스 {boss}", 13, ready || chosen ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                float cy = cell.y, ch = cell.height;
+                Label(new Rect(cell.x + 8, cy, 60, ch), $"보스 {boss}", 14, lit ? Cream : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
                 string state = chosen ? "도전" : ready ? "가능" : $"{run.BountyReady(boss, data)}R";
-                Label(new Rect(cell.x, cell.y + 21, cell.width, 18), state, 11, chosen ? Gold : ready ? Paper : Muted, TextAnchor.MiddleCenter);
-                // 보상(2026-12-15 사용자 요청): 정수 아이콘 + 개수
-                string prize = data.bounty.reward[boss - 1].ToString();
-                text.fontSize = 14; text.fontStyle = FontStyle.Bold;
-                float pw = text.CalcSize(new GUIContent(prize)).x, px = cell.center.x - (14 + 4 + pw) / 2;
-                EssenceIcon(new Vector2(px + 7, cell.y + 50), 6);
-                Label(new Rect(px + 18, cell.y + 40, pw + 6, 20), prize, 14, ready || chosen ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Label(new Rect(cell.x + ColState, cy, 52, ch), state, 12, chosen ? Gold : ready ? Paper : Muted, TextAnchor.MiddleLeft, chosen ? FontStyle.Bold : FontStyle.Normal);
+                // 보상: 정수 아이콘 + 개수, 막타 경험치
+                EssenceIcon(new Vector2(cell.x + ColPrize + 7, cell.center.y), 7);
+                Label(new Rect(cell.x + ColPrize + 18, cy, 44, ch), data.bounty.reward[boss - 1].ToString(), 16, chosen ? Gold : lit ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Label(new Rect(cell.x + ColExp, cy, 80, ch), $"+{data.bossXp}exp", 12, lit ? ExpTone : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+                // 놓치면(성문까지 오면) 성문 피해
+                Label(new Rect(cell.x + ColMiss, cy, cell.width - ColMiss - 10, ch), $"성문 −{data.bounty.penalty[boss - 1]}", 12, lit ? Warn : Muted, TextAnchor.MiddleRight);
                 if (Hit(cell)) { run.SetChallenge(!chosen, boss, data); Save(); }
             }
             GUI.enabled = on;
             // 고른 보스들(없으면 안내): 보상 합과 놓쳤을 때 성문 피해 합. 여럿 고르면 라운드 적을 다 잡은 뒤 한꺼번에 나온다.
             var picks = run.Challenges();
             string info = picks.Count > 0
-                ? $"보스 {string.Join("·", picks)} · 보상 정수 {picks.Sum(p => data.bounty.reward[p - 1])} · 놓치면 성문 -{picks.Sum(p => data.bounty.penalty[p - 1])}" + (picks.Count > 1 ? " · 한꺼번에 출현" : "")
-                : run.bounty == Bounty.Active ? "현상금 보스 출현 · 잡으면 정수를 얻습니다."
-                : run.bounty == Bounty.Waiting ? "라운드 적을 모두 잡으면 현상금 보스가 나옵니다."
-                : !run.Editable ? "명식·정비 단계에서 도전을 정할 수 있습니다."
-                : "도전할 보스를 고르세요. 높은 보스일수록 놓쳤을 때 성문 피해가 큽니다.";
-            Label(new Rect(x, y + 70, r.width - 28, 18), info, 11, Muted, TextAnchor.MiddleLeft);
+                ? $"보스 {string.Join("·", picks)} · 정수 +{picks.Sum(p => data.bounty.reward[p - 1])} · 놓치면 성문 −{picks.Sum(p => data.bounty.penalty[p - 1])}" + (picks.Count > 1 ? " · 동시 출현" : "")
+                : run.bounty == Bounty.Active ? "현상금 보스 출현"
+                : run.bounty == Bounty.Waiting ? "라운드 적 정리 뒤 출현"
+                : !run.Editable ? "명식·정비 때 도전"
+                : "도전할 보스 선택";
+            Label(new Rect(x, r.y + BountyTop + count * BountyRow, w, 22), info, 12, picks.Count > 0 ? Gold : Muted, TextAnchor.MiddleLeft);
         }
 
         // ── 조합 시너지(2026-12-15 사용자 결정): 전투 통계 버튼 바로 왼쪽 아이콘(오행 다섯 점)으로 여닫는다. 전투 통계 창과는 한 번에 하나만 열린다.
