@@ -1288,12 +1288,24 @@ namespace Cheonmyeongrok
         void DrawHud(Rect area)
         {
             float cx = area.center.x;
-            var bar = new Rect(cx - 316, area.y + 8, 632, 40);
+            // 성문 체력은 재화와 헷갈리지 않게 맨 왼쪽 따로 붉은 칸(2026-12-15 사용자 요청): ♥ + 숫자, 아래 얇은 체력 막대
+            const float gateWidth = 128, gateGap = 10, barWidth = 544;
+            float left = cx - (gateWidth + gateGap + barWidth) / 2;
+            var gateBox = new Rect(left, area.y + 8, gateWidth, 40);
+            Fill(gateBox, new Color(.16f, .06f, .07f, .92f), 10);
+            Outline(gateBox, new Color(.91f, .42f, .38f, .6f), 1.5f, 10);
+            HudCell(new Rect(gateBox.x, gateBox.y - 2, gateBox.width, gateBox.height), 1, run.gate.ToString());
+            float gateMax = Mathf.Max(data.gateHp, run.gate);
+            var gateMeter = new Rect(gateBox.x + 12, gateBox.yMax - 8, gateBox.width - 24, 4);
+            Fill(gateMeter, new Color(0, 0, 0, .45f), 2);
+            Fill(new Rect(gateMeter.x, gateMeter.y, gateMeter.width * Mathf.Clamp01(run.gate / gateMax), gateMeter.height), new Color32(232, 110, 92, 255), 2);
+
+            var bar = new Rect(gateBox.xMax + gateGap, area.y + 8, barWidth, 40);
             Fill(bar, new Color(.06f, .08f, .12f, .92f), 10);
             Outline(bar, new Color(.92f, .79f, .51f, .35f), 1.5f, 10);
             int total = run.EncounterCount(data), toBoss = run.RoundsToBoss(data);
-            // 칸 순서(2026-12-15 사용자 요청): 금전(엽전) 맨 왼쪽 · 성문 · 소울(혼불) · 정수(보라 보석) · 처치 · 보스까지
-            float[] widths = { 104, 88, 88, 88, 112, 152 };
+            // 칸 순서(2026-12-15 사용자 요청): 금전(엽전) 맨 왼쪽 · 소울(혼불) · 정수(보라 보석) · 처치 · 보스까지
+            float[] widths = { 104, 88, 88, 112, 152 };
             float x = bar.x;
             for (int i = 0; i < widths.Length; i++)
             {
@@ -1302,10 +1314,9 @@ namespace Cheonmyeongrok
                 switch (i)
                 {
                     case 0: HudCell(cell, 0, run.gold.ToString()); break;
-                    case 1: HudCell(cell, 1, run.gate.ToString()); break;
-                    case 2: HudCell(cell, 2, run.soul.ToString()); break;
-                    case 3: HudCell(cell, 3, run.essence.ToString()); break;
-                    case 4: HudCell(cell, 4, $"{run.defeated}/{total}"); break;
+                    case 1: HudCell(cell, 2, run.soul.ToString()); break;
+                    case 2: HudCell(cell, 3, run.essence.ToString()); break;
+                    case 3: HudCell(cell, 4, $"{run.defeated}/{total}"); break;
                     default:
                         Label(cell, toBoss == 0 ? "<color=#E8766A>보스 라운드</color>" : $"보스까지 <color=#E9C982>{toBoss}</color>", 18, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
                         break;
