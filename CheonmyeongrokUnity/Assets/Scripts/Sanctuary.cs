@@ -1324,29 +1324,43 @@ namespace Cheonmyeongrok
                 x += widths[i];
             }
 
-            // 라운드 띠: 가운데 금색 큰 숫자가 이번 라운드, 왼쪽에 지난 라운드, 오른쪽에 다음 두 라운드(보스 라운드는 붉게)
-            var ribbon = new Rect(cx - 120, bar.yMax + 8, 240, 44);
+            // 라운드 띠(2026-12-15 사용자 요청으로 다시 정리): 가운데 금빛 원 = 이번 라운드(아래 작게 /전체),
+            // 양옆에 지난 두 라운드(흐리게)와 다음 두 라운드(작은 원)를 한 줄 길로 잇는다. 보스 라운드는 붉은 원.
+            var ribbon = new Rect(cx - 150, bar.yMax + 8, 300, 44);
             Fill(ribbon, new Color(.06f, .08f, .12f, .88f), 22);
             Outline(ribbon, new Color(.92f, .79f, .51f, .3f), 1.5f, 22);
-            Label(new Rect(cx - 30, ribbon.y - 2, 60, 48), run.wave.ToString(), 30, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            int[] around = { run.wave - 1, run.wave + 1, run.wave + 2 };
-            float[] offsets = { -78, 64, 100 };
+            float cy = ribbon.center.y;
+            float[] slots = { -112, -64, 64, 112 };
+            int[] around = { run.wave - 2, run.wave - 1, run.wave + 1, run.wave + 2 };
+            float lineFrom = 0, lineTo = 0;
+            for (int i = 0; i < around.Length; i++)
+                if (around[i] >= 1 && around[i] <= data.waves) { lineFrom = Mathf.Min(lineFrom, slots[i]); lineTo = Mathf.Max(lineTo, slots[i]); }
+            if (lineTo > lineFrom) Block(new Rect(cx + lineFrom, cy - 1, lineTo - lineFrom, 2), new Color(.92f, .79f, .51f, .25f));
             for (int i = 0; i < around.Length; i++)
             {
                 int round = around[i];
                 if (round < 1 || round > data.waves) continue;
-                bool boss = round % data.bossEvery == 0;
-                Label(new Rect(cx + offsets[i] - 18, ribbon.y, 36, ribbon.height), round.ToString(), 18,
-                    boss ? new Color(.91f, .46f, .42f, .9f) : new Color(1, 1, 1, .45f), TextAnchor.MiddleCenter, FontStyle.Bold);
+                bool boss = round % data.bossEvery == 0, past = round < run.wave;
+                var dot = new Rect(cx + slots[i] - 14, cy - 14, 28, 28);
+                Color edge = boss ? new Color(.91f, .42f, .38f, past ? .4f : .95f) : new Color(1, 1, 1, past ? .12f : .35f);
+                Fill(dot, boss && !past ? new Color(.30f, .09f, .09f, 1) : new Color(.09f, .11f, .15f, 1), 14);
+                Outline(dot, edge, boss ? 1.8f : 1.2f, 14);
+                Label(dot, round.ToString(), 13, boss ? new Color(.95f, .55f, .5f, past ? .45f : 1) : new Color(1, 1, 1, past ? .3f : .75f), TextAnchor.MiddleCenter, FontStyle.Bold);
             }
-            Label(new Rect(ribbon.x + 4, ribbon.y, 46, ribbon.height), "⚔", 18, new Color(.92f, .79f, .51f, .7f), TextAnchor.MiddleCenter);
-            Label(new Rect(ribbon.xMax + 8, ribbon.y, 70, ribbon.height), $"/ {data.waves}", 14, Muted);
+            // 이번 라운드: 띠 위아래로 조금 솟는 금빛 원
+            bool bossNow = run.wave % data.bossEvery == 0;
+            var medal = new Rect(cx - 27, cy - 27, 54, 54);
+            Fill(Grow(medal, 3), new Color(.92f, .79f, .51f, .12f), 30);
+            Fill(medal, bossNow ? new Color(.32f, .09f, .09f, 1) : new Color(.12f, .10f, .07f, 1), 27);
+            Outline(medal, bossNow ? new Color(.95f, .45f, .4f, 1) : Gold, 2, 27);
+            Label(new Rect(medal.x, medal.y + 5, medal.width, 30), run.wave.ToString(), 24, bossNow ? new Color(1, .7f, .65f) : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(medal.x, medal.y + 31, medal.width, 14), $"/{data.waves}", 10, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             // 단계·현상금 표시
             string sub = PhaseNames[(int)run.phase];
             var hudBosses = run.bounty == Bounty.Waiting || run.bounty == Bounty.Active ? run.bountyBosses : run.Challenges();
             if (hudBosses != null && hudBosses.Count > 0) sub += $"  ·  현상금 보스 {string.Join("·", hudBosses)}";
             if (run.leaks > 0) sub += $"  ·  누수 {run.leaks}";
-            Label(new Rect(cx - 200, ribbon.yMax + 2, 400, 22), sub, 13, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(cx - 200, ribbon.yMax + 7, 400, 22), sub, 13, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
         // ── 전투 통계: 전장 오른쪽 위 버튼으로 열고 닫는다. 동물마다 준 피해(위)와 받은 피해(아래) 막대 ──
@@ -2613,9 +2627,9 @@ namespace Cheonmyeongrok
         }
 
         // ── 업그레이드 칸(2026-12-15 사용자 요청으로 한눈에 보이게 다시 정리): 왼쪽 아래 낮고 넓은 칸.
-        //    [소울 줄] 혼불 + 가진 소울 · 1회 효과 → 카드 5장: 새끼·성체·왕·영수·신수(그 등급 그림)
-        //    [정수 줄] 보석 + 가진 정수 · 1회 효과 → 카드 5장: 목화토금수(오행 한자 칸)
-        //    카드 = 그림 · 이름 · 강화 단계(+n) / 지금 효과(공·체 +n%) / 아래 비용 알약(살 수 있으면 밝게, 모자라면 빨강). ──
+        //    [소울 줄] 혼불 + 가진 소울 · 1회 효과 → 카드 5장: 새끼·성체·왕·영수·신수
+        //    [정수 줄] 보석 + 가진 정수 · 1회 효과 → 카드 5장: 木목·火화·土토·金금·水수
+        //    카드 = 이름 · 강화 단계(+n) / 지금 효과(공·체 +n%) / 아래 비용 알약(살 수 있으면 밝게, 모자라면 빨강). ──
         void DrawUpgrades(Rect r)
         {
             DockFrame(r, "업그레이드");
@@ -2640,44 +2654,38 @@ namespace Cheonmyeongrok
             Label(new Rect(r.center.x, r.y, r.width / 2 - 2, r.height), effect, 11, Muted, TextAnchor.MiddleRight);
         }
 
-        // 카드 공통 틀: 바탕·테두리, 위에 그림(art) 자리 · 이름 · +n, 가운데 효과, 아래 비용 알약. 누르면 true.
-        bool UpgradeCardBox(Rect cell, Color tone, string name, int done, int percent, int icon, int cost, bool afford, System.Action<Rect, bool> art)
+        // 카드 공통 틀(2026-12-15 사용자 요청으로 그림은 뺌): 바탕·테두리, 위에 이름(왼쪽)·강화 단계 +n(오른쪽)과 등급색 줄,
+        // 가운데 지금 효과, 아래 비용 알약. 누르면 true.
+        bool UpgradeCardBox(Rect cell, Color tone, string name, int done, int percent, int icon, int cost, bool afford)
         {
-            bool on = GUI.enabled, ready = run.Editable && afford;
+            bool on = GUI.enabled, ready = run.Editable && afford, lit = ready || done > 0;
             GUI.enabled = on && ready;
             bool over = ready && Hover(cell);
             Fill(cell, over ? new Color(tone.r * .25f + .06f, tone.g * .25f + .07f, tone.b * .25f + .09f, .97f) : CellFill(false), 7);
             Outline(cell, ready ? new Color(tone.r, tone.g, tone.b, over ? 1 : .75f) : new Color(1, 1, 1, .12f), ready ? 1.5f : 1, 7);
-            // 위: 그림 + 이름 + 강화 단계
-            var pic = new Rect(cell.x + 5, cell.y + 5, 28, 28);
-            art(pic, ready || done > 0);
-            float tx = pic.xMax + 4, tw = cell.xMax - 4 - tx;
-            Label(new Rect(tx, cell.y + 4, tw, 15), name, FitSize(name, 12, tw, FontStyle.Bold), done > 0 || ready ? tone : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(tx, cell.y + 19, tw, 15), done > 0 ? $"+{done}" : "–", 12, done > 0 ? Paper : new Color(1, 1, 1, .3f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            // 위: 이름 · +n, 그 아래 등급색 줄
+            Label(new Rect(cell.x + 8, cell.y + 4, cell.width - 40, 18), name, FitSize(name, 13, cell.width - 40, FontStyle.Bold), lit ? tone : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(cell.xMax - 36, cell.y + 4, 28, 18), done > 0 ? $"+{done}" : "–", 13, done > 0 ? Paper : new Color(1, 1, 1, .3f), TextAnchor.MiddleRight, FontStyle.Bold);
+            Block(new Rect(cell.x + 8, cell.y + 24, cell.width - 16, 2), new Color(tone.r, tone.g, tone.b, lit ? .55f : .15f));
             // 가운데: 지금 효과
-            Label(new Rect(cell.x, cell.y + 34, cell.width, 14), $"공·체 +{percent}%", 10, done > 0 ? Cream : Muted, TextAnchor.MiddleCenter);
+            Label(new Rect(cell.x, cell.y + 28, cell.width, 16), $"공·체 +{percent}%", 11, done > 0 ? Cream : Muted, TextAnchor.MiddleCenter);
             // 아래: 비용 알약(살 수 있으면 등급색 바탕, 모자라면 빨간 숫자)
-            var pill = new Rect(cell.x + 5, cell.yMax - 21, cell.width - 10, 17);
-            Fill(pill, ready ? new Color(tone.r * .45f, tone.g * .45f, tone.b * .45f, .9f) : new Color(0, 0, 0, .35f), 8.5f);
+            var pill = new Rect(cell.x + 5, cell.yMax - 22, cell.width - 10, 18);
+            Fill(pill, ready ? new Color(tone.r * .45f, tone.g * .45f, tone.b * .45f, .9f) : new Color(0, 0, 0, .35f), 9);
             IconAmount(pill, icon, cost.ToString(), 12, ready ? Color.white : run.Editable ? Warn : Muted);
             bool hit = Hit(cell);
             GUI.enabled = on;
             return hit;
         }
 
-        // 정수 오행 업그레이드 카드
+        // 정수 오행 업그레이드 카드(이름은 한자 + 한글)
         void ElementCell(Rect cell, int element)
         {
             int cost = run.ElementUpgradeCost(element, data), done = run.elementUpgrades[element];
             Color tone = Color.Lerp(Tones[element], Color.white, .25f);
             string name = "목화토금수"[element].ToString();
-            bool hit = UpgradeCardBox(cell, tone, name, done, done * data.elementUpgrade.attack, 3, cost, run.essence >= cost, (pic, lit) =>
-            {
-                Fill(pic, lit ? Color.Lerp(TileTones[element], Color.black, .1f) : new Color(.15f, .16f, .18f), 6);
-                Outline(pic, new Color(1, 1, 1, lit ? .5f : .2f), 1.2f, 6);
-                Label(pic, "木火土金水"[element].ToString(), 15, new Color(1, 1, 1, lit ? 1 : .45f), TextAnchor.MiddleCenter);
-            });
-            if (hit && run.UpgradeElement(element, data))
+            if (UpgradeCardBox(cell, tone, $"{"木火土金水"[element]} {name}", done, done * data.elementUpgrade.attack, 3, cost, run.essence >= cost)
+                && run.UpgradeElement(element, data))
             {
                 Save();
                 done++;
@@ -2692,15 +2700,7 @@ namespace Cheonmyeongrok
             int done = (special ? run.specialUpgrades : run.upgrades)[stage];
             string name = special ? "신수" : TierNames[stage];
             Color tone = special ? SpecialTierColors[DivineTier] : BasicTierColors[stage];
-            // 그림: 그 등급의 호랑이(신수는 청룡)
-            int species = special ? 12 : 2, tier = special ? DivineTier : stage;
-            bool hit = UpgradeCardBox(cell, tone, name, done, done * data.upgrade.attack, 2, cost, run.soul >= cost, (pic, lit) =>
-            {
-                Fill(pic, new Color(tone.r, tone.g, tone.b, lit ? .18f : .06f), 6);
-                if (!DrawArt(Grow(pic, -1), ArtPath(species, tier), lit ? Color.white : new Color(.55f, .55f, .58f, .8f)))
-                    Label(pic, name.Substring(0, 1), 13, tone, TextAnchor.MiddleCenter, FontStyle.Bold);
-            });
-            if (hit && run.Upgrade(stage, special, data))
+            if (UpgradeCardBox(cell, tone, name, done, done * data.upgrade.attack, 2, cost, run.soul >= cost) && run.Upgrade(stage, special, data))
             {
                 Save();
                 done++;
