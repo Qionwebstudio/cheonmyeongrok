@@ -120,7 +120,7 @@
     "warden": {"name": "산문귀", "hp": 189, "attack": 33, "period": 1.25, "speed": 0.16, "breach": 18, "soul": 10},
     "bounty": {"name": "금두꺼비", "hp": 1, "attack": 0, "period": 1, "speed": 0.16, "breach": 0}
   },
-  "bounty": {"start": 1, "cooldown": 3, "limit": 12, "x": 0.9, "stop": 0.5, "hp": [2900, 7100, 11400, 16500, 22600, 29900, 38600], "attack": [140, 245, 290, 335, 385, 440, 500], "reward": [2, 3, 4, 5, 6, 7, 8], "cooldowns": [3, 4, 5, 6, 7, 8, 9], "penalty": [5, 8, 12, 16, 20, 25, 30]},
+  "bounty": {"start": 1, "cooldown": 3, "limit": 12, "x": 0.9, "stop": 0.5, "hp": [2900, 7100, 11400, 16500, 22600, 29900, 38600], "attack": [140, 245, 290, 335, 385, 440, 500], "reward": [0, 0, 0, 5, 6, 7, 8], "gold": [150, 250, 350, 450, 550, 650, 800], "cooldowns": [3, 4, 5, 6, 7, 8, 9], "penalty": [5, 8, 12, 16, 20, 25, 30]},
   "quests": [
     {"id": "wood","name": "녹림의 벗","goal": "목 동물 2종 수집","members": [2,3],"bonus": 2,"repair": 3},
     {"id": "fire","name": "불꽃의 벗","goal": "화 동물 2종 수집","members": [5,6],"bonus": 2,"repair": 3},

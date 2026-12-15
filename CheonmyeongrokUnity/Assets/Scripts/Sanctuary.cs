@@ -510,7 +510,7 @@ namespace Cheonmyeongrok
             {
                 int next = int.MaxValue;
                 for (int boss = 1; boss <= run.bountyReady.Length; boss++) next = Mathf.Min(next, run.BountyReady(boss, data));
-                dockToast = run.bounty == Bounty.Active ? "현상금 보스를 잡으면 정수를 얻습니다"
+                dockToast = run.bounty == Bounty.Active ? "현상금 보스 처치 → 금전·정수"
                     : run.bounty == Bounty.Waiting ? "라운드 적을 모두 잡으면 나옵니다"
                     : !run.Editable ? "명식·정비 단계에서 도전할 수 있습니다"
                     : $"{next}라운드부터 도전할 수 있습니다";
@@ -653,12 +653,12 @@ namespace Cheonmyeongrok
         void DrawBountyPanel(Rect r)
         {
             // 보스 1–7(2026-12-15 사용자 요청으로 5 → 7): 보스마다 한 줄. 준비된 보스는 눌러서 도전(다시 누르면 취소), 쿨타임 중이면 다시 도전할 수 있는 라운드.
-            // 줄마다 보상을 미리 보여 준다(2026-12-15 사용자 요청): 정수 아이콘 + 개수, 막타 경험치(bossXp), 놓쳤을 때 성문 피해.
+            // 줄마다 보상을 미리 보여 준다(2026-12-15 사용자 요청): 금전(엽전 아이콘 + 개수, 모든 보스) · 정수(보라 보석 + 개수, 보스 4–7만), 놓쳤을 때 성문 피해. 경험치는 주지 않는다.
             DockFrame(r, "현상금 보스");
             int count = run.bountyReady.Length;
             float x = r.x + 14, w = r.width - 28;
-            // 열 위치(줄 안): 보스 | 상태 | 보상(정수·경험치) | 놓치면(성문)
-            const float ColState = 66, ColPrize = 122, ColExp = 184, ColMiss = 270;
+            // 열 위치(줄 안): 보스 | 상태 | 보상(금전·정수) | 놓치면(성문)
+            const float ColState = 66, ColPrize = 122, ColEssence = 196, ColMiss = 270;
             float head = r.y + 28;
             Label(new Rect(x + 8, head, 60, 16), "보스", 11, Muted, TextAnchor.MiddleLeft);
             Label(new Rect(x + ColState, head, 50, 16), "상태", 11, Muted, TextAnchor.MiddleLeft);
@@ -678,10 +678,15 @@ namespace Cheonmyeongrok
                 Label(new Rect(cell.x + 8, cy, 60, ch), $"보스 {boss}", 14, lit ? Cream : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
                 string state = chosen ? "도전" : ready ? "가능" : $"{run.BountyReady(boss, data)}R";
                 Label(new Rect(cell.x + ColState, cy, 52, ch), state, 12, chosen ? Gold : ready ? Paper : Muted, TextAnchor.MiddleLeft, chosen ? FontStyle.Bold : FontStyle.Normal);
-                // 보상: 정수 아이콘 + 개수, 막타 경험치
-                EssenceIcon(new Vector2(cell.x + ColPrize + 7, cell.center.y), 7);
-                Label(new Rect(cell.x + ColPrize + 18, cy, 44, ch), data.bounty.reward[boss - 1].ToString(), 16, chosen ? Gold : lit ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
-                Label(new Rect(cell.x + ColExp, cy, 80, ch), $"+{data.bossXp}exp", 12, lit ? ExpTone : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+                // 보상: 금전(엽전) + 정수(보라 보석, 있는 보스만)
+                int coins = BountyGold(boss, data), gems = BountyEssence(boss, data);
+                GoldIcon(new Vector2(cell.x + ColPrize + 7, cell.center.y), 7);
+                Label(new Rect(cell.x + ColPrize + 18, cy, 52, ch), coins.ToString(), 15, chosen ? Gold : lit ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+                if (gems > 0)
+                {
+                    EssenceIcon(new Vector2(cell.x + ColEssence + 7, cell.center.y), 7);
+                    Label(new Rect(cell.x + ColEssence + 18, cy, 40, ch), gems.ToString(), 15, chosen ? Gold : lit ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+                }
                 // 놓치면(성문까지 오면) 성문 피해
                 Label(new Rect(cell.x + ColMiss, cy, cell.width - ColMiss - 10, ch), $"성문 −{data.bounty.penalty[boss - 1]}", 12, lit ? Warn : Muted, TextAnchor.MiddleRight);
                 if (Hit(cell)) { run.SetChallenge(!chosen, boss, data); Save(); }
@@ -690,7 +695,7 @@ namespace Cheonmyeongrok
             // 고른 보스들(없으면 안내): 보상 합과 놓쳤을 때 성문 피해 합. 여럿 고르면 라운드 적을 다 잡은 뒤 한꺼번에 나온다.
             var picks = run.Challenges();
             string info = picks.Count > 0
-                ? $"보스 {string.Join("·", picks)} · 정수 +{picks.Sum(p => data.bounty.reward[p - 1])} · 놓치면 성문 −{picks.Sum(p => data.bounty.penalty[p - 1])}" + (picks.Count > 1 ? " · 동시 출현" : "")
+                ? $"보스 {string.Join("·", picks)} · 금전 +{picks.Sum(p => BountyGold(p, data))}" + (picks.Sum(p => BountyEssence(p, data)) > 0 ? $" · 정수 +{picks.Sum(p => BountyEssence(p, data))}" : "") + $" · 놓치면 성문 −{picks.Sum(p => data.bounty.penalty[p - 1])}" + (picks.Count > 1 ? " · 동시 출현" : "")
                 : run.bounty == Bounty.Active ? "현상금 보스 출현"
                 : run.bounty == Bounty.Waiting ? "라운드 적 정리 뒤 출현"
                 : !run.Editable ? "명식·정비 때 도전"

@@ -91,7 +91,7 @@ namespace Cheonmyeongrok
         [Serializable] public sealed class Achievement { public string id, name, goal, kind; public int[] members; public int tier, count, gold; public bool exact; }
         // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
         // 놓쳤을 때 성문 피해 penalty. 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
-        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, cooldowns, penalty; }
+        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, gold, cooldowns, penalty; }
 
         // 종 번호: 0–11 십이지, 12–15 사신, 16–19 계절 동물, 20– 영물
         public Unit UnitAt(int species) => species < 12 ? animals[species] : species < 16 ? divine[species - 12]
@@ -1001,6 +1001,9 @@ namespace Cheonmyeongrok
         // 준비된 보스는 같은 라운드에 여럿을 함께 도전할 수 있다(중복 도전, 라운드 적을 다 잡은 뒤 한꺼번에 나온다).
         public int BountyReady(int boss, DefenseData data) => Math.Max(data.bounty.start, bountyReady[boss - 1]);
         public bool BountyAvailable(int boss, DefenseData data) => boss >= 1 && boss <= bountyReady.Length && wave >= BountyReady(boss, data);
+        // 현상금 보스 보상(2026-12-15 사용자 결정): 금전(bounty.gold)은 모든 보스, 정수(bounty.reward)는 0이면 주지 않는다(보스 1–3).
+        public static int BountyGold(int boss, DefenseData data) => data.bounty.gold != null && boss >= 1 && boss <= data.bounty.gold.Length ? data.bounty.gold[boss - 1] : 0;
+        public static int BountyEssence(int boss, DefenseData data) => data.bounty.reward != null && boss >= 1 && boss <= data.bounty.reward.Length ? data.bounty.reward[boss - 1] : 0;
         public bool BountyAvailable(DefenseData data)
         {
             for (int boss = 1; boss <= bountyReady.Length; boss++) if (BountyAvailable(boss, data)) return true;
@@ -1228,15 +1231,17 @@ namespace Cheonmyeongrok
                 }
                 if (enemy.hp <= 0)
                 {
-                    KillXp(enemy, enemy.type == "bounty" || enemy.type == "warden" ? data.bossXp : data.killXp, data);
+                    // 현상금 보스는 경험치 대신 금전(+정수)을 준다(2026-12-15 사용자 결정).
+                    if (enemy.type != "bounty") KillXp(enemy, enemy.type == "warden" ? data.bossXp : data.killXp, data);
                     if (enemy.type == "bounty")
                     {
                         int boss = enemy.boss > 0 ? enemy.boss : difficulty;
-                        int reward = data.bounty.reward[boss - 1];
+                        int reward = BountyEssence(boss, data), coins = BountyGold(boss, data);
                         essence += reward;
+                        gold += coins;
                         bountyKills++;
                         bountyTotal++;
-                        log.Add($"현상금 보스 {boss} 처치 · 정수 +{reward}");
+                        log.Add($"현상금 보스 {boss} 처치 · 금전 +{coins}" + (reward > 0 ? $" · 정수 +{reward}" : ""));
                     }
                     else
                     {
