@@ -11,6 +11,8 @@ namespace Cheonmyeongrok
     {
         enum View { Birth, Reading, Home, Game }
         View view;
+        // 생년월일 입력에서 '취소'로 돌아갈 화면(홈의 '명식 바꾸기'로 왔으면 홈, 풀이의 '다시 입력'이면 풀이)
+        View birthBack = View.Reading;
 
         // 내 고유 명식(생년월일). 판 저장과 따로 둔다.
         const string ProfileKey = "Cheonmyeongrok.Unity.Profile.v1";
@@ -185,7 +187,12 @@ namespace Cheonmyeongrok
             Label(new Rect(art.xMax + 12, art.y, 240, art.height), $"{AnimalNames[animal]}띠", 26, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             float by = 652;
-            if (profile != null && DarkButton(new Rect(Width / 2 - 250, by, 220, 64), "취소")) { draft = null; view = View.Reading; return; }
+            if (profile != null && DarkButton(new Rect(Width / 2 - 250, by, 220, 64), "취소"))
+            {
+                draft = null;
+                if (birthBack == View.Home) EnterHome(false); else view = View.Reading;
+                return;
+            }
             var ok = profile != null ? new Rect(Width / 2 + 30, by, 220, 64) : new Rect(Width / 2 - 140, by, 280, 64);
             if (GoldButton(ok, "✦ 명식 세우기"))
             {
@@ -343,7 +350,7 @@ namespace Cheonmyeongrok
             }
 
             float by = 662;
-            if (DarkButton(new Rect(Width / 2 - 250, by, 220, 64), "다시 입력")) { draft = null; view = View.Birth; }
+            if (DarkButton(new Rect(Width / 2 - 250, by, 220, 64), "다시 입력")) { draft = null; birthBack = View.Reading; view = View.Birth; }
             if (GoldButton(new Rect(Width / 2 + 30, by, 220, 64), "홈으로")) EnterHome(false);
         }
 
@@ -393,6 +400,9 @@ namespace Cheonmyeongrok
                 string line = Saju.Define(profile.Pillars);
                 Label(new Rect(art.xMax + 10, card.y + 44, 250, 48), line, 14, Paper, TextAnchor.UpperLeft, FontStyle.Normal, true);
                 if (Hit(card)) view = View.Reading;
+                // 명식 바꾸기(2026-12-15 사용자 요청): 카드 바로 아래. 생년월일 입력으로 가고, 취소하면 홈으로 돌아온다.
+                // 진행 중인 원정에는 영향이 없고, 띠 새끼 선물은 다음 새 원정부터 바뀐 띠로 받는다.
+                if (DarkButton(new Rect(card.x, card.yMax + 10, card.width, 48), "명식 바꾸기", 18)) { draft = null; birthBack = View.Home; view = View.Birth; }
             }
 
             // 아래: 십이지 새끼 행렬(통통 튀는 걸음). 내 띠는 금빛 고리.
