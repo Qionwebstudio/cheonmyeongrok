@@ -538,7 +538,9 @@ namespace Cheonmyeongrok
         // ── 조합 시너지 현황(롤토체스식, 2026-12-15 사용자 요청): 오행·삼합·방합 중 한 종이라도 모이면(효과가 켜지지 않았어도)
         //    오른쪽 위 통계 버튼 바로 아래에 '조합 시너지' 제목을 단 한 창으로 묶어 보인다. 효과가 켜진 줄은 밝게, 아직이면 어둡게. 켜진 줄부터, 많이 모은 순.
         //    줄 = 문양(오행 한자 / 신수 그림) | 위: 이름 · 효과(켜진 단계 금색) / 아래: 단계 묶음 막대 · 모은 수/전체. 창을 누르면 조합 시너지 표를 연다. ──
-        const float TrackerWidth = 236, TrackerHead = 24, TrackerHeight = 36;
+        // 폭: 일시정지 버튼 왼쪽 끝 ~ 통계 버튼 오른쪽 끝(2026-12-15 사용자 요청: 일시정지 칸 왼쪽을 넘지 않게)
+        static float TrackerWidth => Width - 10 - PauseRect.x;
+        const float TrackerHead = 20, TrackerHeight = 30;
         // 줄 정보: x = 0 오행·1 삼합·2 방합, y = 오행 번호나 조합 번호
         readonly List<Vector2Int> tracked = new List<Vector2Int>();
         // 이번 프레임에 현황이 보였는지(연습 칸이 그 왼쪽으로 비켜 선다)
@@ -571,20 +573,20 @@ namespace Cheonmyeongrok
             var skull = run.Editable && run.beasts.Count > 0 ? Grow(SkullRect(area), 4) : new Rect();
             var panel = new Rect(stats.xMax - TrackerWidth, stats.yMax + 8, TrackerWidth, 0);
             int rows = tracked.Count;
-            panel.height = TrackerHead + rows * TrackerHeight + 6;
+            panel.height = TrackerHead + rows * TrackerHeight + 4;
             if (skull.Overlaps(panel)) panel.y = skull.yMax + 4;
-            while (rows > 1 && panel.y + TrackerHead + rows * TrackerHeight + 6 > area.yMax - 120) rows--;
-            panel.height = TrackerHead + rows * TrackerHeight + 6;
+            while (rows > 1 && panel.y + TrackerHead + rows * TrackerHeight + 4 > area.yMax - 120) rows--;
+            panel.height = TrackerHead + rows * TrackerHeight + 4;
             trackerRect = panel;
 
             bool over = Hover(panel);
-            Fill(panel, over ? new Color(.08f, .11f, .16f, .94f) : new Color(.04f, .06f, .09f, .88f), 10);
-            Outline(panel, new Color(.92f, .79f, .51f, over ? .7f : .4f), 1.5f, 10);
-            Label(new Rect(panel.x + 10, panel.y + 3, panel.width - 20, 20), "조합 시너지", 12, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Fill(panel, over ? new Color(.08f, .11f, .16f, .94f) : new Color(.04f, .06f, .09f, .88f), 8);
+            Outline(panel, new Color(.92f, .79f, .51f, over ? .7f : .4f), 1.5f, 8);
+            Label(new Rect(panel.x + 8, panel.y + 2, panel.width - 16, 17), "조합 시너지", 11, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
             for (int i = 0; i < rows; i++)
             {
                 var t = tracked[i];
-                TrackerRow(new Rect(panel.x + 6, panel.y + TrackerHead + i * TrackerHeight, panel.width - 12, TrackerHeight - 2), t.x, t.y, TrackedOn(t));
+                TrackerRow(new Rect(panel.x + 4, panel.y + TrackerHead + i * TrackerHeight, panel.width - 8, TrackerHeight - 2), t.x, t.y, TrackedOn(t));
             }
             if (Hit(panel)) { showSynergy = true; showStats = false; }
         }
@@ -617,31 +619,31 @@ namespace Cheonmyeongrok
             float dim = on ? 1 : .55f;
 
             // 문양: 오행은 색 바탕 한자, 삼합·방합은 신수 그림
-            var emblem = new Rect(r.x + 2, r.y + (r.height - 26) / 2, 26, 26);
+            var emblem = new Rect(r.x + 2, r.y + (r.height - 20) / 2, 20, 20);
             if (kind == 0)
             {
-                Fill(emblem, Color.Lerp(Color.Lerp(TileTones[index], Color.black, .1f), new Color(.15f, .16f, .18f), 1 - dim), 6);
-                Outline(emblem, new Color(1, 1, 1, .5f * dim), 1.2f, 6);
-                Label(emblem, "木火土金水"[index].ToString(), 14, new Color(1, 1, 1, .4f + .6f * dim), TextAnchor.MiddleCenter);
+                Fill(emblem, Color.Lerp(Color.Lerp(TileTones[index], Color.black, .1f), new Color(.15f, .16f, .18f), 1 - dim), 5);
+                Outline(emblem, new Color(1, 1, 1, .5f * dim), 1.2f, 5);
+                Label(emblem, "木火土金水"[index].ToString(), 11, new Color(1, 1, 1, .4f + .6f * dim), TextAnchor.MiddleCenter);
             }
             else
             {
-                Fill(emblem, new Color(tone.r, tone.g, tone.b, .25f * dim), 6);
-                Outline(emblem, new Color(tone.r, tone.g, tone.b, dim), 1.2f, 6);
+                Fill(emblem, new Color(tone.r, tone.g, tone.b, .25f * dim), 5);
+                Outline(emblem, new Color(tone.r, tone.g, tone.b, dim), 1.2f, 5);
                 int result = (kind == 2 ? 16 : 12) + index;
-                if (!DrawArt(Grow(emblem, -2), ArtPath(result, DivineTier), on ? Color.white : new Color(.6f, .6f, .62f, .8f)))
-                    Label(emblem, Name(result).Substring(0, 1), 12, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                if (!DrawArt(Grow(emblem, -1), ArtPath(result, DivineTier), on ? Color.white : new Color(.6f, .6f, .62f, .8f)))
+                    Label(emblem, Name(result).Substring(0, 1), 10, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
             // 위: 이름(왼쪽) · 효과(오른쪽, 단계마다 숫자, 켜진 단계 금색)
-            float tx = emblem.xMax + 7, rx = r.xMax - 4;
-            text.fontSize = 12; text.fontStyle = FontStyle.Bold;
-            float nameW = Mathf.Min(text.CalcSize(new GUIContent(name)).x + 4, 72);
-            Label(new Rect(tx, r.y + 1, nameW, 16), name, FitSize(name, 12, nameW, FontStyle.Bold), on ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
-            SynergyEffect(new Rect(tx + nameW + 4, r.y + 1, rx - tx - nameW - 4, 16), effect, values, kinds, 11, TextAnchor.MiddleRight);
+            float tx = emblem.xMax + 5, rx = r.xMax - 2;
+            text.fontSize = 11; text.fontStyle = FontStyle.Bold;
+            float nameW = Mathf.Min(text.CalcSize(new GUIContent(name)).x + 3, 46);
+            Label(new Rect(tx, r.y, nameW, 14), name, FitSize(name, 11, nameW, FontStyle.Bold), on ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            SynergyEffect(new Rect(tx + nameW + 3, r.y, rx - tx - nameW - 3, 14), effect, values, kinds, 10, TextAnchor.MiddleRight);
             // 아래: 켜지는 종 수마다 묶은 칸 막대 + 오른쪽 모은 수/전체
-            const float countW = 30;
-            SynergyBlocks(new Rect(tx + 1, r.y + 22, rx - tx - countW - 6, 7), kinds, total, values, tone, !on);
-            Label(new Rect(rx - countW, r.y + 17, countW, 16), $"{kinds}/{total}", 12, full ? Gold : on ? Cream : Muted, TextAnchor.MiddleRight, FontStyle.Bold);
+            const float countW = 24;
+            SynergyBlocks(new Rect(tx + 1, r.y + 18, rx - tx - countW - 5, 6), kinds, total, values, tone, !on);
+            Label(new Rect(rx - countW, r.y + 14, countW, 14), $"{kinds}/{total}", 10, full ? Gold : on ? Cream : Muted, TextAnchor.MiddleRight, FontStyle.Bold);
         }
 
         // ── 업적(2026-12-15 사용자 요청): 왼쪽 위 트로피 버튼(도감 오른쪽) → 업적 칸(1열, 위아래로 끌거나 휠로 넘김).

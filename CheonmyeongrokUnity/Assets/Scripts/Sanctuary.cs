@@ -2481,21 +2481,21 @@ namespace Cheonmyeongrok
                 // 리롤 비용 표: 소환 버튼 바로 위. 무료가 남으면 "↻ 무료 n", 다 쓰면 다음 리롤 정수 "↻ ◆ n"(모자라면 빨강).
                 int freeLeft = run.FreeRollsLeft(data), cost = run.RollCost(data);
                 // 2026-12-15 사용자 요청: 위에 "리롤 비용", 아래에 "무료 n회"(한글) 또는 정수 아이콘 + 숫자(모자라면 빨강)
-                // 2026-12-15 사용자 요청: 칸 크기 약 60%(106×52 → 64×32), 글자도 함께 줄임
-                var tag = new Rect(r.center.x - 32, r.y - 38, 64, 32);
+                // 2026-12-15 사용자 요청: 106×52 → 64×32(너무 작아 안 보임) → 84×42(처음의 약 80%)
+                var tag = new Rect(r.center.x - 42, r.y - 48, 84, 42);
                 bool paid = freeLeft == 0, poor = paid && run.essence < cost;
-                Fill(tag, new Color(.04f, .06f, .09f, .9f), 7);
-                Outline(tag, paid ? (poor ? Warn : Gold) : new Color(1, 1, 1, .18f), paid ? 1.5f : 1, 7);
-                Label(new Rect(tag.x, tag.y + 1, tag.width, 13), "리롤 비용", 9, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Fill(tag, new Color(.04f, .06f, .09f, .9f), 8);
+                Outline(tag, paid ? (poor ? Warn : Gold) : new Color(1, 1, 1, .18f), paid ? 1.5f : 1, 8);
+                Label(new Rect(tag.x, tag.y + 2, tag.width, 15), "리롤 비용", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 if (paid)
                 {
                     string rollPrice = cost.ToString();
-                    text.fontSize = 13; text.fontStyle = FontStyle.Bold;
-                    float tw = text.CalcSize(new GUIContent(rollPrice)).x, left = tag.center.x - (10 + 4 + tw) / 2;
-                    EssenceIcon(new Vector2(left + 5, tag.y + 22), 5);
-                    Label(new Rect(left + 14, tag.y + 14, tw + 6, 16), rollPrice, 13, poor ? Warn : Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    text.fontSize = 17; text.fontStyle = FontStyle.Bold;
+                    float tw = text.CalcSize(new GUIContent(rollPrice)).x, left = tag.center.x - (14 + 5 + tw) / 2;
+                    EssenceIcon(new Vector2(left + 7, tag.y + 29), 7);
+                    Label(new Rect(left + 19, tag.y + 18, tw + 6, 22), rollPrice, 17, poor ? Warn : Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
                 }
-                else Label(new Rect(tag.x, tag.y + 14, tag.width, 16), $"무료 {freeLeft}회", 11, new Color32(142, 224, 122, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
+                else Label(new Rect(tag.x, tag.y + 18, tag.width, 22), $"무료 {freeLeft}회", 14, new Color32(142, 224, 122, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
                 // 소환 버튼: 안에 이번 소환 금전 비용(라운드 안에서 한 번마다 오름). 모자라면 어둡게, 비용은 빨강.
                 bool can = run.CanSummon(data), on = GUI.enabled;
                 int price = run.SummonCost(data);
