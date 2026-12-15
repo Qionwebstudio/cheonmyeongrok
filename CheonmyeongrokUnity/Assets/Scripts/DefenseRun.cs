@@ -375,7 +375,7 @@ namespace Cheonmyeongrok
         public int FreeRolls(DefenseData data) => data.rerolls + (Has(Fortune.LeapMonth) ? 1 : 0);
         public bool FreeRoll(DefenseData data) => rolls < FreeRolls(data);
         public int FreeRollsLeft(DefenseData data) => Math.Max(0, FreeRolls(data) - rolls);
-        // 다음 리롤 정수 비용(2026-12-15 사용자 요청): 무료를 다 쓴 뒤 rerollEssence부터 한 번마다 rerollEssenceStep씩 늘어난다(라운드마다 처음부터).
+        // 다음 리롤 정수 비용(2026-12-15 사용자 요청): 무료를 다 쓴 뒤 rerollEssence부터 한 번마다 rerollEssenceStep씩 늘어난다(라운드 시작·소환하면 처음부터).
         public int RollCost(DefenseData data) => FreeRoll(data) ? 0 : data.rerollEssence + (rolls - FreeRolls(data)) * data.rerollEssenceStep;
         // 명식 단계와 정비 단계는 하나처럼 쓴다(2026-12-15): 소환 뒤에도 새 명식으로 리롤·전환·다시 소환(금전)할 수 있다.
         public bool CanRoll(DefenseData data) => Editable && !FortunePending && essence >= RollCost(data);
@@ -561,6 +561,8 @@ namespace Cheonmyeongrok
             }
             CheckAchievements(data);
             hand = Deal(draw);
+            // 새 명식은 무료 리롤과 리롤 비용을 처음부터 다시 센다(2026-12-15 사용자 결정).
+            rolls = 0;
             phase = Phase.Arrange;
         }
 
