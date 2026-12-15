@@ -5,7 +5,8 @@ using static Cheonmyeongrok.DefenseRun;
 
 namespace Cheonmyeongrok
 {
-    public sealed class Sanctuary : MonoBehaviour
+    // 화면 코드는 두 파일로 나눈다: 전장·명식판(이 파일), 시작 화면·일시정지·시너지 현황(SanctuaryHome.cs).
+    public sealed partial class Sanctuary : MonoBehaviour
     {
         const string SaveKey = "Cheonmyeongrok.Unity.Defense.v2";
         // 오른쪽 열 디자인: 동굴 테마(전장과 맞춤) / 기본 테마(예전). 화면 위 버튼으로 바꾸며 선택은 저장된다.
@@ -75,9 +76,12 @@ namespace Cheonmyeongrok
         void Awake()
         {
             data = JsonUtility.FromJson<DefenseData>(Resources.Load<TextAsset>("DefenseData").text);
-            run = LoadRun(SaveKey);
             caveTheme = PlayerPrefs.GetInt(ThemeKey, 1) == 1;
             Application.targetFrameRate = 60;
+            // 처음이면 생년월일 입력부터, 아니면 홈 화면(판은 홈에서 고를 때 읽는다)
+            profile = LoadProfile();
+            if (profile == null) view = View.Birth;
+            else EnterHome(false);
         }
 
         // 저장 칸(원정 SaveKey / 연습 PracticeKey)에서 판을 읽는다. 없거나 깨졌으면 새 판.
@@ -89,12 +93,15 @@ namespace Cheonmyeongrok
                 try { loaded = JsonUtility.FromJson<DefenseRun>(PlayerPrefs.GetString(key)); }
                 catch (System.ArgumentException) { loaded = null; }
             }
+            bool fresh = false;
             if (loaded?.hand == null || loaded.hand.Length != 4 || loaded.beasts == null || loaded.wards == null || loaded.wards.Length != 2)
-                loaded = New(data, Draw);
+            { loaded = New(data, Draw); fresh = true; }
             loaded.EnsurePlaced(data, Draw);
             // 예전 저장의 사신·계절 동물 등급(0–3)을 3단계 범위로 맞춘다.
             loaded.Migrate(data);
             loaded.practice = key == PracticeKey;
+            // 새 원정은 내 띠 동물 새끼 1마리와 시작한다(연습 판은 빈손).
+            if (fresh && key == SaveKey && profile != null) loaded.Gift(profile.Animal, data, Draw);
             return loaded;
         }
 
@@ -121,7 +128,8 @@ namespace Cheonmyeongrok
 
         void Update()
         {
-            if (run.phase == Phase.Clear && !codex && !confirmReset)
+            if (run == null || view != View.Game) return;
+            if (run.phase == Phase.Clear && !codex && !confirmReset && !paused)
             {
                 if (clearedAt < 0) clearedAt = Time.unscaledTime;
                 else if (Time.unscaledTime - clearedAt >= ClearPause) { run.Advance(data, Draw); Save(); clearedAt = -1; }
@@ -144,7 +152,7 @@ namespace Cheonmyeongrok
 
         void Save()
         {
-            if (run == null) return;
+            if (run == null || view != View.Game) return;
             PlayerPrefs.SetString(practicing ? PracticeKey : SaveKey, JsonUtility.ToJson(run));
             PlayerPrefs.Save();
         }
@@ -153,7 +161,6 @@ namespace Cheonmyeongrok
 
         void OnGUI()
         {
-            if (run == null) return;
             if (text == null)
             {
                 var font = Resources.Load<Font>("Cheonmyeongrok");
@@ -164,26 +171,33 @@ namespace Cheonmyeongrok
             var shake = ShakeOffset() * scale;
             GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - Width * scale) / 2 + shake.x, (Screen.height - Height * scale) / 2 + shake.y),
                 Quaternion.identity, new Vector3(scale, scale, 1));
+            // 시작 화면(생년월일·내 명식·홈)
+            if (view != View.Game || run == null) { DrawFront(); return; }
             // 대운을 고르는 동안에는 대운 화면만 입력을 받는다(다른 버튼보다 먼저 이벤트를 가져간다).
             if (run.FortunePending) FortuneInput();
             else fortuneAt = -1;
             Block(new Rect(0, 0, Width, Height), Ink);
             bool enabled = GUI.enabled;
-            GUI.enabled = enabled && !codex && !confirmReset;
+            GUI.enabled = enabled && !codex && !confirmReset && !paused;
             // 전장이 화면 전체를 쓰고, 명식판은 화면 가운데 아래에 겹쳐 놓는다.
             // 업그레이드·현상금·영물 합성·오행 편성은 명식판 옆 버튼으로 열고 닫는다.
             DrawField(new Rect(0, 0, Width, Height));
             DrawNotice();
             DrawBoard(new Rect(BoardRect.x, BoardRect.y, BoardRect.width, 0));
             DrawDock();
-            GUI.enabled = enabled;
+            GUI.enabled = enabled && !paused;
             if (TopButton(TopRects[0], practicing ? "연습 초기화" : "새 원정")) { confirmReset = !confirmReset; codex = false; }
             if (TopButton(TopRects[1], practicing ? "원정으로" : "연습")) TogglePractice();
+            // 일시정지(ㅣㅣ): 누르면 가운데 창(계속하기·나가기). 대운을 고르는 동안에는 숨긴다.
+            if (!run.FortunePending && PauseButton(PauseRect)) { paused = true; confirmQuit = false; codex = false; confirmReset = false; }
             // 연습 칸은 정비 때만(전투 중에는 몬스터가 오는 오른쪽을 가리지 않게 숨긴다)
             if (practicing && run.Editable && !run.FortunePending) DrawPractice();
+            GUI.enabled = enabled;
             if (codex) DrawCodex();
             if (confirmReset) DrawReset();
             if (run.FortunePending) DrawFortune();
+            // 맨 마지막: 나가기를 고르면 run이 바뀌거나 비므로 뒤에 그리는 것이 없어야 한다.
+            if (paused) DrawPauseMenu();
         }
 
 
@@ -243,10 +257,11 @@ namespace Cheonmyeongrok
             }
             y += dv + 10;
             // 재화·비우기
-            float bw = (w - 2 * 6) / 3;
-            if (PracticeButton(new Rect(x, y, bw, 36), "◆ 정수 +10")) { run.PracticeGive(10, 0); Save(); }
-            if (PracticeButton(new Rect(x + bw + 6, y, bw, 36), "▲ 소울 +100")) { run.PracticeGive(0, 100); Save(); }
-            if (PracticeButton(new Rect(x + (bw + 6) * 2, y, bw, 36), "필드 비우기")) { run.PracticeClear(); selected = -1; Save(); }
+            float bw = (w - 3 * 6) / 4;
+            if (PracticeButton(new Rect(x, y, bw, 36), "◆ +10")) { run.PracticeGive(10, 0); Save(); }
+            if (PracticeButton(new Rect(x + bw + 6, y, bw, 36), "▲ +100")) { run.PracticeGive(0, 100); Save(); }
+            if (PracticeButton(new Rect(x + (bw + 6) * 2, y, bw, 36), "◎ +500")) { run.PracticeGold(500); Save(); }
+            if (PracticeButton(new Rect(x + (bw + 6) * 3, y, bw, 36), "비우기")) { run.PracticeClear(); selected = -1; Save(); }
             GUI.enabled = on;
         }
 
@@ -446,7 +461,7 @@ namespace Cheonmyeongrok
         static readonly Rect BoardRect = new Rect((Width - BoardScreenWidth) / 2, Height - 8 - BoardScreenWidth * 508 / 1130,
             BoardScreenWidth, BoardScreenWidth * 508 / 1130);
         // 오른쪽 위: 새 원정(도감은 왼쪽 위 아이콘, 디자인 전환 버튼은 없앴다)
-        static readonly Rect[] TopRects = { new Rect(Width - 328, 8, 88, 40), new Rect(Width - 424, 8, 88, 40) };
+        static readonly Rect[] TopRects = { new Rect(Width - 290, 8, 88, 40), new Rect(Width - 386, 8, 88, 40) };
 
         // 명식판 왼쪽 아이콘 버튼(좌우로 나란히, 아래쪽 맞춤): 업그레이드(굵은 위 화살표), 현상금 보스(해골과 엇갈린 뼈).
         // 누르면 명식판 위로 칸이 열린다(한 번에 하나). 쓸 수 있는 것이 있으면 금색 점.
@@ -577,7 +592,7 @@ namespace Cheonmyeongrok
         // 명식판·버튼·열린 칸·위쪽 버튼 위에서는 전장의 동물을 집지 않는다.
         bool OverInterface(Vector2 screen)
         {
-            if (BoardRect.Contains(screen) || SideCircle.Contains(screen) || PauseCircle.Contains(screen) || SpeedCircle.Contains(screen)) return true;
+            if (BoardRect.Contains(screen) || SideCircle.Contains(screen) || PauseRect.Contains(screen) || SpeedCircle.Contains(screen)) return true;
             if (practicing && run.Editable && PracticeRect.Contains(screen)) return true;
             foreach (var r in TopRects) if (r.Contains(screen)) return true;
             if (DockButton(Dock.Upgrade).Contains(screen) || DockButton(Dock.Bounty).Contains(screen)) return true;
@@ -663,8 +678,8 @@ namespace Cheonmyeongrok
 
         // ── 조합 시너지(2026-12-15 사용자 결정): 전투 통계 버튼 바로 왼쪽 아이콘(오행 다섯 점)으로 여닫는다. 전투 통계 창과는 한 번에 하나만 열린다.
         //    한 줄에 [이름 | 효과 | 칸 막대 모은/전체]. 효과가 켜진 줄은 바탕이 금빛(2026-12-15 사용자 요청으로 두 줄 → 한 줄, 창 높이 약 2/3).
-        //    오행(새끼부터 셈): 다섯 줄 모두, 칸 = 그 오행 종 수, 모은 종 수만큼 채움.
-        //    삼합·방합(성체부터 셈): 성체 이상이 하나라도 있는 조합만, 칸 = 구성 동물(있으면 밝게). ──
+        //    오행(왕부터 셈): 다섯 줄 모두, 칸 = 그 오행 종 수, 모은 종 수만큼 채움.
+        //    삼합·방합(영수부터 셈): 영수가 하나라도 있는 조합만, 칸 = 구성 동물(있으면 밝게). ──
         readonly int[] synergyKinds = new int[5], trioKinds = new int[4], seasonKinds = new int[4];
         int trioRows, seasonRows;
         bool showSynergy;
@@ -676,6 +691,17 @@ namespace Cheonmyeongrok
 
         Rect SynergyRect(Rect area)
         {
+            SynergyCounts();
+            var button = SynergyButton(area);
+            float h = SynergyTop + (SynergyHeader + 5 * SynergyRow)
+                      + (4 + SynergyHeader + (trioRows > 0 ? trioRows * SynergyRow : SynergyEmpty))
+                      + (4 + SynergyHeader + (seasonRows > 0 ? seasonRows * SynergyRow : SynergyEmpty)) + 8;
+            return new Rect(button.xMax - SynergyWidth, area.y + 56, SynergyWidth, h);
+        }
+
+        // 오행·삼합·방합 종 수를 센다(시너지 표와 오른쪽 현황이 함께 쓴다).
+        void SynergyCounts()
+        {
             for (int e = 0; e < 5; e++) synergyKinds[e] = run.Kinds(e, data);
             trioRows = seasonRows = 0;
             for (int g = 0; g < 4; g++)
@@ -685,11 +711,6 @@ namespace Cheonmyeongrok
                 if (trioKinds[g] > 0) trioRows++;
                 if (seasonKinds[g] > 0) seasonRows++;
             }
-            var button = SynergyButton(area);
-            float h = SynergyTop + (SynergyHeader + 5 * SynergyRow)
-                      + (4 + SynergyHeader + (trioRows > 0 ? trioRows * SynergyRow : SynergyEmpty))
-                      + (4 + SynergyHeader + (seasonRows > 0 ? seasonRows * SynergyRow : SynergyEmpty)) + 8;
-            return new Rect(button.xMax - SynergyWidth, area.y + 56, SynergyWidth, h);
         }
 
         static string SynergyKindName(string kind) => kind switch
@@ -764,7 +785,7 @@ namespace Cheonmyeongrok
             Label(new Rect(x + w - countW, y, countW, SynergyRow), $"{filled}/{total}", 12, filled >= total ? Gold : Paper, TextAnchor.MiddleRight, FontStyle.Bold);
         }
 
-        // 삼합·방합 한 줄(2026-12-15 사용자 요청으로 한자 대신 그림): 그 조합의 신수 그림 | 효과 | 구성 동물 그림 3칸(성체 이상이 있으면 밝게) 모은/3
+        // 삼합·방합 한 줄(2026-12-15 사용자 요청으로 한자 대신 그림): 그 조합의 신수 그림 | 효과 | 구성 동물 그림 3칸(영수가 있으면 밝게) 모은/3
         void GroupRow(float x, float y, float w, int[] group, int result, int kinds, bool season)
         {
             int[] values = season ? data.seasonSynergy : data.trioSynergy;
@@ -785,7 +806,7 @@ namespace Cheonmyeongrok
                 Fill(slot, have ? new Color(tone.r, tone.g, tone.b, .35f) : new Color(0, 0, 0, .35f), 5);
                 Outline(slot, have ? tone : new Color(1, 1, 1, .12f), have ? 1.5f : 1, 5);
                 var art = new Rect(slot.x + 2, slot.y + 2, slot.width - 4, slot.height - 4);
-                if (!DrawArt(art, ArtPath(s, 1), have ? Color.white : new Color(.3f, .3f, .32f, .7f)))
+                if (!DrawArt(art, ArtPath(s, GroupSynergyTier), have ? Color.white : new Color(.3f, .3f, .32f, .7f)))
                     Label(slot, Name(s).Substring(0, 1), 11, have ? Color.white : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
             Label(new Rect(x + w - countW, y, countW, SynergyRow), $"{kinds}/3", 12, kinds >= 3 ? Gold : Paper, TextAnchor.MiddleRight, FontStyle.Bold);
@@ -815,7 +836,7 @@ namespace Cheonmyeongrok
             Label(new Rect(r.x + 14, r.y + 4, r.width - 28, 24), "조합 시너지", 15, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
             float x = r.x + 14, w = r.width - 28, y = r.y + SynergyTop;
 
-            // 오행(새끼부터 셈): 같은 오행 서로 다른 종
+            // 오행(왕부터 셈): 같은 오행 서로 다른 종
             SynergyTitle(x, y, w, 0);
             y += SynergyHeader;
             for (int e = 0; e < 5; e++)
@@ -829,7 +850,7 @@ namespace Cheonmyeongrok
                 y += SynergyRow;
             }
 
-            // 삼합(성체부터 셈, 공격)·방합(성체부터 셈, 체력): 성체 이상이 하나라도 있는 조합만
+            // 삼합(영수부터 셈, 공격)·방합(영수부터 셈, 체력): 영수가 하나라도 있는 조합만
             for (int pass = 0; pass < 2; pass++)
             {
                 bool season = pass == 1;
@@ -841,7 +862,7 @@ namespace Cheonmyeongrok
                 int[] kinds = season ? seasonKinds : trioKinds;
                 if ((season ? seasonRows : trioRows) == 0)
                 {
-                    Label(new Rect(x, y, w, SynergyEmpty), "성체 없음", 11, Muted);
+                    Label(new Rect(x, y, w, SynergyEmpty), "영수 없음", 11, Muted);
                     y += SynergyEmpty;
                     continue;
                 }
@@ -919,6 +940,7 @@ namespace Cheonmyeongrok
             BossSparks(fx, divider, area);
             DrawHud(area);
             DrawElementWheel(area);
+            DrawSynergyTracker(area);
             DrawSkull(area);
             DrawSynergy(area);
             DrawStats(area);
@@ -968,8 +990,9 @@ namespace Cheonmyeongrok
             Fill(new Rect(a.x - 4, a.y - 4, 8, 8), TrioTone, 4);
             Fill(new Rect(b.x - 4, b.y - 4, 8, 8), SeasonTone, 4);
             Fill(new Rect(c.x - 4, c.y - 4, 8, 8), Tones[1], 4);
-            if (Hit(button)) showCombos = !showCombos;
+            if (Hit(button)) { showCombos = !showCombos; if (showCombos) showAchievements = false; }
             DrawCodexButton(area);
+            DrawAchievements(area);
             if (!showCombos) return;
 
             var panel = CombosPanel(area);
@@ -1019,7 +1042,7 @@ namespace Cheonmyeongrok
             y = panel.yMax - 50;
             Block(new Rect(x, y, w, 1), new Color(1, 1, 1, .12f));
             Label(new Rect(x, y + 4, w, 20), "소환 · 같은 동물 공명 1 새끼 · 2 성체 · 3 왕 · 4 영수", 11, Paper);
-            Label(new Rect(x, y + 24, w, 20), "시너지 · 오행 새끼부터 · 삼합 공격 · 방합 체력 성체부터", 11, Paper);
+            Label(new Rect(x, y + 24, w, 20), "시너지 · 오행 왕부터 · 삼합 공격 · 방합 체력 영수부터", 11, Paper);
         }
 
         static readonly string[] ComboTabs = { "삼합 · 사신", "방합 · 계절" };
@@ -1219,7 +1242,7 @@ namespace Cheonmyeongrok
         void DrawHud(Rect area)
         {
             float cx = area.center.x;
-            var bar = new Rect(cx - 300, area.y + 8, 600, 40);
+            var bar = new Rect(cx - 316, area.y + 8, 632, 40);
             Fill(bar, new Color(.06f, .08f, .12f, .92f), 10);
             Outline(bar, new Color(.92f, .79f, .51f, .35f), 1.5f, 10);
             int total = run.EncounterCount(data), toBoss = run.RoundsToBoss(data);
@@ -1228,10 +1251,11 @@ namespace Cheonmyeongrok
                 $"<color=#E8766A>♥</color> {run.gate}",
                 $"<color=#B9A7F2>◈</color> {run.soul}",
                 $"<color=#E9C982>◆</color> {run.essence}",
+                $"<color=#F5D76E>◎</color> {run.gold}",
                 $"<color=#B8C0C8>☠</color> {run.defeated}/{total}",
                 toBoss == 0 ? "<color=#E8766A>보스 라운드</color>" : $"보스까지 <color=#E9C982>{toBoss}</color>"
             };
-            float[] widths = { 100, 100, 100, 120, 180 };
+            float[] widths = { 88, 88, 88, 96, 112, 160 };
             float x = bar.x;
             for (int i = 0; i < cells.Length; i++)
             {
@@ -1391,6 +1415,7 @@ namespace Cheonmyeongrok
             return recipeStrip.Contains(mouse) || ascendButton.Contains(mouse) || beastCardRect.Contains(mouse) || StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
                 || CombosButton(area).Contains(screen) || showCombos && CombosPanel(area).Contains(screen)
                 || CodexButton(area).Contains(screen) || SynergyButton(area).Contains(screen) || showSynergy && SynergyRect(area).Contains(screen)
+                || AchievementsButton(area).Contains(screen) || showAchievements && AchievementsPanel(area).Contains(screen)
                 || WheelRect(area).Contains(screen) || OverInterface(screen);
         }
 
@@ -2316,7 +2341,8 @@ namespace Cheonmyeongrok
             float s = area.width / BoardWidth;
             Matrix4x4 screen = GUI.matrix;
             GUI.matrix = screen * Matrix4x4.TRS(area.position, Quaternion.identity, new Vector3(s, s, 1));
-            bool prepare = run.phase == Phase.Prepare;
+            // 명식·정비 단계 모두 명식을 고칠 수 있다(소환 뒤 새 명식으로 다시 소환, 2026-12-15).
+            bool prepare = run.Editable && !run.FortunePending;
             bool afford = run.CanRoll(data);
             bool on = GUI.enabled;
 
@@ -2405,14 +2431,13 @@ namespace Cheonmyeongrok
             return area.y + BoardHeight * s;
         }
 
-        // ── 명식판 오른쪽 동그란 버튼: 명식 단계에는 '소환', 전투 중에는 일시정지·배속 ──
+        // ── 명식판 오른쪽 동그란 버튼: 명식 단계에는 '소환', 전투 중에는 배속(일시정지는 오른쪽 위 ㅣㅣ 버튼) ──
         static Rect SideCircle => new Rect(BoardRect.xMax + 12, BoardRect.center.y - 39, 78, 78);
-        static Rect PauseCircle => new Rect(BoardRect.xMax + 21, BoardRect.y + 18, 60, 60);
         static Rect SpeedCircle => new Rect(BoardRect.xMax + 21, BoardRect.yMax - 78, 60, 60);
 
         void DrawBoardSide()
         {
-            if (run.phase == Phase.Prepare)
+            if (run.Editable)
             {
                 var r = SideCircle;
                 // 리롤 비용 표: 소환 버튼 바로 위. 무료가 남으면 "↻ 무료 n", 다 쓰면 다음 리롤 정수 "↻ ◆ n"(모자라면 빨강).
@@ -2423,13 +2448,19 @@ namespace Cheonmyeongrok
                 Outline(tag, paid ? (poor ? Warn : Gold) : new Color(1, 1, 1, .18f), paid ? 2 : 1, 10);
                 Label(tag, paid ? $"↻ <color=#{ColorUtility.ToHtmlStringRGB(poor ? Warn : Gold)}>◆ {cost}</color>" : $"↻ 무료 {freeLeft}",
                     paid ? 19 : 16, paid ? Paper : (Color)new Color32(142, 224, 122, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
-                bool over = Hover(r);
-                Fill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), new Color(.92f, .79f, .51f, over ? .35f : .18f), r.width / 2 + 4);
-                Fill(r, over ? new Color32(245, 219, 160, 255) : new Color32(228, 199, 135, 255), r.width / 2, Vertical);
+                // 소환 버튼: 안에 이번 소환 금전 비용(라운드 안에서 한 번마다 오름). 모자라면 어둡게, 비용은 빨강.
+                bool can = run.CanSummon(data), on = GUI.enabled;
+                int price = run.SummonCost(data);
+                bool over = Hover(r) && can;
+                Fill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), new Color(.92f, .79f, .51f, !can ? .06f : over ? .35f : .18f), r.width / 2 + 4);
+                Fill(r, !can ? new Color32(96, 90, 78, 255) : over ? new Color32(245, 219, 160, 255) : new Color32(228, 199, 135, 255), r.width / 2, Vertical);
                 Outline(r, new Color32(176, 140, 80, 255), 2, r.width / 2);
-                Label(new Rect(r.x, r.y + 12, r.width, 26), "✧", 20, new Color32(42, 33, 20, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
-                Label(new Rect(r.x, r.y + 36, r.width, 26), "소환", 18, new Color32(42, 33, 20, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
-                if (Hit(r))
+                Label(new Rect(r.x, r.y + 12, r.width, 26), "소환", 19, can ? new Color32(42, 33, 20, 255) : new Color32(40, 36, 30, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(r.x, r.y + 38, r.width, 24), $"◎ {price}", 16, can ? new Color32(110, 70, 20, 255) : (Color32)Warn, TextAnchor.MiddleCenter, FontStyle.Bold);
+                GUI.enabled = on && can;
+                bool pressed = Hit(r);
+                GUI.enabled = on;
+                if (pressed)
                 {
                     selected = -1; notice = "";
                     int firstId = run.nextId;
@@ -2442,7 +2473,6 @@ namespace Cheonmyeongrok
             }
             else if (run.phase == Phase.Fight)
             {
-                if (RoundButton(PauseCircle, paused ? "▶" : "❚❚", paused ? "재개" : "멈춤")) paused = !paused;
                 if (RoundButton(SpeedCircle, $"×{speed}", "배속")) speed = speed % MaxSpeed + 1;
             }
         }
@@ -2468,7 +2498,8 @@ namespace Cheonmyeongrok
 
         void DrawSkull(Rect area)
         {
-            if (run.phase != Phase.Arrange) return;
+            // 명식·정비 단계 모두(소환하지 않고도) 동물이 있으면 시작할 수 있다.
+            if (!run.Editable || run.FortunePending || run.beasts.Count == 0) return;
             var r = SkullRect(area);
             bool over = Hover(r);
             float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 3);
@@ -2710,7 +2741,9 @@ namespace Cheonmyeongrok
             if (Click(new Rect(left + 30, 376, 170, 44), "취소")) confirmReset = false;
             if (Click(new Rect(left + 220, 376, 170, 44), "새 원정 시작"))
             {
-                run = New(data, Draw); run.practice = practicing; paused = false; selected = dragging = -1; elapsed = 0; confirmReset = false; notice = ""; Save();
+                // 저장을 지우고 다시 읽으면 새 판(원정이면 띠 동물 새끼 선물까지)
+                PlayerPrefs.DeleteKey(practicing ? PracticeKey : SaveKey);
+                run = LoadRun(practicing ? PracticeKey : SaveKey); paused = false; selected = dragging = -1; elapsed = 0; confirmReset = false; notice = ""; Save();
             }
         }
 

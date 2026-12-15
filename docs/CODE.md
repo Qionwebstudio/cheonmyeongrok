@@ -16,9 +16,20 @@
 - `Beast`와 `Ally`는 전장 비율 좌표 `x, y`를 가진다. 소환 구간은 JSON의 `zoneLeft/zoneRight`, 이동 범위는 `moveLeft/moveRight`, 진영 세로 범위는 `laneTop/laneBottom`이다. 적·보스의 `lane` 2(`Center`)는 음양 구분선이다.
 - `Ally.strike·tx·ty`는 공격 연출(근거리 찌르기, 원거리 투사체)에만 쓴다.
 
-## `Assets/Scripts/Sanctuary.cs` (MonoBehaviour)
+## `Assets/Scripts/Saju.cs` (순수 C#)
+- `Profile`(생년월일·태어난 시 지지, PlayerPrefs `Cheonmyeongrok.Unity.Profile.v1`)과 `Saju`: 연·월·일·시주 계산(입춘·절입일은 평균 날짜로 근사, 1900-01-01 = 甲戌일), 오행 수, 일간 한 줄 정의, 띠와 어울리는 동물(삼합 둘 + 육합 하나).
+
+## `Assets/Scripts/SanctuaryHome.cs` (`Sanctuary`의 partial)
+- 화면 흐름(`View`): 처음이면 `Birth`(생년월일 −·+ 입력, 오른쪽에 명식 바로 세움) → `Reading`(내 명식 풀이) → `Home`(이어하기·새 원정·연습, 내 명식 카드, 십이지 새끼 행렬) → `Game`. `EnterGame`/`EnterHome`이 판을 읽고 비운다(홈에서는 `run == null`).
+- 새 원정은 저장을 지우고 `LoadRun`으로 새 판을 만들며, 새 판이면 띠 동물 새끼를 준다(`DefenseRun.Gift`).
+- 일시정지: 오른쪽 위 ㅣㅣ(`PauseRect`) → `DrawPauseMenu`(계속하기·나가기). 원정에서 나가기 = 포기(확인 뒤 저장 삭제), 연습은 저장하고 홈으로.
+- 업적(`DrawAchievements`·`AchievementRow`): 왼쪽 위 트로피 버튼(도감 오른쪽)과 업적 칸. 규칙은 `DefenseRun.CheckAchievements`(동물이 늘 때)·`Claim`(금전), 데이터는 `achievements`.
+- 금전 소환: `DefenseRun.SummonCost`(라운드 안에서 오름)·`CanSummon`, 소환하면 `hand`를 새로 받는다. `Advance`에서 라운드 수입·이자(`Interest`).
+- 조합 시너지 현황(`DrawSynergyTracker`): 효과가 켜진 오행·삼합·방합만 오른쪽 위에 세로로(최대 7줄). 누르면 시너지 표를 연다.
+
+## `Assets/Scripts/Sanctuary.cs` (MonoBehaviour, partial)
 - `Bootstrap()`(`RuntimeInitializeOnLoadMethod`)가 씬 로드 후 GameObject를 만든다. 씬에 오브젝트를 배치하지 않는다.
-- `Awake`: JSON을 로드하고 `PlayerPrefs`에서 런을 복원한다. 복원값이 비정상이면 새 런을 만든다.
+- `Awake`: JSON을 로드하고 내 명식을 읽어 생년월일 화면이나 홈 화면으로 간다. 판은 홈에서 고를 때 `LoadRun`으로 복원한다(비정상이면 새 판).
 - `Update`: `unscaledDeltaTime × 배속(1~3)`을 누적해 `data.tick`마다 `run.Tick`을 호출한다.
 - `OnGUI`: 16:9 가상 캔버스(`Width`×`Height` = 1422×800, 2026-12-14에 1360×800에서 바꿈). 전장이 화면 전체를 쓰고, 명식판(폭 400, `BoardRect`)을 화면 가운데 아래에 겹쳐 놓는다. 화면 제목 글씨는 없다.
   - 명식판(폭 460) 왼쪽 아이콘 버튼(`DrawDock`/`DockIcon`, `Dock`, 좌우로 나란히): 업그레이드(굵은 위 화살표 `UpArrow`), 현상금 보스(해골과 엇갈린 뼈 `SkullAndBones`). 누르면 아이콘 바로 위(명식판 왼쪽)에 칸이 열린다(`DockPanel`). 회전은 `GUIUtility.RotateAroundPivot` 대신 기존 행렬 안쪽에서 직접 한다(`Segment`, 배율이 있으면 RotateAroundPivot의 축이 어긋남). 현상금 보스를 지금 도전할 수 없으면 칸 대신 아이콘 위에 이유를 1초 보여 준다(`dockToast`).
@@ -26,7 +37,7 @@
   - 위쪽 아이콘 버튼(44×40): 왼쪽 위 조합표(삼각형)·도감(펼친 책, `DrawCodexButton`), 오른쪽 위 조합 시너지(오행 다섯 점, `DrawSynergy`)·전투 통계(막대). 시너지 창과 통계 창은 한 번에 하나만 열린다. 오른쪽 위 글자 버튼은 '새 원정'뿐(디자인 전환 버튼은 없앰, `caveTheme`은 저장값 유지).
   - `DrawNotice`: 명식판 바로 위 안내·기록 한 줄. 위쪽 오른쪽 버튼(`TopRects`): 새 원정·도감·디자인 전환.
   - `OverInterface`: 명식판·버튼·열린 칸 위에서는 전장 동물을 집지 않는다.
-  - 명식판은 기둥 칸까지만(1130×508). 오른쪽 동그란 버튼(`DrawBoardSide`): 명식 단계 '소환', 전투 중 멈춤·배속(`RoundButton`).
+  - 명식판은 기둥 칸까지만(1130×508). 오른쪽 동그란 버튼(`DrawBoardSide`): 명식 단계 '소환', 전투 중 배속(`RoundButton`). 일시정지는 오른쪽 위 ㅣㅣ.
   - 라운드 시작(`DrawSkull`): 정비 단계에 전장 오른쪽 구분선 높이에 원 안의 해골. 진영 마리 수 제한을 넘으면 눌러도 아무 일 없음. 방어 성공 뒤 1.5초면 `Update`가 자동으로 `Advance`.
   - 전장 왼쪽 위 조합표(`DrawCombos`), 오른쪽 아래 소환 오행 룰렛(`DrawElementWheel`: 지름 58, 칸 넓이 = 소환 비율, 구분선이 부드럽게 움직임, 칸 가운데 오행 한자, 누르면 % 목록).
   - `DrawHud`: 전장 위 정보줄(성문·소울·정수·처치·보스까지)과 라운드 띠(지난·이번·다음 라운드, 보스 라운드는 붉게), 단계·현상금 표시. 그룹 밖에서 그려 글씨가 선명하다.

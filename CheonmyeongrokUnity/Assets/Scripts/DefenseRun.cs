@@ -12,9 +12,9 @@ namespace Cheonmyeongrok
         public double[] tierAttack, tierHealth, specialAttack, specialHealth, laneTop, laneBottom;
         public int[] fodderXp, specialFodderXp;
         // ── 조합 시너지(2026-12-15 사용자 결정) ──
-        // 오행 시너지: 같은 오행의 서로 다른 종 수(십이지 새끼부터·사신·계절 동물)로 elementSynergy[오행].values[종 수]%. 그 오행 동물에게만.
+        // 오행 시너지: 같은 오행의 서로 다른 종 수(십이지 왕부터·사신·계절 동물)로 elementSynergy[오행].values[종 수]%. 그 오행 동물에게만.
         //   kind: health 체력·attack 공격·guard 방어(%p)·boss 보스 피해·speed 공격 속도. 목 체력, 화 공격, 토 방어, 금 보스 피해, 수 공격 속도.
-        // 삼합·방합 시너지: 그 조합 동물 중 성체 이상인 종 수로 trioSynergy[종 수]% 공격 / seasonSynergy[종 수]% 체력. 성체 이상 구성원에게만.
+        // 삼합·방합 시너지: 그 조합 동물 중 영수인 종 수로 trioSynergy[종 수]% 공격 / seasonSynergy[종 수]% 체력. 영수 구성원에게만.
         public SynergyRule[] elementSynergy;
         public int[] trioSynergy, seasonSynergy;
         [Serializable] public sealed class SynergyRule { public string kind; public int[] values; }
@@ -46,6 +46,14 @@ namespace Cheonmyeongrok
         public int rerollEssenceStep = 1;
         // 라운드 무리 마리 수: 첫 라운드 hordeFirst(+0~1)에서 마지막 라운드 hordeLast까지 고르게 늘어난다(2026-12-15 사용자 요청).
         public int hordeFirst = 1, hordeLast = 30;
+        // 초반 라운드 무리 난도 배율(2026-12-15 사용자 요청: 1라운드 적 1마리는 새끼 1마리보다 약하게).
+        // hordeEarly[k]는 k+1라운드 무리의 체력·공격 합에 곱한다. 배열 밖 라운드는 1.
+        public double[] hordeEarly;
+        // 금전(2026-12-15 사용자 결정): 명식판 소환 비용은 한 라운드 안에서 summonGold부터 한 번마다 summonGoldStep씩 오른다(100 → 150 → 200…, 라운드마다 처음부터).
+        // 판 시작 goldStart(첫 라운드 2번 소환 = 100 + 150). 다음 라운드마다 goldPerRound + 이자(남은 금전 interestStep마다 interestGold, 최대 interestMax).
+        // 라운드 수입·이자는 테스트값(금전을 모으는 의미). 업적 보상도 금전이다.
+        public int summonGold = 100, summonGoldStep = 50, goldStart = 250, goldPerRound = 100, interestStep = 100, interestGold = 10, interestMax = 50;
+        public Achievement[] achievements;
         public Growth basicGrowth, specialGrowth;
         public UpgradeRule upgrade;
         public Unit[] animals, divine, seasonal, spirits;
@@ -78,6 +86,8 @@ namespace Cheonmyeongrok
         [Serializable] public sealed class EnemyType { public string name; public int hp, attack, breach, soul; public double period, speed; }
         [Serializable] public sealed class EnemyTypes { public EnemyType wisp, imp, boar, warden, bounty; }
         [Serializable] public sealed class Quest { public string id, name; public int[] members; public bool elements; public int bonus, repair; }
+        // 업적(2026-12-15 사용자 요청): members 동물을 종마다 tier 등급으로 count마리씩 동시에 가지면 달성, 업적 칸에서 받으면 금전 gold.
+        [Serializable] public sealed class Achievement { public string id, name, goal; public int[] members; public int tier, count, gold; }
         // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
         // 놓쳤을 때 성문 피해 penalty. 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
         [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, cooldowns, penalty; }
@@ -140,6 +150,10 @@ namespace Cheonmyeongrok
         public int[] seen = new int[12], wards = new int[2], upgrades = new int[4], specialUpgrades = new int[1], elementUpgrades = new int[5];
         public double[] chill = new double[2];
         public List<string> claimed = new List<string>();
+        // 금전과 업적: achieved는 달성한 업적 id, rewarded는 보상을 받은 업적 id. goldVersion 0은 금전 이전 저장(Migrate에서 goldStart를 준다).
+        // summons: 이번 라운드에 금전으로 소환한 횟수(다음 소환 비용 계산, 라운드마다 0)
+        public int gold, goldVersion, summons;
+        public List<string> achieved = new List<string>(), rewarded = new List<string>();
         public List<string> log = new List<string>();
         public List<Beast> beasts = new List<Beast>();
         public List<Ally> allies = new List<Ally>();
@@ -199,7 +213,7 @@ namespace Cheonmyeongrok
         static int[] Deal(Func<int, int> draw) => Enumerable.Range(0, 4).Select(_ => draw(60)).ToArray();
 
         public static DefenseRun New(DefenseData data, Func<int, int> draw) =>
-            new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start, summoned = new int[5],
+            new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start, summoned = new int[5], gold = data.goldStart, goldVersion = 1,
                 bountyReady = Enumerable.Repeat(data.bounty.start, data.bounty.hp.Length).ToArray(), hordeSeed = draw(1000000), xpScale = XpScale };
 
         public double Level(DefenseData data) => 1 + (wave - 1) * 19.0 / Math.Max(1, data.waves - 1);
@@ -282,7 +296,9 @@ namespace Cheonmyeongrok
                 period += card.period; speed += card.speed; soulSum += card.soul; breachSum += card.breach; n++;
             }
             period /= n;
-            dps *= data.enemyAttack;
+            double early = data.hordeEarly != null && wave - 1 < data.hordeEarly.Length ? data.hordeEarly[wave - 1] : 1;
+            hp *= early;
+            dps *= data.enemyAttack * early;
             int size = HordeCount(data);
             int attack = Math.Max(1, Round(dps * period / size));
             hordeCard = new DefenseData.EnemyType
@@ -361,7 +377,8 @@ namespace Cheonmyeongrok
         public int FreeRollsLeft(DefenseData data) => Math.Max(0, FreeRolls(data) - rolls);
         // 다음 리롤 정수 비용(2026-12-15 사용자 요청): 무료를 다 쓴 뒤 rerollEssence부터 한 번마다 rerollEssenceStep씩 늘어난다(라운드마다 처음부터).
         public int RollCost(DefenseData data) => FreeRoll(data) ? 0 : data.rerollEssence + (rolls - FreeRolls(data)) * data.rerollEssenceStep;
-        public bool CanRoll(DefenseData data) => phase == Phase.Prepare && !FortunePending && essence >= RollCost(data);
+        // 명식 단계와 정비 단계는 하나처럼 쓴다(2026-12-15): 소환 뒤에도 새 명식으로 리롤·전환·다시 소환(금전)할 수 있다.
+        public bool CanRoll(DefenseData data) => Editable && !FortunePending && essence >= RollCost(data);
 
         // column -1이면 행 전체, Part.All은 기둥(또는 네 기둥) 전체. 천간·지지 리롤은 상대 글자의 음양에 맞는 후보에서 균등 추첨한다.
         public bool Roll(int column, Part part, DefenseData data, Func<int, int> draw)
@@ -386,7 +403,7 @@ namespace Cheonmyeongrok
         // 음양 전환(무료, 리롤 횟수에 세지 않음): 천간의 음양을 뒤집고 지지를 같은 오행의 반대 음양으로 바꾼다.
         public bool Flip(int column)
         {
-            if (phase != Phase.Prepare || column < 0 || column >= hand.Length) return false;
+            if (!Editable || column < 0 || column >= hand.Length) return false;
             int stem = Stem(hand[column]) ^ 1, branch = OppositeBranch[Branch(hand[column])];
             for (int candidate = stem; candidate < 60; candidate += 10)
                 if (Branch(candidate) == branch) { hand[column] = candidate; return true; }
@@ -491,10 +508,18 @@ namespace Cheonmyeongrok
             return true;
         }
 
-        // ── 소환 ──
+        // ── 소환(2026-12-15 금전 소환): 비용 SummonCost(라운드 안에서 한 번마다 오름). 소환하면 새 명식을 받아 같은 라운드에 또 소환할 수 있다. ──
+        public int SummonCost(DefenseData data) => data.summonGold + summons * data.summonGoldStep;
+        public bool CanSummon(DefenseData data) => Editable && !FortunePending && gold >= SummonCost(data);
+
+        // 다음 라운드에 받을 이자(남은 금전 기준)
+        public int Interest(DefenseData data) => data.interestStep <= 0 ? 0 : Math.Min(data.interestMax, gold / data.interestStep * data.interestGold);
+
         public void Summon(DefenseData data, Func<int, int> draw)
         {
-            if (phase != Phase.Prepare || FortunePending) return;
+            if (!CanSummon(data)) return;
+            gold -= SummonCost(data);
+            summons++;
             log.Clear();
             void Add(int species, int tier, int lane)
             {
@@ -534,7 +559,36 @@ namespace Cheonmyeongrok
                 buff += quest.bonus;
                 gate = Math.Min(data.gateHp, gate + quest.repair);
             }
+            CheckAchievements(data);
+            hand = Deal(draw);
             phase = Phase.Arrange;
+        }
+
+        // ── 업적 ──
+        // 한 업적의 진행: 종마다 min(가진 수, count)를 더한 값 / 종 수 × count
+        public int AchievementProgress(DefenseData.Achievement a) =>
+            a.members.Sum(s => Math.Min(a.count, beasts.Count(b => b.species == s && b.tier == a.tier)));
+
+        public int AchievementHave(DefenseData.Achievement a, int species) => beasts.Count(b => b.species == species && b.tier == a.tier);
+
+        // 동물이 늘어날 때(소환·선물·귀순·연습 소환) 부른다. 한 번 달성하면 동물이 줄어도 달성으로 남는다.
+        public void CheckAchievements(DefenseData data)
+        {
+            if (data.achievements == null) return;
+            achieved ??= new List<string>();
+            foreach (var a in data.achievements)
+                if (!achieved.Contains(a.id) && AchievementProgress(a) >= a.members.Length * a.count) achieved.Add(a.id);
+        }
+
+        public bool CanClaim(DefenseData.Achievement a) => achieved != null && achieved.Contains(a.id) && (rewarded == null || !rewarded.Contains(a.id));
+
+        public bool Claim(DefenseData.Achievement a)
+        {
+            if (!CanClaim(a)) return false;
+            rewarded ??= new List<string>();
+            rewarded.Add(a.id);
+            gold += a.gold;
+            return true;
         }
 
         // 진영의 소환 구간(왼쪽 약 1/3) 안에서 무작위 위치를 정한다.
@@ -743,6 +797,10 @@ namespace Cheonmyeongrok
                 }
                 xpScale = XpScale;
             }
+            // 금전 이전 저장: 시작 금전을 준다. 업적 목록이 없으면 만든다.
+            if (goldVersion == 0) { gold = Math.Max(gold, data.goldStart); goldVersion = 1; }
+            achieved ??= new List<string>();
+            rewarded ??= new List<string>();
             if (upgrades == null || upgrades.Length != 4) upgrades = new int[4];
             // 신수 업그레이드는 한 칸으로 합쳤다. 예전 1–3단계 칸 중 가장 많이 한 횟수를 이어 받는다.
             if (specialUpgrades == null || specialUpgrades.Length != 1)
@@ -927,18 +985,21 @@ namespace Cheonmyeongrok
         // 오행 시너지에 드는 종: 십이지(0–11)·사신(12–15)·계절 동물(16–19). 영물(20–)은 빠진다.
         public const int SynergySpecies = 20;
 
-        // 같은 오행의 서로 다른 종 수(새끼부터 셈, 사신·계절 동물 포함 — 2026-12-15 사용자 요청)
-        public int Kinds(int element, DefenseData data) => beasts.Where(b => b.species < SynergySpecies && data.ElementOf(b.species) == element)
+        // 시너지에 드는 최소 등급(2026-12-15 사용자 결정): 오행은 왕부터(사신·계절 동물은 내부 등급 2라 포함), 삼합·방합은 영수부터.
+        public const int ElementSynergyTier = 2, GroupSynergyTier = 3;
+
+        // 같은 오행의 서로 다른 종 수(왕부터 셈, 사신·계절 동물 포함)
+        public int Kinds(int element, DefenseData data) => beasts.Where(b => b.species < SynergySpecies && b.tier >= ElementSynergyTier && data.ElementOf(b.species) == element)
             .Select(b => b.species).Distinct().Count();
 
         // 그 오행의 종 수(모을 수 있는 최대): 목·화·금·수는 십이지 2 + 사신 1 + 계절 1 = 4, 토는 십이지 4
         public static int KindsTotal(int element, DefenseData data) => Enumerable.Range(0, SynergySpecies).Count(s => data.ElementOf(s) == element);
 
-        // 삼합·방합 한 조합에서 성체 이상으로 필드에 있는 종 수(0~3)
-        public int GroupKinds(int[] group) => beasts.Where(b => b.tier >= 1 && Array.IndexOf(group, b.species) >= 0)
+        // 삼합·방합 한 조합에서 영수로 필드에 있는 종 수(0~3)
+        public int GroupKinds(int[] group) => beasts.Where(b => b.tier >= GroupSynergyTier && Array.IndexOf(group, b.species) >= 0)
             .Select(b => b.species).Distinct().Count();
 
-        public bool GroupHas(int[] group, int species) => Array.IndexOf(group, species) >= 0 && beasts.Any(b => b.tier >= 1 && b.species == species);
+        public bool GroupHas(int[] group, int species) => Array.IndexOf(group, species) >= 0 && beasts.Any(b => b.tier >= GroupSynergyTier && b.species == species);
 
         static int Step(int[] values, int kinds) => values == null || values.Length == 0 ? 0 : values[Math.Min(kinds, values.Length - 1)];
 
@@ -954,11 +1015,11 @@ namespace Cheonmyeongrok
         public static int[] SeasonOf(int species) => species < 12 ? Seasons.First(t => Array.IndexOf(t, species) >= 0) : null;
 
         // 한 동물이 받는 조합 시너지 합(%): 공격·체력·방어(%p)·공격 속도·보스 피해.
-        // 오행 시너지는 십이지·사신·계절 동물이 받고, 삼합·방합 시너지는 성체 이상 십이지만 받는다.
+        // 오행 시너지는 왕 이상 십이지·사신·계절 동물이 받고, 삼합·방합 시너지는 영수만 받는다.
         public void Synergy(int species, int tier, DefenseData data, out int attack, out int health, out int guard, out int speed, out int boss)
         {
             attack = health = guard = speed = boss = 0;
-            if (species >= SynergySpecies) return;
+            if (species >= SynergySpecies || tier < ElementSynergyTier) return;
             int element = data.ElementOf(species);
             int value = ElementSynergyValue(element, Kinds(element, data), data);
             switch (ElementSynergyKind(element, data))
@@ -969,12 +1030,13 @@ namespace Cheonmyeongrok
                 case "speed": speed += value; break;
                 case "boss": boss += value; break;
             }
-            if (species >= 12 || tier < 1) return;   // 삼합·방합은 십이지 성체부터
+            if (species >= 12 || tier < GroupSynergyTier) return;   // 삼합·방합은 십이지 영수부터
             attack += GroupSynergyValue(false, GroupKinds(TrioOf(species)), data);
             health += GroupSynergyValue(true, GroupKinds(SeasonOf(species)), data);
         }
 
-        public bool CanFight(DefenseData data) => phase == Phase.Arrange && beasts.Count > 0 &&
+        // 소환하지 않고(금전이 모자라도) 가진 동물로 바로 싸울 수 있다.
+        public bool CanFight(DefenseData data) => Editable && !FortunePending && beasts.Count > 0 &&
             LaneCount(0) <= data.laneLimit && LaneCount(1) <= data.laneLimit;
 
         // ── 전투 ──
@@ -1373,10 +1435,23 @@ namespace Cheonmyeongrok
             beasts.Add(beast);
             if (species < 12) seen[species] = 1;
             if (phase == Phase.Prepare) phase = Phase.Arrange;
+            CheckAchievements(data);
             return true;
         }
 
         public void PracticeClear() { if (practice && Editable) beasts.Clear(); }
+
+        // 띠 동물 선물(2026-12-15 사용자 요청): 새 원정을 시작할 때 내 고유 명식의 띠(연주 지지) 동물 새끼 1마리를 받는다.
+        public void Gift(int species, DefenseData data, Func<int, int> draw)
+        {
+            if (species < 0 || species >= 12) return;
+            var cub = new Beast { id = nextId++, species = species, tier = 0, lane = species % 2, level = GrowthOf(species, data).stageStart[0] };
+            Place(cub, data, draw);
+            beasts.Add(cub);
+            seen[species] = 1;
+            summoned[data.ElementOf(species)]++;
+            CheckAchievements(data);
+        }
 
         public void PracticeGive(int essenceGain, int soulGain)
         {
@@ -1384,6 +1459,8 @@ namespace Cheonmyeongrok
             essence += essenceGain;
             soul += soulGain;
         }
+
+        public void PracticeGold(int amount) { if (practice) gold += amount; }
 
         // 라운드 바꾸기(적 무리 동물·난도가 그 라운드 것으로 바뀐다)
         public void PracticeWave(int delta, DefenseData data)
@@ -1407,6 +1484,12 @@ namespace Cheonmyeongrok
                 log.Add("귀순 · 새끼 1마리 합류");
             }
             if (Has(Fortune.Patron)) gate += 3;
+            // 금전: 라운드 수입 + 이자(남은 금전 기준), 소환 비용은 처음부터
+            int interest = Interest(data);
+            gold += data.goldPerRound + interest;
+            log.Add($"금전 +{data.goldPerRound}" + (interest > 0 ? $" · 이자 +{interest}" : ""));
+            summons = 0;
+            CheckAchievements(data);
             wave++;
             phase = Phase.Prepare;
             hand = Deal(draw);

@@ -7,6 +7,17 @@
   "rerollEssenceStep": 1,
   "hordeFirst": 1,
   "hordeLast": 30,
+  "hordeEarly": [0.4, 0.7, 0.85],
+  "summonGold": 100,
+  "summonGoldStep": 50,
+  "goldStart": 250,
+  "goldPerRound": 100,
+  "interestStep": 100,
+  "interestGold": 10,
+  "interestMax": 50,
+  "achievements": [
+    {"id": "earth-cubs", "name": "토의 새싹", "goal": "토 새끼 종류별 2마리", "members": [1, 4, 7, 10], "tier": 0, "count": 2, "gold": 300}
+  ],
   "laneLimit": 8,
   "fuseEssence": 2,
   "ascendEssence": 5,
