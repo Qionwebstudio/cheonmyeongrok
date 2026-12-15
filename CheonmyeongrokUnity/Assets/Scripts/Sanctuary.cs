@@ -737,7 +737,9 @@ namespace Cheonmyeongrok
 
         // 효과 글자(글자 바로 옆, 2026-12-15 사용자 요청): 채우면 받는 효과를 단계마다 "체력 +12%", 토처럼 여러 단계면 "방어 +6/10/15%".
         // 지금 켜진 단계 숫자만 금색, 나머지는 회색.
-        void SynergyEffect(Rect r, string kind, int[] values, int kinds)
+        void SynergyEffect(Rect r, string kind, int[] values, int kinds) => SynergyEffect(r, kind, values, kinds, 12, TextAnchor.MiddleLeft);
+
+        void SynergyEffect(Rect r, string kind, int[] values, int kinds, int size, TextAnchor anchor)
         {
             if (values == null || values.Length == 0) return;
             int now = values[Mathf.Min(kinds, values.Length - 1)];
@@ -749,8 +751,37 @@ namespace Cheonmyeongrok
                 steps += (steps == "" ? "" : "/") + (on ? $"<color=#E9C982>{values[k]}</color>" : $"<color=#8A8F98>{values[k]}</color>");
             }
             string text = $"{kind} +{steps}%";
-            Label(r, text, FitSize(text, 12, r.width, FontStyle.Bold), now > 0 ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(r, text, FitSize(text, size, r.width, FontStyle.Bold), now > 0 ? Paper : Muted, anchor, FontStyle.Bold);
         }
+
+        // 단계 묶음 막대(2026-12-15 사용자 요청: 몇 종을 모아야 켜지는지 한눈에): 칸을 효과가 켜지는 종 수(2·4, 삼합·방합은 2·3)마다 묶어
+        // 묶음 사이를 넓게 띄운다. 묶음을 다 채우면 그 단계가 켜진 것이라 금테를 두른다.
+        void SynergyBlocks(Rect bar, int filled, int total, int[] values, Color tone, bool dim)
+        {
+            const float gap = 2, blockGap = 7;
+            int stops = 0;
+            for (int k = 1; k < total; k++) if (SynergyStep(values, k)) stops++;
+            float seg = (bar.width - gap * (total - 1 - stops) - blockGap * stops) / total, sx = bar.x, blockX = bar.x;
+            for (int k = 0; k < total; k++)
+            {
+                var s = new Rect(sx, bar.y, seg, bar.height);
+                Fill(s, new Color(1, 1, 1, .12f), 2);
+                if (k < filled) Fill(s, dim ? new Color(tone.r, tone.g, tone.b, .6f) : tone, 2);
+                sx += seg;
+                // 이 칸까지 모으면 효과가 켜지거나 오르는 자리: 묶음을 닫는다.
+                if (SynergyStep(values, k + 1) || k == total - 1)
+                {
+                    var block = new Rect(blockX - 1.5f, bar.y - 1.5f, sx - blockX + 3, bar.height + 3);
+                    if (SynergyStep(values, k + 1))
+                        Outline(block, filled >= k + 1 ? Gold : new Color(1, 1, 1, .22f), filled >= k + 1 ? 1.5f : 1, 3);
+                    sx += blockGap; blockX = sx;
+                }
+                else sx += gap;
+            }
+        }
+
+        // kinds종을 모았을 때 효과가 새로 켜지거나 오르는지
+        static bool SynergyStep(int[] values, int kinds) => kinds >= 1 && SynergyNow(values, kinds) > SynergyNow(values, kinds - 1);
 
         static int SynergyNow(int[] values, int kinds) => values == null || values.Length == 0 ? 0 : values[Mathf.Min(kinds, values.Length - 1)];
 
@@ -788,17 +819,11 @@ namespace Cheonmyeongrok
             Label(new Rect(x + 24, y, w - 24, 22), kind == 0 ? "오행" : kind == 1 ? "삼합" : "방합", 15, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
         }
 
-        // 칸 막대(줄 오른쪽): total칸 중 filled칸을 tone으로 채운다(경험치 막대처럼). 오른쪽 끝에 "filled/total".
-        void SynergyBar(float x, float y, float w, int filled, int total, Color tone)
+        // 칸 막대(줄 오른쪽): total칸 중 filled칸을 tone으로 채운다(경험치 막대처럼, 켜지는 종 수마다 묶음). 오른쪽 끝에 "filled/total".
+        void SynergyBar(float x, float y, float w, int filled, int total, int[] values, Color tone)
         {
-            const float gap = 3, h = 10, countW = 30;
-            float seg = (w - countW - gap * (total - 1)) / total, by = y + (SynergyRow - h) / 2;
-            for (int k = 0; k < total; k++)
-            {
-                var s = new Rect(x + k * (seg + gap), by, seg, h);
-                Fill(s, new Color(1, 1, 1, .10f), 2);
-                if (k < filled) Fill(s, tone, 2);
-            }
+            const float h = 10, countW = 30;
+            SynergyBlocks(new Rect(x + 2, y + (SynergyRow - h) / 2, w - countW - 6, h), filled, total, values, tone, false);
             Label(new Rect(x + w - countW, y, countW, SynergyRow), $"{filled}/{total}", 12, filled >= total ? Gold : Paper, TextAnchor.MiddleRight, FontStyle.Bold);
         }
 
@@ -863,7 +888,7 @@ namespace Cheonmyeongrok
                 Fill(new Rect(x + 1, y + (SynergyRow - 11) / 2, 11, 11), Tones[e], 2);
                 Label(new Rect(x + 17, y, SynergyName - 17, SynergyRow), "목화토금수"[e].ToString(), 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
                 if (rule != null) SynergyEffect(new Rect(x + SynergyName, y, SynergyBarX - SynergyName - 6, SynergyRow), SynergyKindName(rule.kind), rule.values, synergyKinds[e]);
-                SynergyBar(x + SynergyBarX, y, w - SynergyBarX, synergyKinds[e], DefenseRun.KindsTotal(e, data), Tones[e]);
+                SynergyBar(x + SynergyBarX, y, w - SynergyBarX, synergyKinds[e], DefenseRun.KindsTotal(e, data), rule?.values, Tones[e]);
                 y += SynergyRow;
             }
 
@@ -1427,7 +1452,7 @@ namespace Cheonmyeongrok
             var screen = mouse + area.position;
             return recipeStrip.Contains(mouse) || ascendButton.Contains(mouse) || beastCardRect.Contains(mouse) || StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
                 || CombosButton(area).Contains(screen) || showCombos && CombosPanel(area).Contains(screen)
-                || CodexButton(area).Contains(screen) || SynergyButton(area).Contains(screen) || showSynergy && SynergyRect(area).Contains(screen)
+                || CodexButton(area).Contains(screen) || SynergyButton(area).Contains(screen) || showSynergy && SynergyRect(area).Contains(screen) || trackerShown && trackerRect.Contains(screen)
                 || AchievementsButton(area).Contains(screen) || showAchievements && AchievementsPanel(area).Contains(screen)
                 || WheelRect(area).Contains(screen) || OverInterface(screen);
         }
@@ -2456,20 +2481,21 @@ namespace Cheonmyeongrok
                 // 리롤 비용 표: 소환 버튼 바로 위. 무료가 남으면 "↻ 무료 n", 다 쓰면 다음 리롤 정수 "↻ ◆ n"(모자라면 빨강).
                 int freeLeft = run.FreeRollsLeft(data), cost = run.RollCost(data);
                 // 2026-12-15 사용자 요청: 위에 "리롤 비용", 아래에 "무료 n회"(한글) 또는 정수 아이콘 + 숫자(모자라면 빨강)
-                var tag = new Rect(r.x - 14, r.y - 62, r.width + 28, 52);
+                // 2026-12-15 사용자 요청: 칸 크기 약 60%(106×52 → 64×32), 글자도 함께 줄임
+                var tag = new Rect(r.center.x - 32, r.y - 38, 64, 32);
                 bool paid = freeLeft == 0, poor = paid && run.essence < cost;
-                Fill(tag, new Color(.04f, .06f, .09f, .9f), 10);
-                Outline(tag, paid ? (poor ? Warn : Gold) : new Color(1, 1, 1, .18f), paid ? 2 : 1, 10);
-                Label(new Rect(tag.x, tag.y + 3, tag.width, 18), "리롤 비용", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Fill(tag, new Color(.04f, .06f, .09f, .9f), 7);
+                Outline(tag, paid ? (poor ? Warn : Gold) : new Color(1, 1, 1, .18f), paid ? 1.5f : 1, 7);
+                Label(new Rect(tag.x, tag.y + 1, tag.width, 13), "리롤 비용", 9, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 if (paid)
                 {
                     string rollPrice = cost.ToString();
-                    text.fontSize = 20; text.fontStyle = FontStyle.Bold;
-                    float tw = text.CalcSize(new GUIContent(rollPrice)).x, left = tag.center.x - (16 + 6 + tw) / 2;
-                    EssenceIcon(new Vector2(left + 8, tag.y + 35), 8);
-                    Label(new Rect(left + 22, tag.y + 22, tw + 6, 26), rollPrice, 20, poor ? Warn : Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    text.fontSize = 13; text.fontStyle = FontStyle.Bold;
+                    float tw = text.CalcSize(new GUIContent(rollPrice)).x, left = tag.center.x - (10 + 4 + tw) / 2;
+                    EssenceIcon(new Vector2(left + 5, tag.y + 22), 5);
+                    Label(new Rect(left + 14, tag.y + 14, tw + 6, 16), rollPrice, 13, poor ? Warn : Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
                 }
-                else Label(new Rect(tag.x, tag.y + 22, tag.width, 26), $"무료 {freeLeft}회", 17, new Color32(142, 224, 122, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
+                else Label(new Rect(tag.x, tag.y + 14, tag.width, 16), $"무료 {freeLeft}회", 11, new Color32(142, 224, 122, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
                 // 소환 버튼: 안에 이번 소환 금전 비용(라운드 안에서 한 번마다 오름). 모자라면 어둡게, 비용은 빨강.
                 bool can = run.CanSummon(data), on = GUI.enabled;
                 int price = run.SummonCost(data);

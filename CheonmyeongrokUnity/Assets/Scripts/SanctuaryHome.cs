@@ -536,13 +536,14 @@ namespace Cheonmyeongrok
         }
 
         // ── 조합 시너지 현황(롤토체스식, 2026-12-15 사용자 요청): 오행·삼합·방합 중 한 종이라도 모이면(효과가 켜지지 않았어도)
-        //    오른쪽 위 통계 버튼 바로 아래에 좁은 줄로 쌓는다. 효과가 켜진 줄은 금테·밝게, 아직이면 어둡게. 켜진 줄부터, 많이 모은 순.
-        //    줄 = 문양(오행 한자 / 신수 그림) · 이름 · 칸 막대 · 모은 수/전체. 누르면 조합 시너지 표를 연다. ──
-        const float TrackerWidth = 148, TrackerHeight = 38, TrackerGap = 4;
+        //    오른쪽 위 통계 버튼 바로 아래에 '조합 시너지' 제목을 단 한 창으로 묶어 보인다. 효과가 켜진 줄은 밝게, 아직이면 어둡게. 켜진 줄부터, 많이 모은 순.
+        //    줄 = 문양(오행 한자 / 신수 그림) | 위: 이름 · 효과(켜진 단계 금색) / 아래: 단계 묶음 막대 · 모은 수/전체. 창을 누르면 조합 시너지 표를 연다. ──
+        const float TrackerWidth = 236, TrackerHead = 24, TrackerHeight = 36;
         // 줄 정보: x = 0 오행·1 삼합·2 방합, y = 오행 번호나 조합 번호
         readonly List<Vector2Int> tracked = new List<Vector2Int>();
         // 이번 프레임에 현황이 보였는지(연습 칸이 그 왼쪽으로 비켜 선다)
         bool trackerShown;
+        Rect trackerRect;
 
         int TrackedKinds(Vector2Int t) => t.x == 0 ? synergyKinds[t.y] : t.x == 1 ? trioKinds[t.y] : seasonKinds[t.y];
         bool TrackedOn(Vector2Int t) => t.x == 0
@@ -565,19 +566,27 @@ namespace Cheonmyeongrok
                 for (int j = i; j > 0 && TrackerRank(tracked[j]) > TrackerRank(tracked[j - 1]); j--)
                     (tracked[j], tracked[j - 1]) = (tracked[j - 1], tracked[j]);
 
-            // 통계 버튼 오른쪽 끝에 맞춰 바로 아래. 라운드 시작 해골이 있는 높이는 건너뛴다.
+            // 통계 버튼 오른쪽 끝에 맞춰 바로 아래. 라운드 시작 해골과 겹치면 그 아래로 내린다. 화면 아래쪽을 넘는 줄은 뺀다.
             var stats = StatsButton(area);
-            float x = stats.xMax - TrackerWidth, y = stats.yMax + 8;
             var skull = run.Editable && run.beasts.Count > 0 ? Grow(SkullRect(area), 4) : new Rect();
-            foreach (var t in tracked)
+            var panel = new Rect(stats.xMax - TrackerWidth, stats.yMax + 8, TrackerWidth, 0);
+            int rows = tracked.Count;
+            panel.height = TrackerHead + rows * TrackerHeight + 6;
+            if (skull.Overlaps(panel)) panel.y = skull.yMax + 4;
+            while (rows > 1 && panel.y + TrackerHead + rows * TrackerHeight + 6 > area.yMax - 120) rows--;
+            panel.height = TrackerHead + rows * TrackerHeight + 6;
+            trackerRect = panel;
+
+            bool over = Hover(panel);
+            Fill(panel, over ? new Color(.08f, .11f, .16f, .94f) : new Color(.04f, .06f, .09f, .88f), 10);
+            Outline(panel, new Color(.92f, .79f, .51f, over ? .7f : .4f), 1.5f, 10);
+            Label(new Rect(panel.x + 10, panel.y + 3, panel.width - 20, 20), "조합 시너지", 12, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            for (int i = 0; i < rows; i++)
             {
-                var r = new Rect(x, y, TrackerWidth, TrackerHeight);
-                if (skull.Overlaps(r)) { y = skull.yMax + 4; r.y = y; }
-                if (r.yMax > area.yMax - 120) break;
-                TrackerRow(r, t.x, t.y, TrackedOn(t));
-                if (Hit(r)) { showSynergy = true; showStats = false; }
-                y += TrackerHeight + TrackerGap;
+                var t = tracked[i];
+                TrackerRow(new Rect(panel.x + 6, panel.y + TrackerHead + i * TrackerHeight, panel.width - 12, TrackerHeight - 2), t.x, t.y, TrackedOn(t));
             }
+            if (Hit(panel)) { showSynergy = true; showStats = false; }
         }
 
         int TrackerRank(Vector2Int t) => (TrackedOn(t) ? 100 : 0) + TrackedKinds(t);
@@ -586,55 +595,53 @@ namespace Cheonmyeongrok
         {
             int kinds, total;
             int[] values;
-            string name;
+            string name, effect;
             Color tone;
             if (kind == 0)
             {
                 kinds = synergyKinds[index]; total = KindsTotal(index, data); values = data.elementSynergy[index].values;
-                name = "목화토금수"[index].ToString(); tone = Tones[index];
+                name = "목화토금수"[index].ToString(); tone = Tones[index]; effect = SynergyKindName(data.elementSynergy[index].kind);
             }
             else
             {
                 bool season = kind == 2;
                 kinds = season ? seasonKinds[index] : trioKinds[index]; total = 3;
                 values = season ? data.seasonSynergy : data.trioSynergy;
-                name = Name((season ? 16 : 12) + index); tone = season ? SeasonTone : TrioTone;
+                name = Name((season ? 16 : 12) + index); tone = season ? SeasonTone : TrioTone; effect = season ? "체력" : "공격";
             }
-            bool full = kinds >= total || on && SynergyNow(values, kinds) >= values[values.Length - 1];
+            // 마지막 단계까지 켜지면 금빛으로 숨 쉰다.
+            bool full = on && SynergyNow(values, kinds) >= values[values.Length - 1];
             float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 3 + r.y * .05f);
-            if (full) Fill(Grow(r, 3), new Color(Gold.r, Gold.g, Gold.b, .10f + .12f * pulse), 12);
-            Fill(r, Hover(r) ? new Color(.10f, .14f, .20f, .94f) : on ? new Color(.06f, .08f, .12f, .92f) : new Color(.04f, .05f, .08f, .78f), 10);
-            Outline(r, full ? Gold : on ? new Color(tone.r, tone.g, tone.b, .85f) : new Color(1, 1, 1, .14f), full || on ? 1.8f : 1, 10);
+            if (full) Fill(r, new Color(Gold.r, Gold.g, Gold.b, .08f + .10f * pulse), 6);
+            else if (on) Fill(r, new Color(tone.r, tone.g, tone.b, .10f), 6);
             float dim = on ? 1 : .55f;
 
             // 문양: 오행은 색 바탕 한자, 삼합·방합은 신수 그림
-            var emblem = new Rect(r.x + 4, r.y + 4, r.height - 8, r.height - 8);
+            var emblem = new Rect(r.x + 2, r.y + (r.height - 26) / 2, 26, 26);
             if (kind == 0)
             {
-                Fill(emblem, Color.Lerp(Color.Lerp(TileTones[index], Color.black, .1f), new Color(.15f, .16f, .18f), 1 - dim), 8);
-                Outline(emblem, new Color(1, 1, 1, .5f * dim), 1.2f, 8);
-                Label(emblem, "木火土金水"[index].ToString(), 18, new Color(1, 1, 1, .4f + .6f * dim), TextAnchor.MiddleCenter);
+                Fill(emblem, Color.Lerp(Color.Lerp(TileTones[index], Color.black, .1f), new Color(.15f, .16f, .18f), 1 - dim), 6);
+                Outline(emblem, new Color(1, 1, 1, .5f * dim), 1.2f, 6);
+                Label(emblem, "木火土金水"[index].ToString(), 14, new Color(1, 1, 1, .4f + .6f * dim), TextAnchor.MiddleCenter);
             }
             else
             {
-                Fill(emblem, new Color(tone.r, tone.g, tone.b, .25f * dim), 8);
-                Outline(emblem, new Color(tone.r, tone.g, tone.b, dim), 1.2f, 8);
+                Fill(emblem, new Color(tone.r, tone.g, tone.b, .25f * dim), 6);
+                Outline(emblem, new Color(tone.r, tone.g, tone.b, dim), 1.2f, 6);
                 int result = (kind == 2 ? 16 : 12) + index;
                 if (!DrawArt(Grow(emblem, -2), ArtPath(result, DivineTier), on ? Color.white : new Color(.6f, .6f, .62f, .8f)))
-                    Label(emblem, Name(result).Substring(0, 1), 14, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Label(emblem, Name(result).Substring(0, 1), 12, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
-            // 이름(위) + 칸 막대(아래), 오른쪽에 크게 모은 수/전체
-            float tx = emblem.xMax + 7, countW = 40, tw = r.xMax - 6 - countW - tx;
-            Label(new Rect(tx, r.y + 2, tw, 18), name, FitSize(name, 13, tw, FontStyle.Bold), on ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
-            const float segGap = 2;
-            float seg = (tw - segGap * (total - 1)) / total;
-            for (int k = 0; k < total; k++)
-            {
-                var s = new Rect(tx + k * (seg + segGap), r.y + 24, seg, 7);
-                Fill(s, new Color(1, 1, 1, .12f), 2);
-                if (k < kinds) Fill(s, Color.Lerp(tone, Color.white, on ? .15f : -.0f) * new Color(1, 1, 1, on ? 1 : .6f), 2);
-            }
-            Label(new Rect(r.xMax - 6 - countW, r.y, countW, r.height), $"{kinds}/{total}", 16, full ? Gold : on ? Cream : Muted, TextAnchor.MiddleRight, FontStyle.Bold);
+            // 위: 이름(왼쪽) · 효과(오른쪽, 단계마다 숫자, 켜진 단계 금색)
+            float tx = emblem.xMax + 7, rx = r.xMax - 4;
+            text.fontSize = 12; text.fontStyle = FontStyle.Bold;
+            float nameW = Mathf.Min(text.CalcSize(new GUIContent(name)).x + 4, 72);
+            Label(new Rect(tx, r.y + 1, nameW, 16), name, FitSize(name, 12, nameW, FontStyle.Bold), on ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            SynergyEffect(new Rect(tx + nameW + 4, r.y + 1, rx - tx - nameW - 4, 16), effect, values, kinds, 11, TextAnchor.MiddleRight);
+            // 아래: 켜지는 종 수마다 묶은 칸 막대 + 오른쪽 모은 수/전체
+            const float countW = 30;
+            SynergyBlocks(new Rect(tx + 1, r.y + 22, rx - tx - countW - 6, 7), kinds, total, values, tone, !on);
+            Label(new Rect(rx - countW, r.y + 17, countW, 16), $"{kinds}/{total}", 12, full ? Gold : on ? Cream : Muted, TextAnchor.MiddleRight, FontStyle.Bold);
         }
 
         // ── 업적(2026-12-15 사용자 요청): 왼쪽 위 트로피 버튼(도감 오른쪽) → 업적 칸(1열, 위아래로 끌거나 휠로 넘김).
