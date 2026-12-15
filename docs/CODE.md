@@ -54,7 +54,7 @@
 
 ## `Assets/Editor/ArtImport.cs`
 - `AssetPostprocessor`: `Resources/Art/` 그림을 원래 크기로 가져온다(`npotScale = None`, `alphaIsTransparency`). 설정을 바꾸면 `GetVersion()` 값을 올린다.
-- 메뉴 `천명록 > 그림 다시 가져오기`: Art 폴더 전체를 강제로 다시 가져온다.
+- 메뉴 `8자 디펜스 > 그림 다시 가져오기`: Art 폴더 전체를 강제로 다시 가져온다.
   - `DrawBoard`: 명식판(1130×712 디자인 좌표를 약 0.37배로 축소). 기둥 이름, 음양 알약(음 "☯ 음"/양 "양 ☯"), `BoardTile`(세로 그라데이션·안쪽 테두리·사선 줄무늬·천간 칸 물결무늬), 큰 한자(`HanjaTone`), 오행 배지(`Badge`), 마우스 올린 기둥 금색 테두리, 공명은 두 칸 사이 가운데 "✦ 공명", 삼합·방합 지지 색 번짐, 오른쪽 "명식" 열(전체·행 리롤), 아래 ↓↑ 기둥 리롤, 공명·무료 리롤 줄, 소환 예정, 단계별 큰 버튼, 정수 줄. 아래쪽 y를 돌려준다.
   - 선명한 글씨: `Label`·`Click`은 `GUI.matrix` 배율만큼 글자 크기를 바꿔 실제 화면 픽셀 크기로 그린다(`TextScale`). 그룹 안(`clipDepth > 0`, 전장·도감)에서는 예전 방식.
   - `DrawUpgrades`/`UpgradeCell`/`ElementCell`: '업그레이드' 버튼으로 여는 칸(1줄 십이지 4칸·소울, 2줄 신수 3칸·소울, 3줄 오행 5칸·정수)

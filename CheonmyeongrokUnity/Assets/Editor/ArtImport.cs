@@ -19,7 +19,7 @@ namespace Cheonmyeongrok
             importer.alphaIsTransparency = true;
         }
 
-        [MenuItem("천명록/그림 다시 가져오기")]
+        [MenuItem("8자 디펜스/그림 다시 가져오기")]
         public static void Reimport() =>
             AssetDatabase.ImportAsset("Assets/Resources/Art", ImportAssetOptions.ImportRecursive | ImportAssetOptions.ForceUpdate);
     }

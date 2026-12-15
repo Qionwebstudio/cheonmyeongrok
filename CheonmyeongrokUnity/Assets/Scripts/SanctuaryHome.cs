@@ -354,12 +354,12 @@ namespace Cheonmyeongrok
             GUI.enabled = on && !confirmNewRun;
             float t = Time.unscaledTime, cx = Width / 2;
 
-            // 제목: 天命錄(금빛, 살짝 숨 쉼) + 천명록
+            // 제목(2026-12-15 사용자 결정으로 게임 이름 8자 디펜스): 八字(금빛, 살짝 숨 쉼) + 8자 디펜스
             float glow = .5f + .5f * Mathf.Sin(t * 1.6f);
             Fill(new Rect(cx - 260, 52, 520, 150), new Color(Gold.r, Gold.g, Gold.b, .05f + .05f * glow), 75);
-            Label(new Rect(4, 58, Width, 120), "天命錄", 100, new Color(0, 0, 0, .6f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(0, 52, Width, 120), "天命錄", 100, Color.Lerp(Gold, new Color(1, .95f, .8f), .25f * glow), TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(0, 172, Width, 36), "천 명 록", 24, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(4, 58, Width, 120), "八字", 100, new Color(0, 0, 0, .6f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(0, 52, Width, 120), "八字", 100, Color.Lerp(Gold, new Color(1, .95f, .8f), .25f * glow), TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(0, 172, Width, 36), "8자 디펜스", 24, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
             Block(new Rect(cx - 170, 214, 110, 1.5f), new Color(.92f, .79f, .51f, .5f));
             Block(new Rect(cx + 60, 214, 110, 1.5f), new Color(.92f, .79f, .51f, .5f));
             Label(new Rect(cx - 30, 202, 60, 26), "✦", 18, Gold, TextAnchor.MiddleCenter);
