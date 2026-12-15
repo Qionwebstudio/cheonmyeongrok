@@ -37,7 +37,7 @@ namespace Cheonmyeongrok
         // (전장 높이 비율: 1이면 전장(양 진영 위 끝 ~ 음 진영 아래 끝) 어디서나, 0이면 구분선 한 줄. 나온 높이로 진영을 정한다),
         // 마리마다 속도 ±enemyPace·크기 ±enemySize, 1~enemyGroup마리씩 무리 지어 나오고, enemyStraggler 확률로 한 마리가 늦게 온다.
         public double enemySpeed = 1, enemySpread, enemyPace, enemySize, enemyStraggler;
-        // 십이지 무리 기본 속도(0이면 예전 적 구성 평균). 2026-12-15 보스 걸음(0.04)과 같게.
+        // 십이지 무리 기본 속도(0이면 예전 적 구성 평균). 2026-12-15 보스 걸음과 같게(0.04 → 0.06, 사용자 요청으로 빠르게).
         public double hordeSpeed;
         public int enemyGroup = 1;
         // 영수 승급(2026-12-15 사용자 결정): 최대 레벨 왕이 정수 ascendEssence개로 영수가 된다.
@@ -1200,7 +1200,7 @@ namespace Cheonmyeongrok
                     .OrderByDescending(a => a.x).FirstOrDefault();
                 double stop = defender == null ? .02 : defender.x + .05;
                 double cold = center ? 0 : chill[enemy.lane];
-                // 보스가 아닌 모든 적(오른쪽에서 몰려오는 무리)은 보스와 같은 걸음 hordeSpeed(2026-12-15 사용자 요청, 0.04)로 걷는다.
+                // 보스가 아닌 모든 적(오른쪽에서 몰려오는 무리)은 보스와 같은 걸음 hordeSpeed(2026-12-15 사용자 요청, 0.06)로 걷는다.
                 // 그 위에 enemySpeed 배율·마리마다 pace(enemyPace)를 곱한다(지금은 1·0이라 보스와 똑같다). 감속·대운은 보스와 같게 적용.
                 bool isBoss = enemy.type == "warden" || enemy.type == "bounty";
                 double walk = !isBoss && data.hordeSpeed > 0 ? data.hordeSpeed : card.speed;

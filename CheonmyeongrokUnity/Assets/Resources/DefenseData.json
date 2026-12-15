@@ -49,7 +49,7 @@
   "enemyHealth": 0.55,
   "enemyAttack": 0.6,
   "enemySpeed": 1.0,
-  "hordeSpeed": 0.04,
+  "hordeSpeed": 0.06,
   "enemySpread": 1,
   "enemyPace": 0,
   "enemySize": 0.15,
@@ -102,8 +102,8 @@
     "wisp": {"name": "먹불이", "hp": 41, "attack": 14, "period": 1.1, "speed": 0.115, "breach": 3, "soul": 1},
     "imp": {"name": "탈깨비", "hp": 59, "attack": 22, "period": 1.25, "speed": 0.095, "breach": 4, "soul": 1},
     "boar": {"name": "돌엄니", "hp": 81, "attack": 30, "period": 1.55, "speed": 0.135, "breach": 6, "soul": 2},
-    "warden": {"name": "산문귀", "hp": 189, "attack": 33, "period": 1.25, "speed": 0.04, "breach": 18, "soul": 10},
-    "bounty": {"name": "금두꺼비", "hp": 1, "attack": 0, "period": 1, "speed": 0.04, "breach": 0}
+    "warden": {"name": "산문귀", "hp": 189, "attack": 33, "period": 1.25, "speed": 0.06, "breach": 18, "soul": 10},
+    "bounty": {"name": "금두꺼비", "hp": 1, "attack": 0, "period": 1, "speed": 0.06, "breach": 0}
   },
   "bounty": {"start": 1, "cooldown": 3, "limit": 12, "x": 0.9, "stop": 0.5, "hp": [2900, 7100, 11400, 16500, 22600], "attack": [140, 245, 290, 335, 385], "reward": [2, 3, 4, 5, 6], "cooldowns": [3, 4, 5, 6, 7], "penalty": [5, 8, 12, 16, 20]},
   "quests": [
