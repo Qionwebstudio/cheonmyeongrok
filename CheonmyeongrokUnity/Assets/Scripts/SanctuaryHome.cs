@@ -128,16 +128,6 @@ namespace Cheonmyeongrok
             return Hit(r);
         }
 
-        // 작은 둥근 버튼(생년월일 −·+)
-        bool RoundStep(Rect r, string glyph)
-        {
-            bool over = Hover(r);
-            Fill(r, over ? new Color(.20f, .30f, .42f, .96f) : new Color(.10f, .14f, .20f, .96f), r.width / 2);
-            Outline(r, new Color(.92f, .79f, .51f, over ? .9f : .45f), 1.5f, r.width / 2);
-            Label(r, glyph, 26, over ? Gold : Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-            return Hit(r);
-        }
-
         // 제목 + 금빛 장식선
         void FrontTitle(float y, string title)
         {
@@ -149,38 +139,69 @@ namespace Cheonmyeongrok
             Label(new Rect(cx - 30, y + 50, 60, 26), "✦", 18, Gold, TextAnchor.MiddleCenter);
         }
 
-        // ── 생년월일 입력: 손가락으로 −·+ 를 눌러 고른다(키보드 없이). 오른쪽에 고유 명식이 바로 세워진다. ──
+        // ── 생년월일 입력(2026-12-15 사용자 요청으로 −·+ 대신 돌림판): 년·월·일·시 네 돌림판을 위아래로 끌거나(손을 떼면 관성으로 더 돌고
+        //    가장 가까운 칸에 붙는다) 휠·위아래 칸 누르기로 고른다. 돌림판이 움직이는 동안 오른쪽 명식의 그 기둥(년 → 연주 …)도
+        //    같은 방향으로 미끄러지며 다음 기둥으로 바뀐다. '시간 모름'은 켜고 끄는 단추, '전체 리셋'은 처음 값(2000-01-01, 시 모름)으로. ──
+        const float WheelItem = 58;
+        int wheelDrag = -1, birthLastHour = 6;
+        float wheelDragY, wheelDragAt, wheelMoved;
+        readonly float[] wheelOffset = new float[4], wheelVelocity = new float[4];
+        readonly float[] pillarSlide = new float[4];
+        readonly int[] pillarNeighbor = new int[4];
+
         void DrawBirth()
         {
-            if (draft == null) draft = profile != null
-                ? new Profile { year = profile.year, month = profile.month, day = profile.day, hour = profile.hour }
-                : new Profile { year = 2000, month = 1, day = 1, hour = -1 };
+            if (draft == null)
+            {
+                draft = profile != null
+                    ? new Profile { year = profile.year, month = profile.month, day = profile.day, hour = profile.hour }
+                    : new Profile { year = 2000, month = 1, day = 1, hour = -1 };
+                if (draft.hour >= 0) birthLastHour = draft.hour;
+                ResetWheels();
+            }
             FrontTitle(34, "나의 명식");
             Label(new Rect(0, 112, Width, 26), "생년월일 · 태어난 시", 17, Cream, TextAnchor.MiddleCenter);
 
             var left = new Rect(Width / 2 - 600, 160, 560, 460);
             FrontPanel(left);
-            float x = left.x + 30, w = left.width - 60, y = left.y + 34;
-            int d = Stepper(x, y, w, "년", $"{draft.year}", true);
-            if (d != 0) draft.year = Mathf.Clamp(draft.year + d, Saju.MinYear, Saju.MaxYear);
-            y += 100;
-            d = Stepper(x, y, w, "월", $"{draft.month}", false);
-            if (d != 0) draft.month = (draft.month - 1 + d + 12) % 12 + 1;
-            y += 100;
-            int days = Saju.DaysIn(draft.year, draft.month);
-            draft.day = Mathf.Min(draft.day, days);
-            d = Stepper(x, y, w, "일", $"{draft.day}", false);
-            if (d != 0) draft.day = (draft.day - 1 + d + days) % days + 1;
-            y += 100;
-            string hour = draft.hour < 0 ? "모름" : $"{Branches[draft.hour]}시 {(draft.hour * 2 + 23) % 24:00}:30~{(draft.hour * 2 + 1) % 24:00}:30";   // 한국식 시진(子시 23:30~01:30)
-            d = Stepper(x, y, w, "시", hour, false);
-            if (d != 0) draft.hour = (draft.hour + 1 + d + 13) % 13 - 1;
+            // 돌림판 네 개: 년(넓게) · 월 · 일 · 시(넓게)
+            float[] widths = { 140, 100, 100, 140 };
+            float x = left.x + 30, top = left.y + 52, drumHeight = WheelItem * 5;
+            AnimateWheels();
+            for (int i = 0; i < 4; i++)
+            {
+                var col = new Rect(x, top, widths[i], drumHeight);
+                Label(new Rect(col.x, left.y + 14, col.width, 32), "년월일시"[i].ToString(), 22, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+                DrawWheel(col, i);
+                x += widths[i] + 6;
+            }
+            // 아래 단추: 시간 모름(켜짐 = 금빛) · 전체 리셋
+            var unknown = new Rect(left.x + 30, left.yMax - 72, 240, 50);
+            bool noHour = draft.hour < 0;
+            if (noHour ? GoldButton(unknown, "시간 모름", 20) : DarkButton(unknown, "시간 모름", 20))
+            {
+                if (noHour) draft.hour = birthLastHour;
+                else { birthLastHour = draft.hour; draft.hour = -1; }
+                wheelOffset[3] = wheelVelocity[3] = 0;
+            }
+            if (DarkButton(new Rect(left.xMax - 270, left.yMax - 72, 240, 50), "전체 리셋", 20))
+            {
+                draft = new Profile { year = 2000, month = 1, day = 1, hour = -1 };
+                birthLastHour = 6;
+                ResetWheels();
+            }
 
-            // 오른쪽: 지금 고른 날로 세운 명식(바로 바뀐다)
+            // 오른쪽: 지금 고른 날로 세운 명식(돌림판과 함께 미끄러지며 바뀐다)
             var right = new Rect(Width / 2 + 40, 160, 560, 460);
             FrontPanel(right);
             var pillars = draft.Pillars;
-            DrawPillars(new Rect(right.x + 26, right.y + 22, right.width - 52, 330), pillars);
+            for (int i = 0; i < 4; i++)
+            {
+                float f = wheelOffset[i] / WheelItem;
+                pillarSlide[i] = f;
+                pillarNeighbor[i] = Mathf.Abs(f) > .002f ? NeighborPillar(i, f > 0 ? -1 : 1) : int.MinValue;
+            }
+            DrawPillars(new Rect(right.x + 26, right.y + 22, right.width - 52, 330), pillars, pillarSlide, pillarNeighbor);
             int animal = Branch(pillars[0]);
             var art = new Rect(right.x + 150, right.yMax - 96, 76, 76);
             if (!DrawArt(art, ArtPath(animal, 0), Color.white)) Placeholder(art, AnimalNames[animal].Substring(0, 1), Tones[BranchElements[animal]]);
@@ -203,64 +224,232 @@ namespace Cheonmyeongrok
             }
         }
 
-        // 한 줄 입력: 이름 | (−10) − 값 + (+10). 누른 만큼 돌려준다.
-        int Stepper(float x, float y, float w, string caption, string value, bool tens)
+        void ResetWheels()
         {
-            const float b = 56;
-            Label(new Rect(x, y, 54, b), caption, 24, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            float left = x + 54, right = x + w;
-            int delta = 0;
-            if (tens)
+            wheelDrag = -1;
+            for (int i = 0; i < 4; i++) wheelOffset[i] = wheelVelocity[i] = 0;
+        }
+
+        // 돌림판 값 한 칸 옮기기(0 년·1 월·2 일·3 시). 년은 끝에서 멈추고(0 반환), 월·일·시는 돌아 넘어간다.
+        int WheelStep(int i, int d)
+        {
+            switch (i)
             {
-                if (RoundStep(new Rect(left, y, b, b), "«")) delta = -10;
-                left += b + 8;
-                right -= b;
-                if (RoundStep(new Rect(right, y, b, b), "»")) delta = 10;
-                right -= 8;
+                case 0:
+                    int year = Mathf.Clamp(draft.year + d, Saju.MinYear, Saju.MaxYear);
+                    if (year == draft.year) return 0;
+                    draft.year = year;
+                    break;
+                case 1: draft.month = (draft.month - 1 + d + 120) % 12 + 1; break;
+                case 2:
+                    int days = Saju.DaysIn(draft.year, draft.month);
+                    draft.day = (draft.day - 1 + d + days * 10) % days + 1;
+                    break;
+                default:
+                    if (draft.hour < 0) draft.hour = birthLastHour;
+                    draft.hour = (draft.hour + d + 120) % 12;
+                    birthLastHour = draft.hour;
+                    break;
             }
-            if (RoundStep(new Rect(left, y, b, b), "−")) delta = -1;
-            left += b;
-            right -= b;
-            if (RoundStep(new Rect(right, y, b, b), "+")) delta = 1;
-            var box = new Rect(left + 8, y, right - left - 16, b);
-            Fill(box, new Color(0, 0, 0, .35f), 14);
-            Outline(box, new Color(1, 1, 1, .14f), 1, 14);
-            Label(box, value, FitSize(value, 28, box.width - 12, FontStyle.Bold), Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
-            return delta;
+            draft.day = Mathf.Min(draft.day, Saju.DaysIn(draft.year, draft.month));
+            return d;
+        }
+
+        // 돌림판 i에서 지금 값보다 k칸 떨어진 값의 글자(범위 밖이면 null). 시는 아래 작은 글자로 시각.
+        string WheelText(int i, int k, out string sub)
+        {
+            sub = null;
+            switch (i)
+            {
+                case 0:
+                    int year = draft.year + k;
+                    return year < Saju.MinYear || year > Saju.MaxYear ? null : year.ToString();
+                case 1: return ((draft.month - 1 + k + 120) % 12 + 1).ToString();
+                case 2:
+                    int days = Saju.DaysIn(draft.year, draft.month);
+                    return ((draft.day - 1 + k + days * 10) % days + 1).ToString();
+                default:
+                    int h = ((draft.hour < 0 ? birthLastHour : draft.hour) + k + 120) % 12;
+                    sub = $"{(h * 2 + 23) % 24:00}:30~{(h * 2 + 1) % 24:00}:30";   // 한국식 시진(子시 23:30~01:30)
+                    return $"{BranchNames[h]}시";
+            }
+        }
+
+        // 돌림판 i를 dir칸 옮겼을 때의 그 기둥(없으면 int.MinValue). 오른쪽 기둥이 미끄러질 때 들어오는 기둥.
+        int NeighborPillar(int i, int dir)
+        {
+            if (i == 3 && draft.hour < 0) return int.MinValue;
+            int year = draft.year, month = draft.month, day = draft.day, hour = draft.hour, lastHour = birthLastHour;
+            int moved = WheelStep(i, dir);
+            int card = moved == 0 ? int.MinValue : draft.Pillars[i];
+            draft.year = year; draft.month = month; draft.day = day; draft.hour = hour; birthLastHour = lastHour;
+            return card;
+        }
+
+        // 끌던 손을 뗀 돌림판: 관성으로 돌다가(점점 느려짐) 가장 가까운 칸으로 부드럽게 붙는다. 그리는 프레임에만 진행.
+        void AnimateWheels()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
+            for (int i = 0; i < 4; i++)
+            {
+                if (i == wheelDrag) continue;
+                if (Mathf.Abs(wheelVelocity[i]) > 60)
+                {
+                    wheelOffset[i] += wheelVelocity[i] * dt;
+                    wheelVelocity[i] *= Mathf.Exp(-4.5f * dt);
+                    NormalizeWheel(i);
+                }
+                else
+                {
+                    wheelVelocity[i] = 0;
+                    wheelOffset[i] = Mathf.Lerp(wheelOffset[i], 0, 1 - Mathf.Exp(-14 * dt));
+                    if (Mathf.Abs(wheelOffset[i]) < .3f) wheelOffset[i] = 0;
+                }
+            }
+        }
+
+        // 밀린 거리가 반 칸을 넘으면 값을 한 칸 옮기고 그만큼 되돌린다. 년의 끝에서는 더 밀리지 않게(고무줄처럼 조금만).
+        void NormalizeWheel(int i)
+        {
+            while (wheelOffset[i] > WheelItem / 2)
+            {
+                if (WheelStep(i, -1) == 0) { wheelOffset[i] = Mathf.Min(wheelOffset[i], WheelItem * .35f); wheelVelocity[i] = 0; break; }
+                wheelOffset[i] -= WheelItem;
+            }
+            while (wheelOffset[i] < -WheelItem / 2)
+            {
+                if (WheelStep(i, 1) == 0) { wheelOffset[i] = Mathf.Max(wheelOffset[i], -WheelItem * .35f); wheelVelocity[i] = 0; break; }
+                wheelOffset[i] += WheelItem;
+            }
+        }
+
+        // 돌림판 하나: 가운데 금테 띠가 고른 값, 위아래로 멀어질수록 작고 흐리게. 끌기·휠·위아래 칸 누르기.
+        void DrawWheel(Rect col, int i)
+        {
+            Fill(col, new Color(0, 0, 0, .35f), 14);
+            Outline(col, new Color(1, 1, 1, .14f), 1, 14);
+            var band = new Rect(col.x + 4, col.center.y - WheelItem / 2, col.width - 8, WheelItem);
+            Fill(band, new Color(Gold.r, Gold.g, Gold.b, .12f), 10);
+            Outline(band, new Color(Gold.r, Gold.g, Gold.b, .6f), 1.5f, 10);
+            bool noHour = i == 3 && draft.hour < 0;
+
+            GUI.BeginClip(col);
+            float cy = col.height / 2;
+            for (int k = -3; k <= 3; k++)
+            {
+                float y = cy + k * WheelItem + wheelOffset[i];
+                float dist = Mathf.Abs(y - cy) / WheelItem;
+                if (dist > 2.7f) continue;
+                string value = WheelText(i, k, out string sub);
+                if (value == null) continue;
+                float near = Mathf.Clamp01(1 - dist / 2.5f);
+                float alpha = (.15f + .85f * near * near) * (noHour ? .3f : 1);
+                int size = Mathf.RoundToInt(Mathf.Lerp(16, 30, near));
+                var c = dist < .5f ? Paper : Cream;
+                if (sub == null) Label(new Rect(0, y - WheelItem / 2, col.width, WheelItem), value, size, new Color(c.r, c.g, c.b, alpha), TextAnchor.MiddleCenter, FontStyle.Bold);
+                else
+                {
+                    Label(new Rect(0, y - WheelItem / 2 + 2, col.width, WheelItem * .62f), value, size, new Color(c.r, c.g, c.b, alpha), TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Label(new Rect(0, y + WheelItem * .1f, col.width, WheelItem * .34f), sub, 11, new Color(Muted.r, Muted.g, Muted.b, alpha), TextAnchor.MiddleCenter);
+                }
+            }
+            GUI.EndClip();
+            if (noHour)
+            {
+                Fill(Grow(band, -2), new Color(.05f, .07f, .11f, .95f), 9);
+                Label(band, "모름", 24, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+
+            // 입력: 누르면 잡고, 끌면 따라 돌고(속도 기억), 떼면 관성. 거의 안 움직이고 떼면 누른 칸(위·아래)으로 옮긴다.
+            var e = Event.current;
+            if (e.type == EventType.MouseDown && GUI.enabled && col.Contains(e.mousePosition))
+            {
+                wheelDrag = i; wheelDragY = e.mousePosition.y; wheelDragAt = Time.unscaledTime; wheelMoved = 0;
+                wheelVelocity[i] = 0;
+                if (noHour) { draft.hour = birthLastHour; }
+                e.Use();
+            }
+            else if (wheelDrag == i && e.type == EventType.MouseDrag)
+            {
+                float delta = e.mousePosition.y - wheelDragY, dt = Mathf.Max(Time.unscaledTime - wheelDragAt, .008f);
+                wheelDragY = e.mousePosition.y; wheelDragAt = Time.unscaledTime;
+                wheelMoved += Mathf.Abs(delta);
+                wheelOffset[i] += delta;
+                wheelVelocity[i] = Mathf.Lerp(wheelVelocity[i], delta / dt, .5f);
+                NormalizeWheel(i);
+                e.Use();
+            }
+            else if (wheelDrag == i && e.rawType == EventType.MouseUp)
+            {
+                wheelDrag = -1;
+                if (wheelMoved < 6)
+                {
+                    wheelVelocity[i] = 0;
+                    int k = Mathf.RoundToInt((e.mousePosition.y - col.center.y) / WheelItem);
+                    if (k != 0 && !noHour) { WheelStep(i, k); wheelOffset[i] += k * WheelItem; }
+                }
+                else if (Time.unscaledTime - wheelDragAt > .12f) wheelVelocity[i] = 0;   // 멈췄다가 뗐으면 관성 없음
+                e.Use();
+            }
+            else if (e.type == EventType.ScrollWheel && col.Contains(e.mousePosition))
+            {
+                int k = e.delta.y > 0 ? 1 : -1;
+                if (WheelStep(i, k) != 0) wheelOffset[i] += k * WheelItem;
+                e.Use();
+            }
         }
 
         // 명식 네 기둥(명식판과 같은 칸 모양). 시주를 모르면 빈 칸에 '?'.
-        void DrawPillars(Rect r, int[] pillars)
+        // slide[i](−0.5~0.5칸)가 있으면 그 기둥을 그만큼 위아래로 밀고, 비는 쪽에서 neighbor[i] 기둥이 미끄러져 들어온다(생년월일 돌림판과 함께).
+        void DrawPillars(Rect r, int[] pillars, float[] slide = null, int[] neighbor = null)
         {
             const float gap = 12, head = 34;
-            float cw = (r.width - gap * 3) / 4, th = (r.height - head - gap) / 2;
+            float cw = (r.width - gap * 3) / 4;
             for (int i = 0; i < 4; i++)
             {
                 float x = r.x + i * (cw + gap);
                 Label(new Rect(x, r.y, cw, head - 4), Pillars[i], 18, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-                var top = new Rect(x, r.y + head, cw, th);
-                var bottom = new Rect(x, top.yMax + gap, cw, th);
-                int card = pillars[i];
-                if (card < 0)
-                {
-                    foreach (var tile in new[] { top, bottom })
-                    {
-                        Fill(tile, new Color(0, 0, 0, .3f), 9);
-                        Outline(tile, new Color(1, 1, 1, .16f), 1.5f, 9);
-                        Label(tile, "?", 40, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-                    }
-                    continue;
-                }
-                int stem = Stem(card), branch = Branch(card), se = StemElement(card), be = BranchElements[branch];
-                BoardTile(top, se, stem % 2 == 0, true);
-                Label(new Rect(top.x, top.y + th * .06f, cw, th * .6f), Stems[stem].ToString(), Mathf.RoundToInt(th * .46f), HanjaTone(se, stem % 2 == 0), TextAnchor.MiddleCenter);
-                Label(new Rect(top.x, top.y + th * .64f, cw, th * .3f), StemNames[stem].ToString(), Mathf.RoundToInt(th * .17f), Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-                BoardTile(bottom, be, branch % 2 == 0, false);
-                Paint(new Rect(bottom.x + cw * .42f, bottom.y + th * .08f, cw * .56f, th * .5f), "animals/animal-" + branch);
-                Label(new Rect(bottom.x + cw * .04f, bottom.y + th * .04f, cw * .56f, th * .6f), Branches[branch].ToString(), Mathf.RoundToInt(th * .42f), HanjaTone(be, branch % 2 == 0), TextAnchor.MiddleCenter);
-                Label(new Rect(bottom.x, bottom.y + th * .64f, cw, th * .3f), $"{BranchNames[branch]} · {AnimalNames[branch]}", Mathf.RoundToInt(th * .15f), Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-                if (Resonates(card)) { Outline(top, Gold, 2.5f, 9); Outline(bottom, Gold, 2.5f, 9); }
+                var area = new Rect(x, r.y + head, cw, r.height - head);
+                float f = slide != null ? slide[i] : 0;
+                if (Mathf.Abs(f) < .002f) { PillarTiles(area, pillars[i]); continue; }
+                const float pad = 4, spacing = 16;
+                float shift = f * (area.height + spacing);
+                GUI.BeginClip(new Rect(area.x - pad, area.y - pad, area.width + pad * 2, area.height + pad * 2));
+                var local = new Rect(pad, pad, area.width, area.height);
+                PillarTiles(new Rect(local.x, local.y + shift, local.width, local.height), pillars[i]);
+                if (neighbor != null && neighbor[i] != int.MinValue)
+                    PillarTiles(new Rect(local.x, local.y + shift - Mathf.Sign(f) * (area.height + spacing), local.width, local.height), neighbor[i]);
+                GUI.EndClip();
             }
+        }
+
+        // 한 기둥의 천간(위)·지지(아래) 두 칸. area = 두 칸을 합친 자리.
+        void PillarTiles(Rect area, int card)
+        {
+            const float gap = 12;
+            float cw = area.width, th = (area.height - gap) / 2;
+            var top = new Rect(area.x, area.y, cw, th);
+            var bottom = new Rect(area.x, top.yMax + gap, cw, th);
+            if (card < 0)
+            {
+                foreach (var tile in new[] { top, bottom })
+                {
+                    Fill(tile, new Color(0, 0, 0, .3f), 9);
+                    Outline(tile, new Color(1, 1, 1, .16f), 1.5f, 9);
+                    Label(tile, "?", 40, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                }
+                return;
+            }
+            int stem = Stem(card), branch = Branch(card), se = StemElement(card), be = BranchElements[branch];
+            BoardTile(top, se, stem % 2 == 0, true);
+            Label(new Rect(top.x, top.y + th * .06f, cw, th * .6f), Stems[stem].ToString(), Mathf.RoundToInt(th * .46f), HanjaTone(se, stem % 2 == 0), TextAnchor.MiddleCenter);
+            Label(new Rect(top.x, top.y + th * .64f, cw, th * .3f), StemNames[stem].ToString(), Mathf.RoundToInt(th * .17f), Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+            BoardTile(bottom, be, branch % 2 == 0, false);
+            Paint(new Rect(bottom.x + cw * .42f, bottom.y + th * .08f, cw * .56f, th * .5f), "animals/animal-" + branch);
+            Label(new Rect(bottom.x + cw * .04f, bottom.y + th * .04f, cw * .56f, th * .6f), Branches[branch].ToString(), Mathf.RoundToInt(th * .42f), HanjaTone(be, branch % 2 == 0), TextAnchor.MiddleCenter);
+            Label(new Rect(bottom.x, bottom.y + th * .64f, cw, th * .3f), $"{BranchNames[branch]} · {AnimalNames[branch]}", Mathf.RoundToInt(th * .15f), Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (Resonates(card)) { Outline(top, Gold, 2.5f, 9); Outline(bottom, Gold, 2.5f, 9); }
         }
 
         // ── 내 명식 풀이: 한 줄 정의 · 오행 많고 적음 · 띠 · 어울리는 동물 ──
