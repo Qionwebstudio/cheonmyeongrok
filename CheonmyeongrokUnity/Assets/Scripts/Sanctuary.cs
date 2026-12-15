@@ -682,11 +682,10 @@ namespace Cheonmyeongrok
         // ── 조합 시너지(2026-12-15 사용자 결정): 전투 통계 버튼 바로 왼쪽 아이콘(오행 다섯 점)으로 여닫는다. 전투 통계 창과는 한 번에 하나만 열린다.
         //    한 줄에 [이름 | 효과 | 칸 막대 모은/전체]. 효과가 켜진 줄은 바탕이 금빛(2026-12-15 사용자 요청으로 두 줄 → 한 줄, 창 높이 약 2/3).
         //    오행(왕부터 셈): 다섯 줄 모두, 칸 = 그 오행 종 수, 모은 종 수만큼 채움.
-        //    삼합·방합(영수부터 셈): 영수가 하나라도 있는 조합만, 칸 = 구성 동물(있으면 밝게). ──
+        //    삼합·방합(영수부터 셈): 네 조합 모두, 칸 = 구성 동물 초상화(영수가 있으면 밝게, 없으면 어둡게). ──
         readonly int[] synergyKinds = new int[5], trioKinds = new int[4], seasonKinds = new int[4];
-        int trioRows, seasonRows;
-        bool showSynergy;
-        const float SynergyWidth = 310, SynergyRow = 26, SynergyHeader = 26, SynergyTop = 30, SynergyEmpty = 20;
+       bool showSynergy;
+        const float SynergyWidth = 310, SynergyRow = 26, SynergyHeader = 26, SynergyTop = 30;
         // 줄 안 칸 위치: 이름 0~SynergyName, 효과 ~SynergyBarX, 칸 막대 SynergyBarX~끝
         const float SynergyName = 40, SynergyBarX = 162;
 
@@ -697,8 +696,7 @@ namespace Cheonmyeongrok
             SynergyCounts();
             var button = SynergyButton(area);
             float h = SynergyTop + (SynergyHeader + 5 * SynergyRow)
-                      + (4 + SynergyHeader + (trioRows > 0 ? trioRows * SynergyRow : SynergyEmpty))
-                      + (4 + SynergyHeader + (seasonRows > 0 ? seasonRows * SynergyRow : SynergyEmpty)) + 8;
+                      + 2 * (4 + SynergyHeader + 4 * SynergyRow) + 8;
             return new Rect(button.xMax - SynergyWidth, area.y + 56, SynergyWidth, h);
         }
 
@@ -706,13 +704,10 @@ namespace Cheonmyeongrok
         void SynergyCounts()
         {
             for (int e = 0; e < 5; e++) synergyKinds[e] = run.Kinds(e, data);
-            trioRows = seasonRows = 0;
             for (int g = 0; g < 4; g++)
             {
                 trioKinds[g] = run.GroupKinds(DefenseRun.Trios[g]);
                 seasonKinds[g] = run.GroupKinds(DefenseRun.Seasons[g]);
-                if (trioKinds[g] > 0) trioRows++;
-                if (seasonKinds[g] > 0) seasonRows++;
             }
         }
 
@@ -853,7 +848,7 @@ namespace Cheonmyeongrok
                 y += SynergyRow;
             }
 
-            // 삼합(영수부터 셈, 공격)·방합(영수부터 셈, 체력): 영수가 하나라도 있는 조합만
+            // 삼합(영수부터 셈, 공격)·방합(영수부터 셈, 체력): 네 조합 모두 늘 보여 준다(2026-12-15 사용자 요청, 없는 동물은 어두운 초상화)
             for (int pass = 0; pass < 2; pass++)
             {
                 bool season = pass == 1;
@@ -863,15 +858,8 @@ namespace Cheonmyeongrok
                 y += SynergyHeader;
                 int[][] groups = season ? DefenseRun.Seasons : DefenseRun.Trios;
                 int[] kinds = season ? seasonKinds : trioKinds;
-                if ((season ? seasonRows : trioRows) == 0)
-                {
-                    Label(new Rect(x, y, w, SynergyEmpty), "영수 없음", 11, Muted);
-                    y += SynergyEmpty;
-                    continue;
-                }
                 for (int g = 0; g < 4; g++)
                 {
-                    if (kinds[g] == 0) continue;
                     GroupRow(x, y, w, groups[g], (season ? 16 : 12) + g, kinds[g], season);
                     y += SynergyRow;
                 }
