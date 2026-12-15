@@ -100,8 +100,8 @@ namespace Cheonmyeongrok
             // 예전 저장의 사신·계절 동물 등급(0–3)을 3단계 범위로 맞춘다.
             loaded.Migrate(data);
             loaded.practice = key == PracticeKey;
-            // 새 원정은 내 띠 동물 새끼 1마리와 시작한다(연습 판은 빈손).
-            if (fresh && key == SaveKey && profile != null) loaded.Gift(profile.Animal, data, Draw);
+            // 새 원정은 명식의 선물(띠 동물 새끼·일간 오행 강화·재성 금전)과 시작한다(연습 판은 빈손).
+            if (fresh && key == SaveKey && profile != null) loaded.Blessing(profile.Pillars, data, Draw);
             return loaded;
         }
 
@@ -2724,6 +2724,12 @@ namespace Cheonmyeongrok
         static Color HanjaTone(int element, bool yang) =>
             Color.Lerp(TileTones[element], Color.white, yang ? .52f : .36f);
 
+        // 우리 코드가 연 클립(BeginClipAt)의 누적 위치. 행렬로 돌리는 그림(BoardTile 줄무늬)은 회전축에 이 값을 더해야 클립 안에서도 제자리에 그려진다.
+        static Vector2 ClipShift;
+        static readonly Stack<Vector2> clipStack = new Stack<Vector2>();
+        static void BeginClipAt(Rect r) { GUI.BeginClip(r); clipStack.Push(ClipShift); ClipShift += r.position; }
+        static void EndClipAt() { GUI.EndClip(); ClipShift = clipStack.Count > 0 ? clipStack.Pop() : Vector2.zero; }
+
         // 명식 칸: 세로 그라데이션 + 바깥·안쪽 얇은 테두리 + 오른쪽 위 사선 줄무늬 (+천간 칸은 오른쪽 아래 물결무늬)
         static void BoardTile(Rect r, int element, bool yang, bool waves)
         {
@@ -2736,7 +2742,7 @@ namespace Cheonmyeongrok
                 Matrix4x4 old = GUI.matrix;
                 var pivot = new Vector2(r.width - 34, 34);
                 // 클립 안 좌표에 클립 위치(r)를 더한 점을 축으로 기존 행렬 안쪽에서 돌린다(RotateAroundPivot은 배율이 있으면 어긋남).
-                var axis = r.position + pivot;
+                var axis = ClipShift + r.position + pivot;
                 GUI.matrix = old * Matrix4x4.TRS(axis, Quaternion.Euler(0, 0, 45), Vector3.one) * Matrix4x4.TRS(-axis, Quaternion.identity, Vector3.one);
                 Block(new Rect(pivot.x - 80, pivot.y - 7, 160, 14), new Color(0, 0, 0, .22f));
                 Block(new Rect(pivot.x - 80, pivot.y - 13, 160, 2), new Color(1, 1, 1, .10f));

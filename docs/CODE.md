@@ -20,8 +20,8 @@
 - `Profile`(생년월일·태어난 시 지지, PlayerPrefs `Cheonmyeongrok.Unity.Profile.v1`)과 `Saju`: 연·월·일·시주 계산(절입은 태양 황경으로 시각까지 계산, 시진은 한국식 30분 기준(子시 23:30~01:30)이고 절입일이면 시진 가운데로 가름. 2026-12-15 평균 날짜 근사에서 바꿈, 1900-01-01 = 甲戌일), 오행 수, 일간 한 줄 정의, 띠와 어울리는 동물(삼합 둘 + 육합 하나).
 
 ## `Assets/Scripts/SanctuaryHome.cs` (`Sanctuary`의 partial)
-- 화면 흐름(`View`): 처음이면 `Birth`(생년월일 −·+ 입력, 오른쪽에 명식 바로 세움) → `Reading`(내 명식 풀이) → `Home`(이어하기·새 원정·연습, 내 명식 카드, 십이지 새끼 행렬) → `Game`. `EnterGame`/`EnterHome`이 판을 읽고 비운다(홈에서는 `run == null`).
-- 새 원정은 저장을 지우고 `LoadRun`으로 새 판을 만들며, 새 판이면 띠 동물 새끼를 준다(`DefenseRun.Gift`).
+- 화면 흐름(`View`): 처음이면 `Birth`(생년월일 돌림판 입력(`DrawWheel`, 기둥 미끄러짐 `DrawPillars` slide), 오른쪽에 명식 바로 세움) → `Reading`(내 명식 풀이, `ReadingScrollInput` 스크롤, 오각형 `DrawElementPentagon`/`RadarTexture`, 글 `DrawStories`, 선물 `DrawBlessings`) → `Home`(이어하기·새 원정·연습, 내 명식 카드, 십이지 새끼 행렬) → `Game`. `EnterGame`/`EnterHome`이 판을 읽고 비운다(홈에서는 `run == null`).
+- 새 원정은 저장을 지우고 `LoadRun`으로 새 판을 만들며, 새 판이면 명식의 선물을 준다(`DefenseRun.Blessing` = 띠 새끼 `Gift` + 일간 오행 강화 + 재성 금전 `BlessingGold`).
 - 일시정지: 오른쪽 위 ㅣㅣ(`PauseRect`) → `DrawPauseMenu`(계속하기·나가기). 원정에서 나가기 = 포기(확인 뒤 저장 삭제), 연습은 저장하고 홈으로.
 - 업적(`DrawAchievements`·`AchievementRow`): 왼쪽 위 트로피 버튼(도감 오른쪽)과 업적 칸. 규칙은 `DefenseRun.CheckAchievements`(동물이 늘 때)·`Claim`(금전), 데이터는 `achievements`.
 - 금전 소환: `DefenseRun.SummonCost`(라운드 안에서 오름)·`CanSummon`, 소환하면 `hand`를 새로 받는다. `Advance`에서 라운드 수입·이자(`Interest`).

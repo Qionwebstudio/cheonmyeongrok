@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using static Cheonmyeongrok.DefenseRun;
 
@@ -139,10 +140,14 @@ namespace Cheonmyeongrok
             Label(new Rect(cx - 30, y + 50, 60, 26), "✦", 18, Gold, TextAnchor.MiddleCenter);
         }
 
-        // ── 생년월일 입력(2026-12-15 사용자 요청으로 −·+ 대신 돌림판): 년·월·일·시 네 돌림판을 위아래로 끌거나(손을 떼면 관성으로 더 돌고
-        //    가장 가까운 칸에 붙는다) 휠·위아래 칸 누르기로 고른다. 돌림판이 움직이는 동안 오른쪽 명식의 그 기둥(년 → 연주 …)도
-        //    같은 방향으로 미끄러지며 다음 기둥으로 바뀐다. '시간 모름'은 켜고 끄는 단추, '전체 리셋'은 처음 값(2000-01-01, 시 모름)으로. ──
-        const float WheelItem = 58;
+        // ── 생년월일 입력(2026-12-15 사용자 요청으로 −·+ 대신 돌림판, 다시 보기 좋게 정리): 위에 고른 날을 한 줄로 크게 보여 주고,
+        //    왼쪽 칸에 연도·월·일·시간 돌림판 카드 네 장(머리에 이름, 값에 단위, 가운데 금빛 띠가 고른 값, 위아래 ▲▼ 끌기 안내).
+        //    위아래로 끌거나(손을 떼면 관성으로 더 돌고 가장 가까운 칸에 붙는다) 휠·위아래 칸 누르기로 고른다.
+        //    돌림판이 움직이는 동안 오른쪽 명식의 그 기둥(연도 → 연주 …)도 같은 방향으로 미끄러지며 다음 기둥으로 바뀐다.
+        //    아래 단추: '시간 모름'(켜고 끄기) · '전체 리셋'(2000-01-01, 시 모름). ──
+        const float WheelItem = 58, WheelHead = 40;
+        static readonly string[] WheelNames = { "연도", "월", "일", "시간" };
+        static readonly string[] WheelUnits = { "년", "월", "일", "" };
         int wheelDrag = -1, birthLastHour = 6;
         float wheelDragY, wheelDragAt, wheelMoved;
         readonly float[] wheelOffset = new float[4], wheelVelocity = new float[4];
@@ -160,31 +165,30 @@ namespace Cheonmyeongrok
                 ResetWheels();
             }
             FrontTitle(34, "나의 명식");
-            Label(new Rect(0, 112, Width, 26), "생년월일 · 태어난 시", 17, Cream, TextAnchor.MiddleCenter);
+            // 고른 날 한 줄(양력)
+            string when = $"양력 {draft.year}년 {draft.month}월 {draft.day}일 · " + (draft.hour < 0 ? "시간 모름" : $"{BranchNames[draft.hour]}시");
+            Label(new Rect(0, 108, Width, 34), when, 22, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
 
             var left = new Rect(Width / 2 - 600, 160, 560, 460);
             FrontPanel(left);
-            // 돌림판 네 개: 년(넓게) · 월 · 일 · 시(넓게)
-            float[] widths = { 140, 100, 100, 140 };
-            float x = left.x + 30, top = left.y + 52, drumHeight = WheelItem * 5;
+            float[] widths = { 150, 104, 104, 150 };
+            float gap = (left.width - 40 - (widths[0] + widths[1] + widths[2] + widths[3])) / 3, x = left.x + 20, top = left.y + 20;
             AnimateWheels();
             for (int i = 0; i < 4; i++)
             {
-                var col = new Rect(x, top, widths[i], drumHeight);
-                Label(new Rect(col.x, left.y + 14, col.width, 32), "년월일시"[i].ToString(), 22, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-                DrawWheel(col, i);
-                x += widths[i] + 6;
+                DrawWheel(new Rect(x, top, widths[i], WheelHead + WheelItem * 5), i);
+                x += widths[i] + gap;
             }
-            // 아래 단추: 시간 모름(켜짐 = 금빛) · 전체 리셋
-            var unknown = new Rect(left.x + 30, left.yMax - 72, 240, 50);
+            // 아래 단추: 시간 모름(켜짐 = 금빛, 동그라미 체크) · 전체 리셋
+            var unknown = new Rect(left.x + 20, left.yMax - 74, 250, 54);
             bool noHour = draft.hour < 0;
-            if (noHour ? GoldButton(unknown, "시간 모름", 20) : DarkButton(unknown, "시간 모름", 20))
+            if (ToggleButton(unknown, "시간 모름", noHour))
             {
                 if (noHour) draft.hour = birthLastHour;
                 else { birthLastHour = draft.hour; draft.hour = -1; }
                 wheelOffset[3] = wheelVelocity[3] = 0;
             }
-            if (DarkButton(new Rect(left.xMax - 270, left.yMax - 72, 240, 50), "전체 리셋", 20))
+            if (DarkButton(new Rect(left.xMax - 270, left.yMax - 74, 250, 54), "↺  전체 리셋", 20))
             {
                 draft = new Profile { year = 2000, month = 1, day = 1, hour = -1 };
                 birthLastHour = 6;
@@ -219,9 +223,24 @@ namespace Cheonmyeongrok
             {
                 profile = draft;
                 draft = null;
+                readingScroll = readingVelocity = 0;
                 SaveProfile();
                 view = View.Reading;
             }
+        }
+
+        // 켜고 끄는 단추: 왼쪽 동그라미(켜지면 금빛 채움 + 체크), 켜지면 금테
+        bool ToggleButton(Rect r, string caption, bool on)
+        {
+            bool over = Hover(r);
+            Fill(r, on ? new Color(.30f, .23f, .10f, .96f) : over ? new Color(.12f, .17f, .24f, .96f) : new Color(.06f, .09f, .14f, .94f), r.height / 2);
+            Outline(r, new Color(Gold.r, Gold.g, Gold.b, on || over ? 1 : .55f), on ? 2 : 1.5f, r.height / 2);
+            var dot = new Rect(r.x + 18, r.center.y - 12, 24, 24);
+            Fill(dot, on ? Gold : new Color(0, 0, 0, .35f), 12);
+            Outline(dot, Gold, 1.5f, 12);
+            if (on) Label(dot, "✓", 16, Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(dot.xMax + 10, r.y, r.width - 70, r.height), caption, 20, on ? Gold : Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
+            return Hit(r);
         }
 
         void ResetWheels()
@@ -324,17 +343,24 @@ namespace Cheonmyeongrok
             }
         }
 
-        // 돌림판 하나: 가운데 금테 띠가 고른 값, 위아래로 멀어질수록 작고 흐리게. 끌기·휠·위아래 칸 누르기.
-        void DrawWheel(Rect col, int i)
+        // 돌림판 카드 하나: 머리(이름) + 돌림판(가운데 금빛 띠가 고른 값, 단위는 작게, 위아래로 멀어질수록 작고 흐리게, 위아래 끝은 어둡게 사라짐).
+        // 끌기·휠·위아래 칸 누르기. 시간을 모르면 돌림판을 흐리게 하고 띠에 '모름'.
+        void DrawWheel(Rect card, int i)
         {
-            Fill(col, new Color(0, 0, 0, .35f), 14);
-            Outline(col, new Color(1, 1, 1, .14f), 1, 14);
-            var band = new Rect(col.x + 4, col.center.y - WheelItem / 2, col.width - 8, WheelItem);
-            Fill(band, new Color(Gold.r, Gold.g, Gold.b, .12f), 10);
-            Outline(band, new Color(Gold.r, Gold.g, Gold.b, .6f), 1.5f, 10);
-            bool noHour = i == 3 && draft.hour < 0;
+            bool noHour = i == 3 && draft.hour < 0, active = wheelDrag == i || Mathf.Abs(wheelOffset[i]) > .5f;
+            var cardFill = new Color(.03f, .045f, .075f, .92f);
+            Fill(card, cardFill, 14);
+            Outline(card, new Color(Gold.r, Gold.g, Gold.b, active ? .8f : .3f), active ? 2 : 1.2f, 14);
+            // 머리: 이름(금빛) + 아래 얇은 줄
+            Label(new Rect(card.x, card.y + 4, card.width, WheelHead - 8), WheelNames[i], 18, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Block(new Rect(card.x + 12, card.y + WheelHead - 2, card.width - 24, 1), new Color(Gold.r, Gold.g, Gold.b, .25f));
+            var col = new Rect(card.x, card.y + WheelHead, card.width, card.height - WheelHead);
+            var band = new Rect(col.x + 6, col.center.y - WheelItem / 2, col.width - 12, WheelItem);
+            Fill(Grow(band, 3), new Color(Gold.r, Gold.g, Gold.b, active ? .14f : .07f), 13);
+            Fill(band, new Color(Gold.r, Gold.g, Gold.b, .13f), 10);
+            Outline(band, new Color(Gold.r, Gold.g, Gold.b, .85f), 1.8f, 10);
 
-            GUI.BeginClip(col);
+            BeginClipAt(col);
             float cy = col.height / 2;
             for (int k = -3; k <= 3; k++)
             {
@@ -344,30 +370,42 @@ namespace Cheonmyeongrok
                 string value = WheelText(i, k, out string sub);
                 if (value == null) continue;
                 float near = Mathf.Clamp01(1 - dist / 2.5f);
-                float alpha = (.15f + .85f * near * near) * (noHour ? .3f : 1);
+                float alpha = (.12f + .88f * near * near) * (noHour ? .3f : 1);
                 int size = Mathf.RoundToInt(Mathf.Lerp(16, 30, near));
                 var c = dist < .5f ? Paper : Cream;
-                if (sub == null) Label(new Rect(0, y - WheelItem / 2, col.width, WheelItem), value, size, new Color(c.r, c.g, c.b, alpha), TextAnchor.MiddleCenter, FontStyle.Bold);
+                string unit = WheelUnits[i];
+                string shown = unit == "" ? value : $"{value}<size={Mathf.RoundToInt(size * .6f)}>{unit}</size>";
+                var color = new Color(c.r, c.g, c.b, alpha);
+                if (sub == null) Label(new Rect(0, y - WheelItem / 2, col.width, WheelItem), shown, size, color, TextAnchor.MiddleCenter, FontStyle.Bold);
                 else
                 {
-                    Label(new Rect(0, y - WheelItem / 2 + 2, col.width, WheelItem * .62f), value, size, new Color(c.r, c.g, c.b, alpha), TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Label(new Rect(0, y - WheelItem / 2 + 3, col.width, WheelItem * .6f), shown, size, color, TextAnchor.MiddleCenter, FontStyle.Bold);
                     Label(new Rect(0, y + WheelItem * .1f, col.width, WheelItem * .34f), sub, 11, new Color(Muted.r, Muted.g, Muted.b, alpha), TextAnchor.MiddleCenter);
                 }
             }
-            GUI.EndClip();
+            // 위아래 끝이 어둠 속으로 사라지게(여러 겹 띠) + 끌기 안내 ▲▼
+            for (int s = 0; s < 6; s++)
+            {
+                float a = .9f * (1 - s / 6f);
+                Block(new Rect(0, s * 7, col.width, 7), new Color(cardFill.r, cardFill.g, cardFill.b, a));
+                Block(new Rect(0, col.height - (s + 1) * 7, col.width, 7), new Color(cardFill.r, cardFill.g, cardFill.b, a));
+            }
+            Label(new Rect(0, 2, col.width, 16), "▲", 10, new Color(Gold.r, Gold.g, Gold.b, .45f), TextAnchor.MiddleCenter);
+            Label(new Rect(0, col.height - 18, col.width, 16), "▼", 10, new Color(Gold.r, Gold.g, Gold.b, .45f), TextAnchor.MiddleCenter);
+            EndClipAt();
             if (noHour)
             {
-                Fill(Grow(band, -2), new Color(.05f, .07f, .11f, .95f), 9);
+                Fill(Grow(band, -2), new Color(.05f, .07f, .11f, .96f), 9);
                 Label(band, "모름", 24, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
 
             // 입력: 누르면 잡고, 끌면 따라 돌고(속도 기억), 떼면 관성. 거의 안 움직이고 떼면 누른 칸(위·아래)으로 옮긴다.
             var e = Event.current;
-            if (e.type == EventType.MouseDown && GUI.enabled && col.Contains(e.mousePosition))
+            if (e.type == EventType.MouseDown && GUI.enabled && card.Contains(e.mousePosition))
             {
                 wheelDrag = i; wheelDragY = e.mousePosition.y; wheelDragAt = Time.unscaledTime; wheelMoved = 0;
                 wheelVelocity[i] = 0;
-                if (noHour) { draft.hour = birthLastHour; }
+                if (noHour) draft.hour = birthLastHour;
                 e.Use();
             }
             else if (wheelDrag == i && e.type == EventType.MouseDrag)
@@ -387,12 +425,12 @@ namespace Cheonmyeongrok
                 {
                     wheelVelocity[i] = 0;
                     int k = Mathf.RoundToInt((e.mousePosition.y - col.center.y) / WheelItem);
-                    if (k != 0 && !noHour) { WheelStep(i, k); wheelOffset[i] += k * WheelItem; }
+                    if (k != 0 && !noHour && e.mousePosition.y > col.y) { WheelStep(i, k); wheelOffset[i] += k * WheelItem; }
                 }
                 else if (Time.unscaledTime - wheelDragAt > .12f) wheelVelocity[i] = 0;   // 멈췄다가 뗐으면 관성 없음
                 e.Use();
             }
-            else if (e.type == EventType.ScrollWheel && col.Contains(e.mousePosition))
+            else if (e.type == EventType.ScrollWheel && card.Contains(e.mousePosition))
             {
                 int k = e.delta.y > 0 ? 1 : -1;
                 if (WheelStep(i, k) != 0) wheelOffset[i] += k * WheelItem;
@@ -400,8 +438,8 @@ namespace Cheonmyeongrok
             }
         }
 
-        // 명식 네 기둥(명식판과 같은 칸 모양). 시주를 모르면 빈 칸에 '?'.
-        // slide[i](−0.5~0.5칸)가 있으면 그 기둥을 그만큼 위아래로 밀고, 비는 쪽에서 neighbor[i] 기둥이 미끄러져 들어온다(생년월일 돌림판과 함께).
+        // 명식 네 기둥(명식판과 같은 칸 모양). 시주를 모르면 빈 칸에 '?'. 명식 화면에서는 공명 테두리 등 게임 효과를 보이지 않는다.
+        // slide[i](칸 단위)가 있으면 그 기둥을 그만큼 위아래로 밀고, 비는 쪽에서 neighbor[i] 기둥이 미끄러져 들어온다(생년월일 돌림판과 함께).
         void DrawPillars(Rect r, int[] pillars, float[] slide = null, int[] neighbor = null)
         {
             const float gap = 12, head = 34;
@@ -415,12 +453,12 @@ namespace Cheonmyeongrok
                 if (Mathf.Abs(f) < .002f) { PillarTiles(area, pillars[i]); continue; }
                 const float pad = 4, spacing = 16;
                 float shift = f * (area.height + spacing);
-                GUI.BeginClip(new Rect(area.x - pad, area.y - pad, area.width + pad * 2, area.height + pad * 2));
+                BeginClipAt(new Rect(area.x - pad, area.y - pad, area.width + pad * 2, area.height + pad * 2));
                 var local = new Rect(pad, pad, area.width, area.height);
                 PillarTiles(new Rect(local.x, local.y + shift, local.width, local.height), pillars[i]);
                 if (neighbor != null && neighbor[i] != int.MinValue)
                     PillarTiles(new Rect(local.x, local.y + shift - Mathf.Sign(f) * (area.height + spacing), local.width, local.height), neighbor[i]);
-                GUI.EndClip();
+                EndClipAt();
             }
         }
 
@@ -449,98 +487,400 @@ namespace Cheonmyeongrok
             Paint(new Rect(bottom.x + cw * .42f, bottom.y + th * .08f, cw * .56f, th * .5f), "animals/animal-" + branch);
             Label(new Rect(bottom.x + cw * .04f, bottom.y + th * .04f, cw * .56f, th * .6f), Branches[branch].ToString(), Mathf.RoundToInt(th * .42f), HanjaTone(be, branch % 2 == 0), TextAnchor.MiddleCenter);
             Label(new Rect(bottom.x, bottom.y + th * .64f, cw, th * .3f), $"{BranchNames[branch]} · {AnimalNames[branch]}", Mathf.RoundToInt(th * .15f), Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-            if (Resonates(card)) { Outline(top, Gold, 2.5f, 9); Outline(bottom, Gold, 2.5f, 9); }
         }
 
-        // ── 내 명식 풀이: 한 줄 정의 · 오행 많고 적음 · 띠 · 어울리는 동물 ──
+        // ── 내 명식 풀이(2026-12-15 사용자 요청으로 다시 정리, 위아래로 끌거나 휠로 넘김):
+        //    1줄: [네 기둥] [오행 오각형(많음·부족)] [띠 · 어울리는 동물 + 설명]
+        //    2줄: [나는 어떤 사람일까요 · 오행으로 본 나 · 띠 이야기(따뜻한 글)] [명식의 선물 3가지(새 원정 시작 때 받음)] ──
+        float readingScroll, readingVelocity, readingDragY, readingDragAt, readingContent;
+        bool readingDragging;
+        static readonly Rect ReadingView = new Rect(0, 96, Width, 552);
+
         void DrawReading()
         {
             var pillars = profile.Pillars;
             var counts = Saju.Elements(pillars);
             int most = Saju.Most(counts), least = Saju.Least(counts), animal = profile.Animal;
-            FrontTitle(26, "나의 명식");
+            FrontTitle(22, "나의 명식");
 
-            // 왼쪽: 네 기둥 + 생년월일
-            var left = new Rect(50, 112, 520, 520);
-            FrontPanel(left);
-            DrawPillars(new Rect(left.x + 24, left.y + 20, left.width - 48, 430), pillars);
-            string born = $"{profile.year}.{profile.month:00}.{profile.day:00}" + (profile.hour < 0 ? " · 시 모름" : $" · {Branches[profile.hour]}시");
-            Label(new Rect(left.x, left.yMax - 60, left.width, 40), born, 18, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            ReadingScrollInput();
+            BeginClipAt(ReadingView);
+            float y0 = 8 - readingScroll;
 
-            // 오른쪽: 풀이
-            var right = new Rect(594, 112, Width - 594 - 50, 520);
-            FrontPanel(right);
-            float x = right.x + 28, w = right.width - 56, y = right.y + 22;
-            int dayStem = Stem(pillars[2]), dayElement = StemElement(pillars[2]);
-            var chip = new Rect(x, y, 112, 30);
-            Fill(chip, TileTone(dayElement, dayStem % 2 == 0), 15);
-            Outline(chip, new Color(1, 1, 1, .35f), 1.2f, 15);
-            Label(chip, $"일간 {Stems[dayStem]}{"木火土金水"[dayElement]}", 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(x, y + 36, w, 46), Saju.Define(pillars), FitSize(Saju.Define(pillars), 28, w, FontStyle.Bold), Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            y += 96;
-            Block(new Rect(x, y, w, 1), new Color(1, 1, 1, .12f));
+            // ── 1줄 ──
+            const float rowH = 420;
+            // 네 기둥 + 생년월일
+            var pillarPanel = new Rect(50, y0, 430, rowH);
+            FrontPanel(pillarPanel);
+            SectionTitle(pillarPanel.x + 22, pillarPanel.y + 12, "네 기둥");
+            DrawPillars(new Rect(pillarPanel.x + 20, pillarPanel.y + 46, pillarPanel.width - 40, 320), pillars);
+            string born = $"양력 {profile.year}.{profile.month:00}.{profile.day:00}" + (profile.hour < 0 ? " · 시간 모름" : $" · {BranchNames[profile.hour]}시");
+            Label(new Rect(pillarPanel.x, pillarPanel.yMax - 48, pillarPanel.width, 32), born, 16, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
 
-            // 오행 막대(최대 8칸): 많음·부족 표시
-            float col = w * .54f;
-            y += 14;
-            Label(new Rect(x, y, col, 26), "오행", 18, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            y += 34;
-            int total = pillars[3] < 0 ? 6 : 8;
-            for (int e = 0; e < 5; e++)
+            // 오행 오각형
+            var elementPanel = new Rect(496, y0, 420, rowH);
+            FrontPanel(elementPanel);
+            SectionTitle(elementPanel.x + 22, elementPanel.y + 12, "오행");
+            DrawElementPentagon(new Vector2(elementPanel.center.x, elementPanel.y + 210), counts, most, least);
+            var chips = new Rect(elementPanel.x, elementPanel.yMax - 52, elementPanel.width, 34);
+            ElementChip(new Rect(chips.center.x - 156, chips.y, 148, 34), most, "많음", Gold);
+            ElementChip(new Rect(chips.center.x + 8, chips.y, 148, 34), least, "부족", new Color32(150, 190, 235, 255));
+
+            // 띠 · 어울리는 동물
+            var animalPanel = new Rect(932, y0, Width - 932 - 50, rowH);
+            FrontPanel(animalPanel);
+            DrawAnimalPanel(animalPanel, animal);
+
+            // ── 2줄 ──
+            float y1 = y0 + rowH + 16;
+            var storyPanel = new Rect(50, y1, 866, 10);
+            var giftPanel = new Rect(932, y1, Width - 932 - 50, 10);
+            float storyH = StoryHeight(storyPanel.width, pillars, most, least, animal), giftH = 70 + 3 * 118;
+            storyPanel.height = giftPanel.height = Mathf.Max(storyH, giftH);
+            FrontPanel(storyPanel);
+            DrawStories(storyPanel, pillars, most, least, animal);
+            FrontPanel(giftPanel);
+            DrawBlessings(giftPanel, pillars, animal);
+            readingContent = storyPanel.yMax + readingScroll + 16;
+            EndClipAt();
+
+            // 스크롤 막대 + 더 볼 것이 있으면 아래 ▼ 안내
+            float max = Mathf.Max(0, readingContent - ReadingView.height);
+            if (max > 0)
             {
-                var badge = new Rect(x, y, 34, 34);
-                Fill(badge, Color.Lerp(TileTones[e], Color.black, .1f), 8);
-                Outline(badge, new Color(1, 1, 1, .45f), 1.2f, 8);
-                Label(badge, "木火土金水"[e].ToString(), 20, Color.white, TextAnchor.MiddleCenter);
-                const float seg = 22, segGap = 4;
-                for (int k = 0; k < total; k++)
+                var track = new Rect(Width - 22, ReadingView.y + 10, 5, ReadingView.height - 20);
+                Fill(track, new Color(1, 1, 1, .08f), 2.5f);
+                float thumbH = Mathf.Max(40, track.height * ReadingView.height / readingContent);
+                Fill(new Rect(track.x, track.y + (track.height - thumbH) * readingScroll / max, track.width, thumbH), new Color(Gold.r, Gold.g, Gold.b, .7f), 2.5f);
+                if (readingScroll < max - 4)
                 {
-                    var s = new Rect(x + 46 + k * (seg + segGap), y + 10, seg, 14);
-                    Fill(s, new Color(1, 1, 1, .08f), 4);
-                    if (k < counts[e]) Fill(s, Color.Lerp(Tones[e], Color.white, .15f), 4);
+                    float bob = Mathf.Sin(Time.unscaledTime * 3) * 3;
+                    var hint = new Rect(Width / 2 - 22, ReadingView.yMax - 30 + bob, 44, 24);
+                    Fill(hint, new Color(.04f, .06f, .09f, .85f), 12);
+                    Label(hint, "▼", 12, Gold, TextAnchor.MiddleCenter);
                 }
-                string tag = e == most ? "많음" : e == least ? "부족" : "";
-                if (tag != "")
-                {
-                    var t = new Rect(x + col - 58, y + 4, 56, 26);
-                    Color tone = e == most ? Gold : new Color32(150, 190, 235, 255);
-                    Fill(t, new Color(tone.r, tone.g, tone.b, .18f), 13);
-                    Outline(t, tone, 1.2f, 13);
-                    Label(t, tag, 14, tone, TextAnchor.MiddleCenter, FontStyle.Bold);
-                }
-                y += 42;
-            }
-            y += 6;
-            Label(new Rect(x, y, col, 26), $"<color=#E9C982>{"木火土金水"[most]} 많음</color> · {Saju.ElementTraits[most]}", 16, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(x, y + 28, col, 26), $"<color=#96BEEB>{"木火土金水"[least]} 부족</color> · {Saju.ElementTraits[least]}", 16, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-
-            // 띠 + 선물, 어울리는 동물(삼합·육합)
-            float rx = x + col + 24, rw = w - col - 24, ry = right.y + 132;
-            Label(new Rect(rx, ry, rw, 26), "띠", 18, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            var cub = new Rect(rx, ry + 30, 104, 104);
-            Fill(Grow(cub, -6), new Color(Gold.r, Gold.g, Gold.b, .12f + .06f * Mathf.Sin(Time.unscaledTime * 2.4f)), 46);
-            if (!DrawArt(Grow(cub, -8), ArtPath(animal, 0), Color.white)) Placeholder(cub, AnimalNames[animal].Substring(0, 1), Tones[BranchElements[animal]]);
-            Label(new Rect(cub.xMax + 10, cub.y + 14, rw - 114, 36), $"{AnimalNames[animal]}띠", 26, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(cub.xMax + 10, cub.y + 54, rw - 114, 28), "✦ 새끼 1마리 선물", 15, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-
-            ry += 150;
-            Label(new Rect(rx, ry, rw, 26), "어울리는 동물", 18, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            var friends = Saju.Friends(animal);
-            float fw = Mathf.Min(96, (rw - 16) / 3);
-            for (int k = 0; k < friends.Length; k++)
-            {
-                int f = friends[k];
-                var slot = new Rect(rx + k * (fw + 8), ry + 32, fw, fw);
-                Color tone = Tones[BranchElements[f]];
-                Fill(slot, new Color(tone.r, tone.g, tone.b, .25f), 14);
-                Outline(slot, new Color(tone.r, tone.g, tone.b, .9f), 1.5f, 14);
-                if (!DrawArt(Grow(slot, -6), ArtPath(f, 0), Color.white)) Placeholder(slot, AnimalNames[f].Substring(0, 1), tone);
-                Label(new Rect(slot.x - 4, slot.yMax + 4, slot.width + 8, 24), AnimalNames[f], 15, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
 
             float by = 662;
             if (DarkButton(new Rect(Width / 2 - 250, by, 220, 64), "다시 입력")) { draft = null; birthBack = View.Reading; view = View.Birth; }
             if (GoldButton(new Rect(Width / 2 + 30, by, 220, 64), "홈으로")) EnterHome(false);
+        }
+
+        // 풀이 화면 끌기·관성·휠
+        void ReadingScrollInput()
+        {
+            var e = Event.current;
+            float max = Mathf.Max(0, readingContent - ReadingView.height);
+            if (e.type == EventType.MouseDown && ReadingView.Contains(e.mousePosition))
+            {
+                readingDragging = true; readingDragY = e.mousePosition.y; readingDragAt = Time.unscaledTime; readingVelocity = 0;
+                e.Use();
+            }
+            else if (readingDragging && e.type == EventType.MouseDrag)
+            {
+                float delta = e.mousePosition.y - readingDragY, dt = Mathf.Max(Time.unscaledTime - readingDragAt, .008f);
+                readingDragY = e.mousePosition.y; readingDragAt = Time.unscaledTime;
+                readingScroll -= delta;
+                readingVelocity = Mathf.Lerp(readingVelocity, -delta / dt, .5f);
+                e.Use();
+            }
+            else if (readingDragging && e.rawType == EventType.MouseUp)
+            {
+                readingDragging = false;
+                if (Time.unscaledTime - readingDragAt > .12f) readingVelocity = 0;
+                e.Use();
+            }
+            else if (e.type == EventType.ScrollWheel && ReadingView.Contains(e.mousePosition))
+            {
+                readingScroll += e.delta.y * 40;
+                readingVelocity = 0;
+                e.Use();
+            }
+            else if (e.type == EventType.Repaint && !readingDragging && Mathf.Abs(readingVelocity) > 20)
+            {
+                float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
+                readingScroll += readingVelocity * dt;
+                readingVelocity *= Mathf.Exp(-5 * dt);
+            }
+            if (readingScroll < 0 || readingScroll > max) readingVelocity = 0;
+            readingScroll = Mathf.Clamp(readingScroll, 0, max);
+        }
+
+        // 칸 제목: 금빛 작은 네모 + 글자
+        void SectionTitle(float x, float y, string title)
+        {
+            var c = new Vector2(x + 5, y + 13);
+            Fill(new Rect(c.x - 4, c.y - 4, 8, 8), Gold, 2);
+            Label(new Rect(x + 16, y, 300, 26), title, 18, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+        }
+
+        // 오행 칩: 한자 색 네모 + "목 많음/부족"
+        void ElementChip(Rect r, int element, string tag, Color tone)
+        {
+            Fill(r, new Color(tone.r, tone.g, tone.b, .14f), r.height / 2);
+            Outline(r, tone, 1.3f, r.height / 2);
+            var tile = new Rect(r.x + 5, r.y + 4, r.height - 8, r.height - 8);
+            Fill(tile, Color.Lerp(TileTones[element], Color.black, .1f), 6);
+            Label(tile, "木火土金水"[element].ToString(), 15, Color.white, TextAnchor.MiddleCenter);
+            Label(new Rect(tile.xMax + 6, r.y, r.width - tile.width - 14, r.height), $"{"목화토금수"[element]} {tag}", 15, tone, TextAnchor.MiddleLeft, FontStyle.Bold);
+        }
+
+        // ── 오행 오각형: 위부터 시계 방향으로 목·화·토·금·수(상생 순서). 그림(격자·채움·테두리)은 한 번 만든 텍스처, 꼭짓점 이름표는 GUI로. ──
+        Texture2D radarTexture;
+        string radarKey;
+        const float PentagonSize = 270, PentagonRadius = .40f;
+
+        void DrawElementPentagon(Vector2 center, int[] counts, int most, int least)
+        {
+            int scale = Mathf.Max(3, Mathf.Max(counts[0], Mathf.Max(counts[1], Mathf.Max(counts[2], Mathf.Max(counts[3], counts[4])))));
+            var tex = RadarTexture(counts, scale);
+            GUI.DrawTexture(new Rect(center.x - PentagonSize / 2, center.y - PentagonSize / 2, PentagonSize, PentagonSize), tex);
+            float radius = PentagonSize * PentagonRadius;
+            var lack = (Color)new Color32(150, 190, 235, 255);
+            for (int e = 0; e < 5; e++)
+            {
+                float angle = (-90 + 72 * e) * Mathf.Deg2Rad;
+                var dir = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                // 꼭짓점의 값 점
+                var dot = center + dir * radius * Mathf.Max(counts[e] / (float)scale, .06f);
+                Fill(new Rect(dot.x - 5, dot.y - 5, 10, 10), Color.Lerp(Tones[e], Color.white, .2f), 5);
+                Outline(new Rect(dot.x - 5, dot.y - 5, 10, 10), Ink, 1.2f, 5);
+                // 이름표: 한자 색 칸 + 글자 수
+                var p = center + dir * (radius + 34);
+                var badge = new Rect(p.x - 22, p.y - 22, 44, 44);
+                if (e == most) Fill(Grow(badge, 4), new Color(Gold.r, Gold.g, Gold.b, .25f), 12);
+                Fill(badge, Color.Lerp(TileTones[e], Color.black, .1f), 10);
+                Outline(badge, e == most ? Gold : e == least ? lack : new Color(1, 1, 1, .4f), e == most || e == least ? 2 : 1.2f, 10);
+                Label(new Rect(badge.x, badge.y + 1, badge.width, 26), "木火土金水"[e].ToString(), 19, Color.white, TextAnchor.MiddleCenter);
+                Label(new Rect(badge.x, badge.y + 24, badge.width, 18), counts[e].ToString(), 13, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+        }
+
+        // 오각형 텍스처(명식이 바뀔 때만 다시 만든다): 바탕 · 격자(글자 수마다) · 바퀴살 · 채움(금빛 반투명) · 테두리
+        Texture2D RadarTexture(int[] counts, int scale)
+        {
+            string key = $"{counts[0]},{counts[1]},{counts[2]},{counts[3]},{counts[4]}/{scale}";
+            if (radarTexture != null && radarKey == key) return radarTexture;
+            const int n = 400;
+            if (radarTexture == null)
+                radarTexture = new Texture2D(n, n, TextureFormat.RGBA32, false) { hideFlags = HideFlags.DontSave, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            radarKey = key;
+            float half = n / 2f, radius = n * PentagonRadius;
+            // 텍스처는 아래가 0이라 화면 위쪽을 +y로 뒤집어 꼭짓점을 둔다.
+            var outer = new Vector2[5];
+            var shape = new Vector2[5];
+            var center = new Vector2(half, half);
+            for (int e = 0; e < 5; e++)
+            {
+                float angle = (-90 + 72 * e) * Mathf.Deg2Rad;
+                var dir = new Vector2(Mathf.Cos(angle), -Mathf.Sin(angle));
+                outer[e] = center + dir * radius;
+                shape[e] = center + dir * radius * Mathf.Max(counts[e] / (float)scale, .06f);
+            }
+            var pixels = new Color32[n * n];
+            Color gold = Gold;
+            for (int py = 0; py < n; py++)
+                for (int px = 0; px < n; px++)
+                {
+                    var p = new Vector2(px + .5f, py + .5f);
+                    var col = new Color(0, 0, 0, 0);
+                    if (InPolygon(p, outer)) Over(ref col, Color.white, .05f);
+                    for (int level = 1; level <= scale; level++)
+                    {
+                        float t = level / (float)scale, d = float.MaxValue;
+                        for (int e = 0; e < 5; e++)
+                            d = Mathf.Min(d, SegmentDistance(p, center + (outer[e] - center) * t, center + (outer[(e + 1) % 5] - center) * t));
+                        Over(ref col, Color.white, Mathf.Clamp01(1.6f - d) * (level == scale ? .32f : .13f));
+                    }
+                    float spoke = float.MaxValue;
+                    for (int e = 0; e < 5; e++) spoke = Mathf.Min(spoke, SegmentDistance(p, center, outer[e]));
+                    Over(ref col, Color.white, Mathf.Clamp01(1.4f - spoke) * .12f);
+                    if (InPolygon(p, shape)) Over(ref col, gold, .38f);
+                    float edge = float.MaxValue;
+                    for (int e = 0; e < 5; e++) edge = Mathf.Min(edge, SegmentDistance(p, shape[e], shape[(e + 1) % 5]));
+                    Over(ref col, gold, Mathf.Clamp01(3.2f - edge));
+                    pixels[py * n + px] = col;
+                }
+            radarTexture.SetPixels32(pixels);
+            radarTexture.Apply();
+            return radarTexture;
+        }
+
+        static void Over(ref Color dst, Color src, float a)
+        {
+            if (a <= 0) return;
+            float outA = a + dst.a * (1 - a);
+            if (outA <= 0) return;
+            dst = new Color((src.r * a + dst.r * dst.a * (1 - a)) / outA, (src.g * a + dst.g * dst.a * (1 - a)) / outA, (src.b * a + dst.b * dst.a * (1 - a)) / outA, outA);
+        }
+
+        static float SegmentDistance(Vector2 p, Vector2 a, Vector2 b)
+        {
+            var ab = b - a;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-4f));
+            return (p - (a + ab * t)).magnitude;
+        }
+
+        static bool InPolygon(Vector2 p, Vector2[] poly)
+        {
+            bool inside = false;
+            for (int i = 0, j = poly.Length - 1; i < poly.Length; j = i++)
+                if ((poly[i].y > p.y) != (poly[j].y > p.y) && p.x < (poly[j].x - poly[i].x) * (p.y - poly[i].y) / (poly[j].y - poly[i].y) + poly[i].x)
+                    inside = !inside;
+            return inside;
+        }
+
+        // 띠(작게, 위쪽) · 어울리는 동물 셋(삼합 둘 + 육합 하나) · 아래 설명
+        void DrawAnimalPanel(Rect r, int animal)
+        {
+            float x = r.x + 22, w = r.width - 44;
+            SectionTitle(x, r.y + 12, "띠");
+            var cub = new Rect(x, r.y + 46, 72, 72);
+            Fill(cub, new Color(Gold.r, Gold.g, Gold.b, .10f + .05f * Mathf.Sin(Time.unscaledTime * 2.4f)), 36);
+            if (!DrawArt(Grow(cub, -6), ArtPath(animal, 0), Color.white)) Placeholder(cub, AnimalNames[animal].Substring(0, 1), Tones[BranchElements[animal]]);
+            Label(new Rect(cub.xMax + 14, cub.y + 4, w - 90, 32), $"{AnimalNames[animal]}띠 <size=15><color=#9A9F9A>{Branches[animal]}</color></size>", 24, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(cub.xMax + 14, cub.y + 38, w - 90, 24), Saju.AnimalKeywords[animal], 15, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Block(new Rect(x, r.y + 132, w, 1), new Color(1, 1, 1, .1f));
+
+            SectionTitle(x, r.y + 142, "어울리는 동물");
+            var friends = Saju.Friends(animal);
+            const float slot = 62;
+            float sx = x + (w - (slot * 3 + 40)) / 2;
+            for (int k = 0; k < friends.Length; k++)
+            {
+                int f = friends[k];
+                var s = new Rect(sx + k * (slot + 20), r.y + 176, slot, slot);
+                Color tone = Tones[BranchElements[f]];
+                Fill(s, new Color(tone.r, tone.g, tone.b, .22f), 12);
+                Outline(s, new Color(tone.r, tone.g, tone.b, .9f), 1.5f, 12);
+                if (!DrawArt(Grow(s, -5), ArtPath(f, 0), Color.white)) Placeholder(s, AnimalNames[f].Substring(0, 1), tone);
+                Label(new Rect(s.x - 10, s.yMax + 2, s.width + 20, 20), AnimalNames[f], 14, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+                var tag = new Rect(s.center.x - 22, s.yMax + 23, 44, 18);
+                Color tagTone = k < 2 ? TrioTone : SeasonTone;
+                Fill(tag, new Color(tagTone.r, tagTone.g, tagTone.b, .18f), 9);
+                Label(tag, k < 2 ? "삼합" : "육합", 11, tagTone, TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+            Label(new Rect(x, r.y + 292, w, r.height - 300), FriendText(animal), 14, Cream, TextAnchor.UpperLeft, FontStyle.Normal, true);
+        }
+
+        // 어울리는 동물 설명: 삼합(셋이 모여 한 오행) · 육합(짝꿍) · 게임에서 부를 수 있는 신수
+        string FriendText(int animal)
+        {
+            var friends = Saju.Friends(animal);
+            int g = 0;
+            for (int k = 0; k < 4; k++) if (System.Array.IndexOf(Trios[k], animal) >= 0) g = k;
+            string trioElement = new[] { "목(木)", "화(火)", "금(金)", "수(水)" }[g];
+            int leader = Trios[g][1];
+            string a = AnimalNames[friends[0]], b = AnimalNames[friends[1]], c = AnimalNames[friends[2]], divine = Name(12 + g);
+            string members = string.Join("·", Trios[g].Where(s => s != leader).Select(s => AnimalNames[s]));
+            return $"{a}·{b}{Josa(b, "은", "는")} {AnimalNames[animal]}띠와 삼합을 이루는 친구예요. 셋이 모이면 {trioElement}의 큰 기운이 완성돼요. "
+                 + $"{c}{Josa(c, "은", "는")} 육합으로 맺어진 짝꿍이라 서로의 빈자리를 채워 줘요.\n"
+                 + $"<color=#E9C982>필드에 {AnimalNames[leader]} 왕과 {members} 성체를 모으면 신수 {divine}{Josa(divine, "을", "를")} 부를 수 있어요.</color>";
+        }
+
+        // 받침이 있으면 first, 없으면 second(은/는, 을/를)
+        static string Josa(string word, string first, string second)
+        {
+            if (string.IsNullOrEmpty(word)) return second;
+            char ch = word[word.Length - 1];
+            return ch >= 0xAC00 && ch <= 0xD7A3 && (ch - 0xAC00) % 28 != 0 ? first : second;
+        }
+
+        // 따뜻한 글 세 마디(2줄 왼쪽 칸)
+        const int StoryFont = 16;
+        float StoryHeight(float width, int[] pillars, int most, int least, int animal)
+        {
+            float w = width - 48, h = 18;
+            h += 34 + 40 + TextHeight(Saju.DayStory(pillars), StoryFont, w) + 22;
+            h += 34 + TextHeight(Saju.ElementMuch[most], StoryFont, w) + 10 + TextHeight(Saju.ElementLack[least], StoryFont, w) + 22;
+            h += 34 + TextHeight(Saju.AnimalStories[animal], StoryFont, w) + 18;
+            return h;
+        }
+
+        void DrawStories(Rect r, int[] pillars, int most, int least, int animal)
+        {
+            float x = r.x + 24, w = r.width - 48, y = r.y + 18;
+            // 나는 어떤 사람일까요: 일간 칩 + 한 줄 + 이야기
+            SectionTitle(x, y, "나는 어떤 사람일까요");
+            y += 34;
+            int dayStem = Stem(pillars[2]), dayElement = StemElement(pillars[2]);
+            var chip = new Rect(x, y + 4, 104, 30);
+            Fill(chip, TileTone(dayElement, dayStem % 2 == 0), 15);
+            Outline(chip, new Color(1, 1, 1, .35f), 1.2f, 15);
+            Label(chip, $"일간 {Stems[dayStem]}{"木火土金水"[dayElement]}", 15, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            string define = Saju.Define(pillars);
+            Label(new Rect(chip.xMax + 12, y, w - chip.width - 12, 38), define, FitSize(define, 22, w - chip.width - 12, FontStyle.Bold), Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            y += 40;
+            y = Paragraph(x, y, w, Saju.DayStory(pillars)) + 22;
+            // 오행으로 본 나
+            SectionTitle(x, y, "오행으로 본 나");
+            y += 34;
+            y = Paragraph(x, y, w, Saju.ElementMuch[most]) + 10;
+            y = Paragraph(x, y, w, Saju.ElementLack[least]) + 22;
+            // 띠 이야기
+            SectionTitle(x, y, $"{AnimalNames[animal]}띠 이야기");
+            y += 34;
+            Paragraph(x, y, w, Saju.AnimalStories[animal]);
+        }
+
+        float Paragraph(float x, float y, float w, string body)
+        {
+            float h = TextHeight(body, StoryFont, w);
+            Label(new Rect(x, y, w, h + 4), body, StoryFont, Paper, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            return y + h;
+        }
+
+        float TextHeight(string body, int size, float width)
+        {
+            text.fontSize = size;
+            text.fontStyle = FontStyle.Normal;
+            bool wrap = text.wordWrap;
+            text.wordWrap = true;
+            float h = text.CalcHeight(new GUIContent(body), width);
+            text.wordWrap = wrap;
+            return h;
+        }
+
+        // ── 명식의 선물(2026-12-15 사용자 요청): 새 원정을 시작할 때 받는 세 가지. 값은 DefenseRun이 계산한다. ──
+        void DrawBlessings(Rect r, int[] pillars, int animal)
+        {
+            float x = r.x + 20, w = r.width - 40, y = r.y + 14;
+            SectionTitle(x, y, "명식의 선물");
+            Label(new Rect(x + 16, y + 26, w - 16, 20), "새 원정 시작 때", 13, Muted, TextAnchor.MiddleLeft);
+            y += 56;
+            int day = DayElement(pillars), wealth = WealthElement(pillars), wealthCount = WealthCount(pillars);
+            string dayName = "목화토금수"[day].ToString(), wealthName = "목화토금수"[wealth].ToString();
+            int percent = data.birthElementUpgrade * data.elementUpgrade.attack;
+            // ① 띠 동물
+            var icon = BlessingCard(new Rect(x, y, w, 108), "띠 동물", $"{AnimalNames[animal]} 새끼 1마리",
+                "태어난 해의 동물이 첫 동료가 되어 함께 떠나요.");
+            if (!DrawArt(Grow(icon, -4), ArtPath(animal, 0), Color.white)) Placeholder(icon, AnimalNames[animal].Substring(0, 1), Tones[BranchElements[animal]]);
+            y += 118;
+            // ② 일간 오행 강화
+            icon = BlessingCard(new Rect(x, y, w, 108), "일간 오행", $"{"木火土金水"[day]} {dayName} 오행 강화 +{data.birthElementUpgrade}",
+                $"일간은 '나'를 뜻해요. 나와 같은 {dayName} 기운의 동물이 공격·체력 +{percent}%로 시작해요.");
+            Fill(Grow(icon, -8), Color.Lerp(TileTones[day], Color.black, .1f), 10);
+            Label(Grow(icon, -8), "木火土金水"[day].ToString(), 26, Color.white, TextAnchor.MiddleCenter);
+            y += 118;
+            // ③ 재성 = 재물
+            icon = BlessingCard(new Rect(x, y, w, 108), "재성 · 재물운", $"시작 금전 +{BlessingGold(pillars, data)}",
+                $"나({dayName})가 다스리는 {wealthName} 기운은 재물(재성)을 뜻해요. 명식에 {wealthName} 기운이 {wealthCount}개 있어요.");
+            GoldIcon(icon.center, 18);
+        }
+
+        // 선물 카드 틀: 왼쪽 동그란 그림 자리(돌려줌) · 작은 이름 · 큰 효과 · 설명
+        Rect BlessingCard(Rect r, string kind, string effect, string body)
+        {
+            Fill(r, new Color(.08f, .09f, .12f, .9f), 12);
+            Outline(r, new Color(Gold.r, Gold.g, Gold.b, .4f), 1.3f, 12);
+            var icon = new Rect(r.x + 12, r.center.y - 34, 68, 68);
+            Fill(icon, new Color(Gold.r, Gold.g, Gold.b, .10f), 34);
+            Outline(icon, new Color(Gold.r, Gold.g, Gold.b, .5f), 1.2f, 34);
+            float tx = icon.xMax + 14, tw = r.xMax - 12 - tx;
+            Label(new Rect(tx, r.y + 8, tw, 18), kind, 13, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(tx, r.y + 26, tw, 26), effect, FitSize(effect, 18, tw, FontStyle.Bold), Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(tx, r.y + 54, tw, r.height - 58), body, 13, Cream, TextAnchor.UpperLeft, FontStyle.Normal, true);
+            return icon;
         }
 
         // ── 홈 화면: 제목 + 메뉴 + 내 명식 카드 + 아래쪽 십이지 새끼 행렬 ──

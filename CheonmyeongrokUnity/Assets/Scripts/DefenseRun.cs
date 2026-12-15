@@ -53,6 +53,9 @@ namespace Cheonmyeongrok
         // 판 시작 goldStart(첫 라운드 2번 소환 = 100 + 150). 다음 라운드마다 goldPerRound + 이자(남은 금전 interestStep마다 interestGold, 최대 interestMax).
         // 라운드 수입·이자는 테스트값(금전을 모으는 의미). 업적 보상도 금전이다.
         public int summonGold = 100, summonGoldStep = 50, goldStart = 250, goldPerRound = 100, interestStep = 100, interestGold = 10, interestMax = 50;
+        // 명식의 선물(2026-12-15 사용자 요청, 테스트값): 새 원정 시작 때 ① 띠 동물 새끼 1마리 ② 일간(나) 오행 강화 birthElementUpgrade단계
+        //   ③ 재성(일간이 이기는 오행 = 재물) 글자 수만큼 금전: birthGoldBase + 글자마다 birthGoldPer, 최대 birthGoldMax.
+        public int birthElementUpgrade = 1, birthGoldBase = 50, birthGoldPer = 50, birthGoldMax = 250;
         public Achievement[] achievements;
         public Growth basicGrowth, specialGrowth;
         public UpgradeRule upgrade;
@@ -1513,6 +1516,25 @@ namespace Cheonmyeongrok
             summoned[data.ElementOf(species)]++;
             CheckAchievements(data);
         }
+
+        // 명식의 선물(2026-12-15 사용자 요청): 새 원정 시작 때 내 명식(연·월·일·시주, 시를 모르면 시주 -1)으로 세 가지를 받는다.
+        //   ① 띠(연주 지지) 동물 새끼 1마리 ② 일간(일주 천간 = 나) 오행 강화 +birthElementUpgrade(정수 오행 업그레이드와 같은 효과)
+        //   ③ 재성(일간이 이기는 오행, 사주에서 재물) 글자 수만큼 시작 금전. 사주 용어는 전통에서, 게임 효과는 게임이 정한 것.
+        public void Blessing(int[] pillars, DefenseData data, Func<int, int> draw)
+        {
+            if (pillars == null || pillars.Length < 4) return;
+            Gift(Branch(pillars[0]), data, draw);
+            elementUpgrades[DayElement(pillars)] += data.birthElementUpgrade;
+            gold += BlessingGold(pillars, data);
+        }
+
+        // 일간 오행(나)
+        public static int DayElement(int[] pillars) => StemElement(pillars[2]);
+        // 재성 = 일간이 이기는(극하는) 오행: 목→토, 화→금, 토→수, 금→목, 수→화
+        public static int WealthElement(int[] pillars) => (DayElement(pillars) + 2) % 5;
+        public static int WealthCount(int[] pillars) => Saju.Elements(pillars)[WealthElement(pillars)];
+        public static int BlessingGold(int[] pillars, DefenseData data) =>
+            Math.Min(data.birthGoldMax, data.birthGoldBase + data.birthGoldPer * WealthCount(pillars));
 
         public void PracticeGive(int essenceGain, int soulGain)
         {
