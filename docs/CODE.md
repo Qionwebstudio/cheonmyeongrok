@@ -17,7 +17,7 @@
 - `Ally.strike·tx·ty`는 공격 연출(근거리 찌르기, 원거리 투사체)에만 쓴다.
 
 ## `Assets/Scripts/Saju.cs` (순수 C#)
-- `Profile`(생년월일·태어난 시 지지, PlayerPrefs `Cheonmyeongrok.Unity.Profile.v1`)과 `Saju`: 연·월·일·시주 계산(입춘·절입일은 평균 날짜로 근사, 1900-01-01 = 甲戌일), 오행 수, 일간 한 줄 정의, 띠와 어울리는 동물(삼합 둘 + 육합 하나).
+- `Profile`(생년월일·태어난 시 지지, PlayerPrefs `Cheonmyeongrok.Unity.Profile.v1`)과 `Saju`: 연·월·일·시주 계산(절입은 태양 황경으로 시각까지 계산, 시진은 한국식 30분 기준(子시 23:30~01:30)이고 절입일이면 시진 가운데로 가름. 2026-12-15 평균 날짜 근사에서 바꿈, 1900-01-01 = 甲戌일), 오행 수, 일간 한 줄 정의, 띠와 어울리는 동물(삼합 둘 + 육합 하나).
 
 ## `Assets/Scripts/SanctuaryHome.cs` (`Sanctuary`의 partial)
 - 화면 흐름(`View`): 처음이면 `Birth`(생년월일 −·+ 입력, 오른쪽에 명식 바로 세움) → `Reading`(내 명식 풀이) → `Home`(이어하기·새 원정·연습, 내 명식 카드, 십이지 새끼 행렬) → `Game`. `EnterGame`/`EnterHome`이 판을 읽고 비운다(홈에서는 `run == null`).

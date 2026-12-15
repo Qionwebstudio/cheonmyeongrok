@@ -5,7 +5,7 @@ namespace Cheonmyeongrok
 {
     // 내 고유 명식(2026-12-15 사용자 요청): 생년월일(양력)·태어난 시로 연·월·일·시주를 세우고 간단한 풀이를 만든다.
     // 순수 C#(UnityEngine 미참조). 간지 계산은 전통 방식이고, 풀이 문구·동물 선물은 게임이 정한 것이다.
-    // 절기(입춘 등)는 해마다 하루쯤 다르지만 평균 날짜로 근사한다(게임용 풀이).
+    // 절기(입춘 등)는 태양 황경으로 시각까지 계산한다(SunLongitude). 시는 시진 단위라 절입 시각이 그 시진 안이면 시진 가운데로 가른다.
     [Serializable]
     public sealed class Profile
     {
@@ -24,19 +24,34 @@ namespace Cheonmyeongrok
         // 천간·지지 번호 → 60갑자 번호(甲子 = 0)
         public static int Index(int stem, int branch) => ((6 * stem - 5 * branch) % 60 + 60) % 60;
 
-        // 1~12월의 절입일(소한·입춘·경칩·청명·입하·망종·소서·입추·백로·한로·입동·대설) 평균 날짜
-        static readonly int[] TermDay = { 6, 4, 6, 5, 6, 6, 7, 8, 8, 8, 7, 7 };
-
         public static int DaysIn(int year, int month) => DateTime.DaysInMonth(year, month);
+
+        // 태어난 시각(한국 표준시, 시진 가운데)의 태양 황경(도). 절입(입춘 315°, 경칩 345° … 대설 255°, 소한 285°)을 날짜가 아니라
+        // 실제 시각으로 가른다(2026-12-15: 평균 날짜로는 절입일 새벽생의 월지가 틀렸다. 예: 1996-12-07 축시는 대설(05시 반쯤) 전이라 亥월).
+        // Meeus 저정밀 식, 오차 약 0.01°(15분 안팎). hour: 시진(0 子시 23:30~01:30 … 한국식 30분 기준), 모르면 정오.
+        public static double SunLongitude(int year, int month, int day, int hour)
+        {
+            double clock = hour < 0 ? 12 : hour * 2 + .5;   // 시진 가운데(子시 00:30, 丑시 02:30 …)
+            var ut = new DateTime(year, month, day).AddHours(clock - 9);
+            double jd = 2440587.5 + (ut - new DateTime(1970, 1, 1)).TotalDays, t = (jd - 2451545.0) / 36525;
+            double l0 = 280.46646 + 36000.76983 * t + .0003032 * t * t;
+            double m = (357.52911 + 35999.05029 * t - .0001537 * t * t) * Math.PI / 180;
+            double c = (1.914602 - .004817 * t - .000014 * t * t) * Math.Sin(m) + (.019993 - .000101 * t) * Math.Sin(2 * m) + .000289 * Math.Sin(3 * m);
+            double omega = (125.04 - 1934.136 * t) * Math.PI / 180;
+            double lambda = l0 + c - .00569 - .00478 * Math.Sin(omega);
+            return (lambda % 360 + 360) % 360;
+        }
 
         // 연·월·일·시주(60갑자 번호). 시를 모르면 시주는 -1.
         public static int[] Pillars(int year, int month, int day, int hour)
         {
-            // 연주: 입춘 전이면 지난해
-            int sajuYear = month < 2 || (month == 2 && day < TermDay[1]) ? year - 1 : year;
+            // 월지: 입춘(황경 315°)이 寅월의 시작, 30°마다 다음 달(… 입동 225° 亥, 대설 255° 子, 소한 285° 丑)
+            double sun = SunLongitude(year, month, day, hour);
+            int monthBranch = (2 + (int)Math.Floor(((sun - 315) % 360 + 360) % 360 / 30)) % 12;
+            // 연주: 입춘 전(1·2월인데 아직 子·丑월)이면 지난해
+            int sajuYear = month <= 2 && monthBranch <= 1 ? year - 1 : year;
             int yearCard = ((sajuYear - 4) % 60 + 60) % 60;
-            // 월주: 그달 절입일 뒤면 그달 지지(1월 丑 … 12월 子), 전이면 앞달 지지. 천간은 연간에서(갑기년 丙寅월부터)
-            int monthBranch = day >= TermDay[month - 1] ? month % 12 : (month + 11) % 12;
+            // 월간은 연간에서(갑기년 丙寅월부터)
             int monthStem = (DefenseRun.Stem(yearCard) * 2 + 2 + (monthBranch + 10) % 12) % 10;
             // 일주: 1900-01-01이 甲戌일(10)
             int days = (int)(new DateTime(year, month, day) - new DateTime(1900, 1, 1)).TotalDays;

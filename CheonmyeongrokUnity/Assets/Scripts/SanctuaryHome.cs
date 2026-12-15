@@ -170,7 +170,7 @@ namespace Cheonmyeongrok
             d = Stepper(x, y, w, "일", $"{draft.day}", false);
             if (d != 0) draft.day = (draft.day - 1 + d + days) % days + 1;
             y += 100;
-            string hour = draft.hour < 0 ? "모름" : $"{Branches[draft.hour]}시 {(draft.hour * 2 + 23) % 24:00}~{(draft.hour * 2 + 1) % 24:00}";
+            string hour = draft.hour < 0 ? "모름" : $"{Branches[draft.hour]}시 {(draft.hour * 2 + 23) % 24:00}:30~{(draft.hour * 2 + 1) % 24:00}:30";   // 한국식 시진(子시 23:30~01:30)
             d = Stepper(x, y, w, "시", hour, false);
             if (d != 0) draft.hour = (draft.hour + 1 + d + 13) % 13 - 1;
 
