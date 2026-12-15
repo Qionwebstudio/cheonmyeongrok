@@ -37,7 +37,7 @@ namespace Cheonmyeongrok
         // (전장 높이 비율: 1이면 전장(양 진영 위 끝 ~ 음 진영 아래 끝) 어디서나, 0이면 구분선 한 줄. 나온 높이로 진영을 정한다),
         // 마리마다 속도 ±enemyPace·크기 ±enemySize, 1~enemyGroup마리씩 무리 지어 나오고, enemyStraggler 확률로 한 마리가 늦게 온다.
         public double enemySpeed = 1, enemySpread, enemyPace, enemySize, enemyStraggler;
-        // 십이지 무리 기본 속도(0이면 예전 적 구성 평균). 2026-12-15 보스 걸음과 같게(0.04 → 0.06, 사용자 요청으로 빠르게).
+        // 십이지 무리 기본 속도(0이면 예전 적 구성 평균). 2026-12-15 보스 걸음과 같게(0.04 → 0.2, 사용자 요청으로 빠르게).
         public double hordeSpeed;
         public int enemyGroup = 1;
         // 영수 승급(2026-12-15 사용자 결정): 최대 레벨 왕이 정수 ascendEssence개로 영수가 된다.
@@ -87,7 +87,8 @@ namespace Cheonmyeongrok
         [Serializable] public sealed class EnemyTypes { public EnemyType wisp, imp, boar, warden, bounty; }
         [Serializable] public sealed class Quest { public string id, name; public int[] members; public bool elements; public int bonus, repair; }
         // 업적(2026-12-15 사용자 요청): members 동물을 종마다 tier 등급으로 count마리씩 동시에 가지면 달성, 업적 칸에서 받으면 금전 gold.
-        [Serializable] public sealed class Achievement { public string id, name, goal; public int[] members; public int tier, count, gold; }
+        // kind는 DefenseRun.AchievementProgress 참고(비어 있으면 own). exact면 그 등급만 센다.
+        [Serializable] public sealed class Achievement { public string id, name, goal, kind; public int[] members; public int tier, count, gold; public bool exact; }
         // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
         // 놓쳤을 때 성문 피해 penalty. 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
         [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, cooldowns, penalty; }
@@ -535,6 +536,7 @@ namespace Cheonmyeongrok
             {
                 if (counts[animal] == 0) continue;
                 int tier = Math.Min(3, counts[animal] - 1);
+                bestSummon = Math.Max(bestSummon, tier + 1);
                 seen[animal] = 1;
                 Add(animal, tier, animal % 2);
                 log.Add($"{AnimalNames[animal]} {TierNames[tier]}" + (counts[animal] >= 2 ? $" (공명 ×{counts[animal]})" : ""));
@@ -566,20 +568,67 @@ namespace Cheonmyeongrok
             phase = Phase.Arrange;
         }
 
-        // ── 업적 ──
-        // 한 업적의 진행: 종마다 min(가진 수, count)를 더한 값 / 종 수 × count
-        public int AchievementProgress(DefenseData.Achievement a) =>
-            a.members.Sum(s => Math.Min(a.count, beasts.Count(b => b.species == s && b.tier == a.tier)));
+        // ── 업적(2026-12-15): kind마다 지금 값(now)과 목표(goal)를 센다. 한 번 달성하면 조건이 깨져도 달성으로 남는다. ──
+        //   own: members 종마다 tier 등급(exact면 그 등급만, 아니면 그 이상) count마리씩 동시에 / any: 한 종이 tier 이상으로 count마리
+        //   elements: tier 이상 동물의 서로 다른 오행 count개 / trio·season: 삼합·방합 하나의 세 동물이 모두 tier 이상
+        //   divine: 신수(members가 있으면 그 종만) count마리 / gold: 금전 count / wave: 막은 라운드 count
+        //   kills: 이번 원정 처치 count / bounty: 현상금 보스 처치 count / summon: 한 번에 tier 등급 이상 소환
+        //   lanes: 양진·음진 모두 count마리 / level: 한 동물이 Lv count
+        // 원정 누적 기록(업적용): 처치 수, 현상금 보스 처치 수, 소환한 가장 높은 등급 + 1(0이면 아직 없음)
+        public int totalKills, bountyTotal, bestSummon;
 
-        public int AchievementHave(DefenseData.Achievement a, int species) => beasts.Count(b => b.species == species && b.tier == a.tier);
+        bool Counts(DefenseData.Achievement a, Beast b) => a.exact ? b.tier == a.tier : b.tier >= a.tier;
 
-        // 동물이 늘어날 때(소환·선물·귀순·연습 소환) 부른다. 한 번 달성하면 동물이 줄어도 달성으로 남는다.
-        public void CheckAchievements(DefenseData data)
+        public int AchievementHave(DefenseData.Achievement a, int species) => beasts.Count(b => b.species == species && Counts(a, b));
+
+        public void AchievementProgress(DefenseData.Achievement a, DefenseData data, out int now, out int goal)
         {
-            if (data.achievements == null) return;
+            int count = Math.Max(1, a.count);
+            goal = count;
+            switch (a.kind)
+            {
+                case "any":
+                    var pool = a.members != null && a.members.Length > 0 ? a.members : Enumerable.Range(0, 12).ToArray();
+                    now = pool.Max(s => AchievementHave(a, s));
+                    break;
+                case "elements":
+                    now = beasts.Where(b => b.species < SynergySpecies && b.tier >= a.tier).Select(b => data.ElementOf(b.species)).Distinct().Count();
+                    break;
+                case "trio":
+                case "season":
+                    goal = 3;
+                    now = (a.kind == "trio" ? Trios : Seasons).Max(g => g.Count(s => beasts.Any(b => b.species == s && b.tier >= a.tier)));
+                    break;
+                case "divine":
+                    now = beasts.Count(b => IsSpecial(b.species) && (a.members == null || a.members.Length == 0 || a.members.Contains(b.species)));
+                    break;
+                case "gold": now = gold; break;
+                case "wave": now = wave - 1 + (phase == Phase.Clear || phase == Phase.Won ? 1 : 0); break;
+                case "kills": now = totalKills; break;
+                case "bounty": now = bountyTotal; break;
+                case "summon": goal = a.tier + 1; now = bestSummon; break;
+                case "lanes": now = Math.Min(LaneCount(0), LaneCount(1)); break;
+                case "level": now = beasts.Where(b => b.species < 12).Select(b => b.level).DefaultIfEmpty(0).Max(); break;
+                default:   // own
+                    goal = a.members.Length * count;
+                    now = a.members.Sum(s => Math.Min(count, AchievementHave(a, s)));
+                    break;
+            }
+        }
+
+        // 새로 달성한 업적 수를 돌려준다. 동물·재화·기록이 바뀔 때마다 불러도 가볍다(달성한 것은 건너뜀).
+        public int CheckAchievements(DefenseData data)
+        {
+            if (data.achievements == null) return 0;
             achieved ??= new List<string>();
+            int fresh = 0;
             foreach (var a in data.achievements)
-                if (!achieved.Contains(a.id) && AchievementProgress(a) >= a.members.Length * a.count) achieved.Add(a.id);
+            {
+                if (achieved.Contains(a.id)) continue;
+                AchievementProgress(a, data, out int now, out int goal);
+                if (now >= goal) { achieved.Add(a.id); fresh++; }
+            }
+            return fresh;
         }
 
         public bool CanClaim(DefenseData.Achievement a) => achieved != null && achieved.Contains(a.id) && (rewarded == null || !rewarded.Contains(a.id));
@@ -1184,11 +1233,13 @@ namespace Cheonmyeongrok
                         int reward = data.bounty.reward[boss - 1];
                         essence += reward;
                         bountyKills++;
+                        bountyTotal++;
                         log.Add($"현상금 보스 {boss} 처치 · 정수 +{reward}");
                     }
                     else
                     {
                         defeated++;
+                        totalKills++;
                         soul += (IsHorde(enemy.type) ? enemy.soul : card.soul) * (Has(Fortune.Fee) ? 2 : 1);
                     }
                     enemies.RemoveAt(i);
@@ -1200,11 +1251,12 @@ namespace Cheonmyeongrok
                     .OrderByDescending(a => a.x).FirstOrDefault();
                 double stop = defender == null ? .02 : defender.x + .05;
                 double cold = center ? 0 : chill[enemy.lane];
-                // 보스가 아닌 모든 적(오른쪽에서 몰려오는 무리)은 보스와 같은 걸음 hordeSpeed(2026-12-15 사용자 요청, 0.06)로 걷는다.
+                // 보스가 아닌 모든 적(오른쪽에서 몰려오는 무리)은 보스와 같은 걸음 hordeSpeed(2026-12-15 사용자 요청, 0.2)로 걷는다.
                 // 그 위에 enemySpeed 배율·마리마다 pace(enemyPace)를 곱한다(지금은 1·0이라 보스와 똑같다). 감속·대운은 보스와 같게 적용.
                 bool isBoss = enemy.type == "warden" || enemy.type == "bounty";
                 double walk = !isBoss && data.hordeSpeed > 0 ? data.hordeSpeed : card.speed;
-                double speed = walk * (1 + Math.Min(level, 18) * .010) * (enemy.slowLeft > 0 ? 1 - enemy.slow : 1) * (1 - cold)
+                // 라운드가 올라도 빨라지지 않는다(2026-12-15 사용자 결정, 예전에는 라운드 레벨당 +1%).
+                double speed = walk * (enemy.slowLeft > 0 ? 1 - enemy.slow : 1) * (1 - cold)
                     * (Has(Fortune.Blossom) ? .75 : 1)
                     * (isBoss ? 1 : data.enemySpeed * enemy.Pace);
                 if (enemy.slowLeft > 0) { enemy.slowLeft -= dt; if (enemy.slowLeft <= 0) enemy.slow = 0; }
@@ -1494,7 +1546,7 @@ namespace Cheonmyeongrok
             CheckAchievements(data);
             wave++;
             phase = Phase.Prepare;
-            hand = Deal(draw);
+            // 라운드가 넘어가도 명식판은 그대로 둔다(2026-12-15 사용자 결정). 새 명식은 소환하거나 리롤할 때만 나온다.
             rolls = 0;
             ClearChallenges();
             bounty = Bounty.None;

@@ -153,6 +153,8 @@ namespace Cheonmyeongrok
         void Save()
         {
             if (run == null || view != View.Game) return;
+            // 저장할 때마다 업적 달성을 확인한다(동물·재화·기록이 바뀐 뒤에 저장하므로).
+            if (run.CheckAchievements(data) > 0) Notify("업적 달성 · 왼쪽 위 트로피", false);
             PlayerPrefs.SetString(practicing ? PracticeKey : SaveKey, JsonUtility.ToJson(run));
             PlayerPrefs.Save();
         }
@@ -202,7 +204,8 @@ namespace Cheonmyeongrok
 
 
         // ── 연습 칸(연습 모드에서만): 등급을 고르고 동물 그림을 누르면 바로 필드에 놓인다. 신수·재화·라운드·필드 비우기. ──
-        static readonly Rect PracticeRect = new Rect(Width - 10 - 368, 56, 368, 312);
+        // 시너지 현황(통계 버튼 아래)이 보이면 그 왼쪽으로 비켜 선다.
+        Rect PracticeRect => new Rect(Width - 10 - 368 - (trackerShown ? TrackerWidth + 8 : 0), 56, 368, 312);
 
         void DrawPractice()
         {
@@ -1618,12 +1621,12 @@ namespace Cheonmyeongrok
         void CardTitle(float x, float y, int species, int tier, int lane)
         {
             string title = $"{Name(species)} · {TierName(species, tier)}";
-            Label(new Rect(x, y, 120, 20), title, 12, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-            text.fontSize = 12;
+            Label(new Rect(x, y, 140, 20), title, 14, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            text.fontSize = 14;
             text.fontStyle = FontStyle.Bold;
-            // 두 네모가 같은 크기로 보이도록 정수 좌표에 놓는다.
-            float cx = Mathf.Round(x + text.CalcSize(new GUIContent(title)).x + 4), cy = Mathf.Round(y + 4);
-            const float size = 12, gap = 3;
+            // 음양·오행 네모(2026-12-15 사용자 요청으로 크게, 12 → 22px): 두 네모가 같은 크기로 보이도록 정수 좌표에 놓는다.
+            float cx = Mathf.Round(x + text.CalcSize(new GUIContent(title)).x + 6), cy = Mathf.Round(y - 1);
+            const float size = 22, gap = 4;
             bool yang = lane == 0;
             Chip(new Rect(cx, cy, size, size), yang ? "양" : "음", yang ? Color.white : Color.black, yang ? Color.black : Color.white);
             int element = data.ElementOf(species);
@@ -1635,17 +1638,17 @@ namespace Cheonmyeongrok
 
         void Chip(Rect r, string glyph, Color fill, Color ink)
         {
-            Fill(r, fill, 2);
-            Outline(r, new Color(.5f, .5f, .5f, .6f), 1, 2);
+            Fill(r, fill, 4);
+            Outline(r, new Color(.5f, .5f, .5f, .6f), 1, 4);
             if (chipStyle == null)
                 chipStyle = new GUIStyle(text)
                 {
                     padding = new RectOffset(0, 0, 0, 0), margin = new RectOffset(0, 0, 0, 0), contentOffset = Vector2.zero,
                     alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Overflow, wordWrap = false,
-                    fontSize = 9, fontStyle = FontStyle.Bold, richText = false
+                    fontSize = 14, fontStyle = FontStyle.Bold, richText = false
                 };
             chipStyle.normal.textColor = ink;
-            SharpLabel(r, glyph, chipStyle, 9);
+            SharpLabel(r, glyph, chipStyle, 14);
         }
 
         static string Delta(int amount) => amount > 0 ? $"  <color=#8EE07A>+{amount}</color>" : "";
