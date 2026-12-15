@@ -471,8 +471,9 @@ namespace Cheonmyeongrok
         enum Dock { None, Upgrade, Bounty }
         Dock dock;
         const float DockSize = 58, DockGap = 10;
-        // 현상금 칸: 첫 줄 위치(제목·열 이름 아래), 줄 높이(누르는 칸 40 + 간격 4)
-        const float BountyTop = 48, BountyRow = 44;
+        // 칸 높이(2026-12-15 사용자 요청: 위아래로 길어 전장을 가리지 않게, 왼쪽 아래에 낮고 넓게)
+        //   현상금: 제목 + 보스 카드 한 줄(가로로 7장) + 아래 안내 / 업그레이드: 제목 + [소울 줄 + 카드 5장] + [정수 줄 + 카드 5장]
+        const float DockHead = 28, BountyCard = 102, UpgradeSection = 20, UpgradeCard = 70;
         // 현상금 보스를 지금 도전할 수 없을 때 아이콘 바로 위에 잠깐(2초) 뜨는 안내
         string dockToast = "";
         float dockToastAt = -9;
@@ -485,13 +486,27 @@ namespace Cheonmyeongrok
             return new Rect(x, BoardRect.yMax - DockSize, DockSize, DockSize);
         }
 
-        // 열린 칸: 아이콘 바로 위. 오른쪽 끝을 명식판 왼쪽 끝 앞에 맞춰 명식판을 가리지 않는다.
+        // 열린 칸: 아이콘 바로 위, 화면 왼쪽 끝부터 명식판 왼쪽 끝 앞까지(명식판을 가리지 않는다).
         Rect DockPanel(Dock d)
         {
-            // 현상금 칸은 보스마다 한 줄(BountyRow) + 제목·열 이름·아래 안내
-            float w = 420, h = d == Dock.Upgrade ? 164 : BountyTop + data.bounty.hp.Length * BountyRow + 30;
+            float w = BoardRect.x - 6 - 10;
+            float h = d == Dock.Upgrade ? DockHead + 2 * (UpgradeSection + UpgradeCard) + 6 + 10 : DockHead + BountyCard + 28;
             var icon = DockButton(Dock.Bounty);
             return new Rect(BoardRect.x - 6 - w, icon.y - 8 - h, w, h);
+        }
+
+        // 아이콘(0 금전·2 소울·3 정수) + 숫자를 칸 가운데에
+        void IconAmount(Rect r, int icon, string value, int size, Color color)
+        {
+            text.fontSize = size;
+            text.fontStyle = FontStyle.Bold;
+            float tw = text.CalcSize(new GUIContent(value)).x, s = size * .42f, iw = s * 2, gap = 4;
+            float x0 = r.center.x - (iw + gap + tw) / 2;
+            var c = new Vector2(x0 + s, r.center.y);
+            if (icon == 0) GoldIcon(c, s);
+            else if (icon == 2) SoulIcon(c, s * .9f);
+            else EssenceIcon(c, s);
+            Label(new Rect(x0 + iw + gap, r.y, tw + 6, r.height), value, size, color, TextAnchor.MiddleLeft, FontStyle.Bold);
         }
 
         void DrawDock()
@@ -652,43 +667,34 @@ namespace Cheonmyeongrok
 
         void DrawBountyPanel(Rect r)
         {
-            // 보스 1–7(2026-12-15 사용자 요청으로 5 → 7): 보스마다 한 줄. 준비된 보스는 눌러서 도전(다시 누르면 취소), 쿨타임 중이면 다시 도전할 수 있는 라운드.
-            // 줄마다 보상을 미리 보여 준다(2026-12-15 사용자 요청): 금전(엽전 아이콘 + 개수, 모든 보스) · 정수(보라 보석 + 개수, 보스 4–7만), 놓쳤을 때 성문 피해. 경험치는 주지 않는다.
+            // 보스 1–7을 카드 한 줄로(2026-12-15 사용자 요청: 왼쪽 아래에 낮고 넓게). 준비된 보스는 눌러서 도전(다시 누르면 취소), 쿨타임 중이면 다시 도전할 수 있는 라운드.
+            // 카드 = 보스 번호 · 상태 / 보상: 금전(엽전, 모든 보스) · 정수(보라 보석, 보스 4–7) / 놓치면 성문 피해. 경험치는 주지 않는다.
             DockFrame(r, "현상금 보스");
             int count = run.bountyReady.Length;
-            float x = r.x + 14, w = r.width - 28;
-            // 열 위치(줄 안): 보스 | 상태 | 보상(금전·정수) | 놓치면(성문)
-            const float ColState = 66, ColPrize = 122, ColEssence = 196, ColMiss = 270;
-            float head = r.y + 28;
-            Label(new Rect(x + 8, head, 60, 16), "보스", 11, Muted, TextAnchor.MiddleLeft);
-            Label(new Rect(x + ColState, head, 50, 16), "상태", 11, Muted, TextAnchor.MiddleLeft);
-            Label(new Rect(x + ColPrize, head, 120, 16), "보상", 11, Muted, TextAnchor.MiddleLeft);
-            Label(new Rect(x + ColMiss, head, w - ColMiss - 10, 16), "놓치면", 11, Muted, TextAnchor.MiddleRight);
+            const float gap = 5;
+            float x = r.x + 10, w = (r.width - 20 - gap * (count - 1)) / count, y = r.y + DockHead;
             bool on = GUI.enabled;
             for (int boss = 1; boss <= count; boss++)
             {
-                var cell = new Rect(x, r.y + BountyTop + (boss - 1) * BountyRow, w, BountyRow - 4);
+                var cell = new Rect(x + (boss - 1) * (w + gap), y, w, BountyCard);
                 bool ready = run.Editable && run.BountyAvailable(boss, data);
                 bool chosen = run.Challenged(boss);
                 bool lit = ready || chosen;
                 GUI.enabled = on && run.Editable && lit;
-                Fill(cell, chosen ? new Color(.35f, .26f, .10f, .96f) : CellFill(Hover(cell)), 6);
-                Outline(cell, chosen ? Gold : ready ? new Color(.92f, .79f, .51f, .6f) : new Color(1, 1, 1, .12f), chosen ? 2 : 1, 6);
-                float cy = cell.y, ch = cell.height;
-                Label(new Rect(cell.x + 8, cy, 60, ch), $"보스 {boss}", 14, lit ? Cream : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Fill(cell, chosen ? new Color(.35f, .26f, .10f, .96f) : CellFill(Hover(cell)), 7);
+                Outline(cell, chosen ? Gold : ready ? new Color(.92f, .79f, .51f, .6f) : new Color(1, 1, 1, .12f), chosen ? 2 : 1, 7);
+                Label(new Rect(cell.x, cell.y + 3, cell.width, 18), $"보스 {boss}", 12, lit ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 string state = chosen ? "도전" : ready ? "가능" : $"{run.BountyReady(boss, data)}R";
-                Label(new Rect(cell.x + ColState, cy, 52, ch), state, 12, chosen ? Gold : ready ? Paper : Muted, TextAnchor.MiddleLeft, chosen ? FontStyle.Bold : FontStyle.Normal);
-                // 보상: 금전(엽전) + 정수(보라 보석, 있는 보스만)
-                int coins = BountyGold(boss, data), gems = BountyEssence(boss, data);
-                GoldIcon(new Vector2(cell.x + ColPrize + 7, cell.center.y), 7);
-                Label(new Rect(cell.x + ColPrize + 18, cy, 52, ch), coins.ToString(), 15, chosen ? Gold : lit ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
-                if (gems > 0)
-                {
-                    EssenceIcon(new Vector2(cell.x + ColEssence + 7, cell.center.y), 7);
-                    Label(new Rect(cell.x + ColEssence + 18, cy, 40, ch), gems.ToString(), 15, chosen ? Gold : lit ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
-                }
+                Label(new Rect(cell.x, cell.y + 20, cell.width, 15), state, 11, chosen ? Gold : ready ? new Color32(142, 224, 122, 255) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Block(new Rect(cell.x + 6, cell.y + 38, cell.width - 12, 1), new Color(1, 1, 1, .12f));
+                // 보상: 금전 · 정수(없으면 –)
+                Color amount = chosen ? Gold : lit ? Paper : Muted;
+                IconAmount(new Rect(cell.x, cell.y + 41, cell.width, 18), 0, BountyGold(boss, data).ToString(), 12, amount);
+                int gems = BountyEssence(boss, data);
+                if (gems > 0) IconAmount(new Rect(cell.x, cell.y + 61, cell.width, 18), 3, gems.ToString(), 12, amount);
+                else Label(new Rect(cell.x, cell.y + 61, cell.width, 18), "–", 12, new Color(1, 1, 1, .25f), TextAnchor.MiddleCenter);
                 // 놓치면(성문까지 오면) 성문 피해
-                Label(new Rect(cell.x + ColMiss, cy, cell.width - ColMiss - 10, ch), $"성문 −{data.bounty.penalty[boss - 1]}", 12, lit ? Warn : Muted, TextAnchor.MiddleRight);
+                Label(new Rect(cell.x, cell.y + 82, cell.width, 16), $"♥−{data.bounty.penalty[boss - 1]}", 11, lit ? Warn : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 if (Hit(cell)) { run.SetChallenge(!chosen, boss, data); Save(); }
             }
             GUI.enabled = on;
@@ -699,8 +705,8 @@ namespace Cheonmyeongrok
                 : run.bounty == Bounty.Active ? "현상금 보스 출현"
                 : run.bounty == Bounty.Waiting ? "라운드 적 정리 뒤 출현"
                 : !run.Editable ? "명식·정비 때 도전"
-                : "도전할 보스 선택";
-            Label(new Rect(x, r.y + BountyTop + count * BountyRow, w, 22), info, 12, picks.Count > 0 ? Gold : Muted, TextAnchor.MiddleLeft);
+                : "도전할 보스 선택 · ♥ 놓치면 성문 피해";
+            Label(new Rect(x + 2, y + BountyCard + 3, r.width - 24, 20), info, 12, picks.Count > 0 ? Gold : Muted, TextAnchor.MiddleLeft);
         }
 
         // ── 조합 시너지(2026-12-15 사용자 결정): 전투 통계 버튼 바로 왼쪽 아이콘(오행 다섯 점)으로 여닫는다. 전투 통계 창과는 한 번에 하나만 열린다.
@@ -2595,70 +2601,100 @@ namespace Cheonmyeongrok
             return new Vector2(Mathf.Sin(t * 75) * power, Mathf.Cos(t * 55) * power * .4f);
         }
 
-        // ── 업그레이드 칸: 새끼·성체·왕·영수 단계별로 소울을 써서 공격·체력을 올린다. 반환값은 아래쪽 y. ──
-        float DrawUpgrades(Rect r)
+        // ── 업그레이드 칸(2026-12-15 사용자 요청으로 한눈에 보이게 다시 정리): 왼쪽 아래 낮고 넓은 칸.
+        //    [소울 줄] 혼불 + 가진 소울 · 1회 효과 → 카드 5장: 새끼·성체·왕·영수·신수(그 등급 그림)
+        //    [정수 줄] 보석 + 가진 정수 · 1회 효과 → 카드 5장: 목화토금수(오행 한자 칸)
+        //    카드 = 그림 · 이름 · 강화 단계(+n) / 지금 효과(공·체 +n%) / 아래 비용 알약(살 수 있으면 밝게, 모자라면 빨강). ──
+        void DrawUpgrades(Rect r)
         {
-            Fill(r, PanelFill, 6);
-            Outline(r, PanelEdge, 1.5f, 6);
-            Label(new Rect(r.x + 12, r.y + 2, 200, 24), "업그레이드", 14, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(r.xMax - 262, r.y + 2, 250, 24),
-                $"<color=#B9A7F2>소울 {run.soul}</color>   <color=#E9C982>정수 {run.essence}</color>", 12, Muted, TextAnchor.MiddleRight);
-            float gap = 6, top = r.y + 24, w = (r.width - 24 - gap * 3) / 4, rowHeight = (r.height - 24 - 8 - gap * 2) / 3;
-            // 1줄: 십이지 새끼·성체·왕·영수(소울) / 2줄: 신수 한 칸(소울, 줄 전체 폭) / 3줄: 오행 목화토금수(정수)
-            for (int stage = 0; stage < 4; stage++)
-                UpgradeCell(new Rect(r.x + 12 + stage * (w + gap), top, w, rowHeight), stage, false);
-            UpgradeCell(new Rect(r.x + 12, top + rowHeight + gap, r.width - 24, rowHeight), 0, true);
-            float ew = (r.width - 24 - gap * 4) / 5;
-            for (int element = 0; element < 5; element++)
-                ElementCell(new Rect(r.x + 12 + element * (ew + gap), top + (rowHeight + gap) * 2, ew, rowHeight), element);
-            return r.yMax;
+            DockFrame(r, "업그레이드");
+            const float gap = 6;
+            float x = r.x + 10, w = (r.width - 20 - gap * 4) / 5, y = r.y + DockHead;
+            UpgradeSectionLine(new Rect(x, y, r.width - 20, UpgradeSection), 2, run.soul, $"1회 공·체 +{data.upgrade.attack}%");
+            y += UpgradeSection;
+            for (int stage = 0; stage < 4; stage++) UpgradeCell(new Rect(x + stage * (w + gap), y, w, UpgradeCard), stage, false);
+            UpgradeCell(new Rect(x + 4 * (w + gap), y, w, UpgradeCard), 0, true);
+            y += UpgradeCard + 6;
+            UpgradeSectionLine(new Rect(x, y, r.width - 20, UpgradeSection), 3, run.essence, $"1회 그 오행 공·체 +{data.elementUpgrade.attack}%");
+            y += UpgradeSection;
+            for (int element = 0; element < 5; element++) ElementCell(new Rect(x + element * (w + gap), y, w, UpgradeCard), element);
         }
 
-        // 정수 오행 업그레이드 칸
+        // 줄 머리: 재화 아이콘 + 가진 양(왼쪽), 1회 효과(오른쪽)
+        void UpgradeSectionLine(Rect r, int icon, int have, string effect)
+        {
+            var c = new Vector2(r.x + 8, r.center.y);
+            if (icon == 2) SoulIcon(c, 6); else EssenceIcon(c, 6);
+            Label(new Rect(r.x + 20, r.y, 120, r.height), have.ToString(), 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(r.center.x, r.y, r.width / 2 - 2, r.height), effect, 11, Muted, TextAnchor.MiddleRight);
+        }
+
+        // 카드 공통 틀: 바탕·테두리, 위에 그림(art) 자리 · 이름 · +n, 가운데 효과, 아래 비용 알약. 누르면 true.
+        bool UpgradeCardBox(Rect cell, Color tone, string name, int done, int percent, int icon, int cost, bool afford, System.Action<Rect, bool> art)
+        {
+            bool on = GUI.enabled, ready = run.Editable && afford;
+            GUI.enabled = on && ready;
+            bool over = ready && Hover(cell);
+            Fill(cell, over ? new Color(tone.r * .25f + .06f, tone.g * .25f + .07f, tone.b * .25f + .09f, .97f) : CellFill(false), 7);
+            Outline(cell, ready ? new Color(tone.r, tone.g, tone.b, over ? 1 : .75f) : new Color(1, 1, 1, .12f), ready ? 1.5f : 1, 7);
+            // 위: 그림 + 이름 + 강화 단계
+            var pic = new Rect(cell.x + 5, cell.y + 5, 28, 28);
+            art(pic, ready || done > 0);
+            float tx = pic.xMax + 4, tw = cell.xMax - 4 - tx;
+            Label(new Rect(tx, cell.y + 4, tw, 15), name, FitSize(name, 12, tw, FontStyle.Bold), done > 0 || ready ? tone : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(tx, cell.y + 19, tw, 15), done > 0 ? $"+{done}" : "–", 12, done > 0 ? Paper : new Color(1, 1, 1, .3f), TextAnchor.MiddleLeft, FontStyle.Bold);
+            // 가운데: 지금 효과
+            Label(new Rect(cell.x, cell.y + 34, cell.width, 14), $"공·체 +{percent}%", 10, done > 0 ? Cream : Muted, TextAnchor.MiddleCenter);
+            // 아래: 비용 알약(살 수 있으면 등급색 바탕, 모자라면 빨간 숫자)
+            var pill = new Rect(cell.x + 5, cell.yMax - 21, cell.width - 10, 17);
+            Fill(pill, ready ? new Color(tone.r * .45f, tone.g * .45f, tone.b * .45f, .9f) : new Color(0, 0, 0, .35f), 8.5f);
+            IconAmount(pill, icon, cost.ToString(), 12, ready ? Color.white : run.Editable ? Warn : Muted);
+            bool hit = Hit(cell);
+            GUI.enabled = on;
+            return hit;
+        }
+
+        // 정수 오행 업그레이드 카드
         void ElementCell(Rect cell, int element)
         {
-            bool on = GUI.enabled;
-            int cost = run.ElementUpgradeCost(element, data);
-            int done = run.elementUpgrades[element];
-            bool ready = run.Editable && run.essence >= cost;
-            GUI.enabled = on && ready;
+            int cost = run.ElementUpgradeCost(element, data), done = run.elementUpgrades[element];
             Color tone = Color.Lerp(Tones[element], Color.white, .25f);
-            Fill(cell, CellFill(Hover(cell)), 5);
-            Outline(cell, ready ? tone : new Color(tone.r, tone.g, tone.b, .3f), ready ? 1.5f : 1, 5);
-            Label(new Rect(cell.x, cell.y + 1, cell.width, cell.height / 2), $"{"木火土金水"[element]} {"목화토금수"[element]} +{done}", 12,
-                ready ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(cell.x, cell.y + cell.height / 2 - 1, cell.width, cell.height / 2), $"◆ 정수 {cost}", 11,
-                ready ? Paper : new Color(1, 1, 1, .35f), TextAnchor.MiddleCenter);
-            if (Hit(cell) && run.UpgradeElement(element, data))
+            string name = "목화토금수"[element].ToString();
+            bool hit = UpgradeCardBox(cell, tone, name, done, done * data.elementUpgrade.attack, 3, cost, run.essence >= cost, (pic, lit) =>
+            {
+                Fill(pic, lit ? Color.Lerp(TileTones[element], Color.black, .1f) : new Color(.15f, .16f, .18f), 6);
+                Outline(pic, new Color(1, 1, 1, lit ? .5f : .2f), 1.2f, 6);
+                Label(pic, "木火土金水"[element].ToString(), 15, new Color(1, 1, 1, lit ? 1 : .45f), TextAnchor.MiddleCenter);
+            });
+            if (hit && run.UpgradeElement(element, data))
             {
                 Save();
                 done++;
-                Notify($"{"목화토금수"[element]} 오행 업그레이드 +{done}: {"목화토금수"[element]} 동물 공격·체력 +{done * data.elementUpgrade.attack}%", false);
+                Notify($"{name} 오행 업그레이드 +{done}: {name} 동물 공격·체력 +{done * data.elementUpgrade.attack}%", false);
             }
-            GUI.enabled = on;
         }
 
+        // 소울 단계 업그레이드 카드(새끼·성체·왕·영수, special이면 신수 한 칸)
         void UpgradeCell(Rect cell, int stage, bool special)
         {
-            bool on = GUI.enabled;
             int cost = run.UpgradeCost(stage, special, data);
             int done = (special ? run.specialUpgrades : run.upgrades)[stage];
             string name = special ? "신수" : TierNames[stage];
-            bool ready = run.Editable && run.soul >= cost;
-            GUI.enabled = on && ready;
             Color tone = special ? SpecialTierColors[DivineTier] : BasicTierColors[stage];
-            Fill(cell, CellFill(Hover(cell)), 5);
-            Outline(cell, ready ? tone : new Color(tone.r, tone.g, tone.b, .3f), ready ? 1.5f : 1, 5);
-            Label(new Rect(cell.x, cell.y + 1, cell.width, cell.height / 2), $"{name} +{done}", 12, ready ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(cell.x, cell.y + cell.height / 2 - 1, cell.width, cell.height / 2), $"▲ 소울 {cost}", 11,
-                ready ? Paper : new Color(1, 1, 1, .35f), TextAnchor.MiddleCenter);
-            if (Hit(cell) && run.Upgrade(stage, special, data))
+            // 그림: 그 등급의 호랑이(신수는 청룡)
+            int species = special ? 12 : 2, tier = special ? DivineTier : stage;
+            bool hit = UpgradeCardBox(cell, tone, name, done, done * data.upgrade.attack, 2, cost, run.soul >= cost, (pic, lit) =>
+            {
+                Fill(pic, new Color(tone.r, tone.g, tone.b, lit ? .18f : .06f), 6);
+                if (!DrawArt(Grow(pic, -1), ArtPath(species, tier), lit ? Color.white : new Color(.55f, .55f, .58f, .8f)))
+                    Label(pic, name.Substring(0, 1), 13, tone, TextAnchor.MiddleCenter, FontStyle.Bold);
+            });
+            if (hit && run.Upgrade(stage, special, data))
             {
                 Save();
                 done++;
                 Notify($"{name} 업그레이드 +{done}: 공격·체력 +{done * data.upgrade.attack}%", false);
             }
-            GUI.enabled = on;
         }
 
         // 굵은 테두리와 바깥 번짐으로 칸을 강조한다.
