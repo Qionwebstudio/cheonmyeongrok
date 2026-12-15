@@ -2301,7 +2301,7 @@ namespace Cheonmyeongrok
         }
 
         // attack: 공격 연출 진행도(0~1). 0 이상이고 그 동물의 공격 모션 그림이 있으면 정지 그림 대신 모션 프레임을 그린다.
-        // 숨쉬기: 발밑을 축으로 몸이 아주 살짝 위아래로 늘었다 줄어든다(세로 ±2%, 가로는 반대로 ±1%).
+        // 숨쉬기: 발밑을 축으로 몸이 아주 살짝 위아래로 늘었다 줄어든다(세로 ±1.2%, 가로는 반대로 ±0.6%, 2026-12-15 사용자 요청으로 ±2%·±1%에서 줄임).
         // 동물마다 박자를 달리해 한꺼번에 숨쉬지 않게 한다. 전투 중 아군(hy)과 정비 중 동물(y)이 같은 값을 써서 박자가 끊기지 않는다.
         static float SwayPhase(double y, int species) => (float)(y * 53 + species * 1.7);
 
@@ -2309,7 +2309,7 @@ namespace Cheonmyeongrok
         {
             // 약 3초에 한 번 들숨·날숨
             float s = Mathf.Sin(Time.unscaledTime * 2.1f + phase);
-            return new Vector2(1 - .01f * s, 1 + .02f * s);
+            return new Vector2(1 - .006f * s, 1 + .012f * s);
         }
 
         // attack: 공격 연출 진행도(0~1). sway: 숨쉬기 박자(음수면 숨쉬지 않음). 공격 중이거나 쓰러지면 숨쉬지 않는다.
