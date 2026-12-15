@@ -169,6 +169,7 @@ namespace Cheonmyeongrok
                 text = new GUIStyle(GUI.skin.label) { font = font, alignment = TextAnchor.MiddleLeft, richText = true };
                 button = new GUIStyle(GUI.skin.button) { font = font, fontSize = 15, richText = true };
             }
+            clipStack.Clear(); ClipShift = Vector2.zero;   // 지난 프레임에 닫히지 않은 클립 기록이 남지 않게
             float scale = Mathf.Min(Screen.width / Width, Screen.height / Height);
             var shake = ShakeOffset() * scale;
             GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - Width * scale) / 2 + shake.x, (Screen.height - Height * scale) / 2 + shake.y),
@@ -2882,12 +2883,10 @@ namespace Cheonmyeongrok
         //    그래서 행렬의 배율만큼 글자 크기를 바꿔 실제 화면 픽셀 크기로 그린다. 그룹(BeginGroup/ScrollView) 안에서는 쓰지 않는다. ──
         int clipDepth;
 
-        float TextScale() => clipDepth == 0 ? GUI.matrix.lossyScale.x : 1;
+        // 클립(BeginClipAt) 안에서도 행렬을 바꾸지 않는다: 클립 안에서 배율을 바꿔 그리면 글자가 밀리거나 사라진다(2026-12-15 생년월일 돌림판).
+        float TextScale() => clipDepth == 0 && clipStack.Count == 0 ? GUI.matrix.lossyScale.x : 1;
 
-        // 배율을 1/s로 바꾼 행렬에서 rect와 같은 자리에 그릴 사각형. 클립(BeginClipAt) 안에서는 클립 위치(ClipShift)가
-        // 행렬보다 먼저 더해지므로(화면 = 행렬 × (좌표 + 클립 위치)), 그 몫을 빼 주지 않으면 글자가 클립 위치 × (1 − 1/s)만큼 왼쪽·위로 밀린다.
-        static Rect Unscaled(Rect rect, float s) =>
-            new Rect((rect.x + ClipShift.x) * s - ClipShift.x, (rect.y + ClipShift.y) * s - ClipShift.y, rect.width * s, rect.height * s);
+        static Rect Unscaled(Rect rect, float s) => new Rect(rect.x * s, rect.y * s, rect.width * s, rect.height * s);
 
         bool Click(Rect rect, string value)
         {

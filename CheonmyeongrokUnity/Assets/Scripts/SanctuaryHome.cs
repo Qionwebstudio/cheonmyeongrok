@@ -146,8 +146,7 @@ namespace Cheonmyeongrok
         //    돌림판이 움직이는 동안 오른쪽 명식의 그 기둥(연도 → 연주 …)도 같은 방향으로 미끄러지며 다음 기둥으로 바뀐다.
         //    아래 단추: '시간 모름'(켜고 끄기) · '전체 리셋'(2000-01-01, 시 모름). ──
         const float WheelItem = 58, WheelHead = 40;
-        static readonly string[] WheelNames = { "연도", "월", "일", "시간" };
-        static readonly string[] PillarHeads = { "연", "월", "일", "시" };   // 명식 기둥 머리(2026-12-15 사용자 요청)
+        static readonly string[] WheelNames = { "연", "월", "일", "시" };   // 돌림판 카드 머리(2026-12-15 사용자 요청)
         int wheelDrag = -1, birthLastHour = 6;
         float wheelDragY, wheelDragAt, wheelMoved;
         readonly float[] wheelOffset = new float[4], wheelVelocity = new float[4];
@@ -360,37 +359,38 @@ namespace Cheonmyeongrok
             Fill(band, new Color(Gold.r, Gold.g, Gold.b, .13f), 10);
             Outline(band, new Color(Gold.r, Gold.g, Gold.b, .85f), 1.8f, 10);
 
-            BeginClipAt(col);
-            float cy = col.height / 2;
+            // 값 글자는 클립 없이 화면 좌표에 바로 그린다(클립 안에서 배율을 바꿔 그리면 글자가 밀리거나 사라졌다, 2026-12-15).
+            // 대신 칸 밖으로 나갈 값은 그리지 않고, 그 경계에 가까울수록 투명하게 사라지게 한다.
+            float cy = col.center.y;
             for (int k = -3; k <= 3; k++)
             {
                 float y = cy + k * WheelItem + wheelOffset[i];
                 float dist = Mathf.Abs(y - cy) / WheelItem;
-                if (dist > 2.7f) continue;
                 string value = WheelText(i, k, out string sub);
                 if (value == null) continue;
+                float limit = sub == null ? 2.3f : 2.05f;   // 글자(시는 아래 시각까지)가 칸 안에 들어오는 거리
+                if (dist >= limit) continue;
                 float near = Mathf.Clamp01(1 - dist / 2.5f);
-                float alpha = (.12f + .88f * near * near) * (noHour ? .3f : 1);
+                float alpha = (.12f + .88f * near * near) * Mathf.Clamp01((limit - dist) / .35f) * (noHour ? .3f : 1);
                 int size = Mathf.RoundToInt(Mathf.Lerp(16, 30, near));
                 var c = dist < .5f ? Paper : Cream;
                 var color = new Color(c.r, c.g, c.b, alpha);
-                if (sub == null) Label(new Rect(0, y - WheelItem / 2, col.width, WheelItem), value, size, color, TextAnchor.MiddleCenter, FontStyle.Bold);
+                if (sub == null) Label(new Rect(col.x, y - WheelItem / 2, col.width, WheelItem), value, size, color, TextAnchor.MiddleCenter, FontStyle.Bold);
                 else
                 {
-                    Label(new Rect(0, y - WheelItem / 2 + 3, col.width, WheelItem * .6f), value, size, color, TextAnchor.MiddleCenter, FontStyle.Bold);
-                    Label(new Rect(0, y + WheelItem * .1f, col.width, WheelItem * .34f), sub, 11, new Color(Muted.r, Muted.g, Muted.b, alpha), TextAnchor.MiddleCenter);
+                    Label(new Rect(col.x, y - WheelItem / 2 + 3, col.width, WheelItem * .6f), value, size, color, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Label(new Rect(col.x, y + WheelItem * .1f, col.width, WheelItem * .34f), sub, 11, new Color(Muted.r, Muted.g, Muted.b, alpha), TextAnchor.MiddleCenter);
                 }
             }
             // 위아래 끝이 어둠 속으로 사라지게(여러 겹 띠) + 끌기 안내 ▲▼
             for (int s = 0; s < 6; s++)
             {
                 float a = .9f * (1 - s / 6f);
-                Block(new Rect(0, s * 7, col.width, 7), new Color(cardFill.r, cardFill.g, cardFill.b, a));
-                Block(new Rect(0, col.height - (s + 1) * 7, col.width, 7), new Color(cardFill.r, cardFill.g, cardFill.b, a));
+                Block(new Rect(col.x, col.y + s * 7, col.width, 7), new Color(cardFill.r, cardFill.g, cardFill.b, a));
+                Block(new Rect(col.x, col.yMax - (s + 1) * 7, col.width, 7), new Color(cardFill.r, cardFill.g, cardFill.b, a));
             }
-            Label(new Rect(0, 2, col.width, 16), "▲", 10, new Color(Gold.r, Gold.g, Gold.b, .45f), TextAnchor.MiddleCenter);
-            Label(new Rect(0, col.height - 18, col.width, 16), "▼", 10, new Color(Gold.r, Gold.g, Gold.b, .45f), TextAnchor.MiddleCenter);
-            EndClipAt();
+            Label(new Rect(col.x, col.y + 2, col.width, 16), "▲", 10, new Color(Gold.r, Gold.g, Gold.b, .45f), TextAnchor.MiddleCenter);
+            Label(new Rect(col.x, col.yMax - 18, col.width, 16), "▼", 10, new Color(Gold.r, Gold.g, Gold.b, .45f), TextAnchor.MiddleCenter);
             if (noHour)
             {
                 Fill(Grow(band, -2), new Color(.05f, .07f, .11f, .96f), 9);
@@ -445,7 +445,7 @@ namespace Cheonmyeongrok
             for (int i = 0; i < 4; i++)
             {
                 float x = r.x + i * (cw + gap);
-                Label(new Rect(x, r.y, cw, head - 4), PillarHeads[i], 18, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(x, r.y, cw, head - 4), Pillars[i], 18, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
                 var area = new Rect(x, r.y + head, cw, r.height - head);
                 float f = slide != null ? slide[i] : 0;
                 if (Mathf.Abs(f) < .002f) { PillarTiles(area, pillars[i]); continue; }
@@ -1043,8 +1043,7 @@ namespace Cheonmyeongrok
             if (Event.current.type != EventType.Repaint) return;
             // 45도 돌린 네모(마름모) 보석 + 왼쪽 위 밝은 면
             Matrix4x4 old = GUI.matrix;
-            var axis = c + ClipShift;   // 클립 안이면 클립 위치를 더한 점이 회전축(BoardTile과 같음)
-            GUI.matrix = old * Matrix4x4.TRS(axis, Quaternion.Euler(0, 0, 45), Vector3.one) * Matrix4x4.TRS(-axis, Quaternion.identity, Vector3.one);
+            GUI.matrix = old * Matrix4x4.TRS(c, Quaternion.Euler(0, 0, 45), Vector3.one) * Matrix4x4.TRS(-c, Quaternion.identity, Vector3.one);
             float h = s * .82f;
             Fill(new Rect(c.x - h - 1, c.y - h - 1, h * 2 + 2, h * 2 + 2), new Color32(70, 30, 110, 255), 2);
             Fill(new Rect(c.x - h, c.y - h, h * 2, h * 2), GemPurple, 2);
