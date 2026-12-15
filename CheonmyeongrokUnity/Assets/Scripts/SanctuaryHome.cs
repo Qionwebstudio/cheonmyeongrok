@@ -147,7 +147,7 @@ namespace Cheonmyeongrok
         //    아래 단추: '시간 모름'(켜고 끄기) · '전체 리셋'(2000-01-01, 시 모름). ──
         const float WheelItem = 58, WheelHead = 40;
         static readonly string[] WheelNames = { "연도", "월", "일", "시간" };
-        static readonly string[] WheelUnits = { "년", "월", "일", "" };
+        static readonly string[] PillarHeads = { "연", "월", "일", "시" };   // 명식 기둥 머리(2026-12-15 사용자 요청)
         int wheelDrag = -1, birthLastHour = 6;
         float wheelDragY, wheelDragAt, wheelMoved;
         readonly float[] wheelOffset = new float[4], wheelVelocity = new float[4];
@@ -166,7 +166,7 @@ namespace Cheonmyeongrok
             }
             FrontTitle(34, "나의 명식");
             // 고른 날 한 줄(양력)
-            string when = $"양력 {draft.year}년 {draft.month}월 {draft.day}일 · " + (draft.hour < 0 ? "시간 모름" : $"{BranchNames[draft.hour]}시");
+            string when = $"양력 {draft.year}년 {draft.month}월 {draft.day}일 · " + (draft.hour < 0 ? "시간 모름" : $"{Branches[draft.hour]}시");
             Label(new Rect(0, 108, Width, 34), when, 22, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
 
             var left = new Rect(Width / 2 - 600, 160, 560, 460);
@@ -290,7 +290,7 @@ namespace Cheonmyeongrok
                 default:
                     int h = ((draft.hour < 0 ? birthLastHour : draft.hour) + k + 120) % 12;
                     sub = $"{(h * 2 + 23) % 24:00}:30~{(h * 2 + 1) % 24:00}:30";   // 한국식 시진(子시 23:30~01:30)
-                    return $"{BranchNames[h]}시";
+                    return $"{Branches[h]}시";   // 지지는 한자, '시'는 붙여 쓴다(2026-12-15 사용자 요청)
             }
         }
 
@@ -373,13 +373,11 @@ namespace Cheonmyeongrok
                 float alpha = (.12f + .88f * near * near) * (noHour ? .3f : 1);
                 int size = Mathf.RoundToInt(Mathf.Lerp(16, 30, near));
                 var c = dist < .5f ? Paper : Cream;
-                string unit = WheelUnits[i];
-                string shown = unit == "" ? value : $"{value}<size={Mathf.RoundToInt(size * .6f)}>{unit}</size>";
                 var color = new Color(c.r, c.g, c.b, alpha);
-                if (sub == null) Label(new Rect(0, y - WheelItem / 2, col.width, WheelItem), shown, size, color, TextAnchor.MiddleCenter, FontStyle.Bold);
+                if (sub == null) Label(new Rect(0, y - WheelItem / 2, col.width, WheelItem), value, size, color, TextAnchor.MiddleCenter, FontStyle.Bold);
                 else
                 {
-                    Label(new Rect(0, y - WheelItem / 2 + 3, col.width, WheelItem * .6f), shown, size, color, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Label(new Rect(0, y - WheelItem / 2 + 3, col.width, WheelItem * .6f), value, size, color, TextAnchor.MiddleCenter, FontStyle.Bold);
                     Label(new Rect(0, y + WheelItem * .1f, col.width, WheelItem * .34f), sub, 11, new Color(Muted.r, Muted.g, Muted.b, alpha), TextAnchor.MiddleCenter);
                 }
             }
@@ -447,7 +445,7 @@ namespace Cheonmyeongrok
             for (int i = 0; i < 4; i++)
             {
                 float x = r.x + i * (cw + gap);
-                Label(new Rect(x, r.y, cw, head - 4), Pillars[i], 18, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(x, r.y, cw, head - 4), PillarHeads[i], 18, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
                 var area = new Rect(x, r.y + head, cw, r.height - head);
                 float f = slide != null ? slide[i] : 0;
                 if (Mathf.Abs(f) < .002f) { PillarTiles(area, pillars[i]); continue; }
@@ -514,7 +512,7 @@ namespace Cheonmyeongrok
             FrontPanel(pillarPanel);
             SectionTitle(pillarPanel.x + 22, pillarPanel.y + 12, "네 기둥");
             DrawPillars(new Rect(pillarPanel.x + 20, pillarPanel.y + 46, pillarPanel.width - 40, 320), pillars);
-            string born = $"양력 {profile.year}.{profile.month:00}.{profile.day:00}" + (profile.hour < 0 ? " · 시간 모름" : $" · {BranchNames[profile.hour]}시");
+            string born = $"양력 {profile.year}.{profile.month:00}.{profile.day:00}" + (profile.hour < 0 ? " · 시간 모름" : $" · {Branches[profile.hour]}시");
             Label(new Rect(pillarPanel.x, pillarPanel.yMax - 48, pillarPanel.width, 32), born, 16, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
 
             // 오행 오각형
@@ -1045,7 +1043,8 @@ namespace Cheonmyeongrok
             if (Event.current.type != EventType.Repaint) return;
             // 45도 돌린 네모(마름모) 보석 + 왼쪽 위 밝은 면
             Matrix4x4 old = GUI.matrix;
-            GUI.matrix = old * Matrix4x4.TRS(c, Quaternion.Euler(0, 0, 45), Vector3.one) * Matrix4x4.TRS(-c, Quaternion.identity, Vector3.one);
+            var axis = c + ClipShift;   // 클립 안이면 클립 위치를 더한 점이 회전축(BoardTile과 같음)
+            GUI.matrix = old * Matrix4x4.TRS(axis, Quaternion.Euler(0, 0, 45), Vector3.one) * Matrix4x4.TRS(-axis, Quaternion.identity, Vector3.one);
             float h = s * .82f;
             Fill(new Rect(c.x - h - 1, c.y - h - 1, h * 2 + 2, h * 2 + 2), new Color32(70, 30, 110, 255), 2);
             Fill(new Rect(c.x - h, c.y - h, h * 2, h * 2), GemPurple, 2);

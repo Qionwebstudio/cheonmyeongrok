@@ -2884,6 +2884,11 @@ namespace Cheonmyeongrok
 
         float TextScale() => clipDepth == 0 ? GUI.matrix.lossyScale.x : 1;
 
+        // 배율을 1/s로 바꾼 행렬에서 rect와 같은 자리에 그릴 사각형. 클립(BeginClipAt) 안에서는 클립 위치(ClipShift)가
+        // 행렬보다 먼저 더해지므로(화면 = 행렬 × (좌표 + 클립 위치)), 그 몫을 빼 주지 않으면 글자가 클립 위치 × (1 − 1/s)만큼 왼쪽·위로 밀린다.
+        static Rect Unscaled(Rect rect, float s) =>
+            new Rect((rect.x + ClipShift.x) * s - ClipShift.x, (rect.y + ClipShift.y) * s - ClipShift.y, rect.width * s, rect.height * s);
+
         bool Click(Rect rect, string value)
         {
             float s = TextScale();
@@ -2891,7 +2896,7 @@ namespace Cheonmyeongrok
             Matrix4x4 old = GUI.matrix;
             GUI.matrix = old * Matrix4x4.Scale(new Vector3(1 / s, 1 / s, 1));
             button.fontSize = Mathf.Max(1, Mathf.RoundToInt(15 * s));
-            bool hit = GUI.Button(new Rect(rect.x * s, rect.y * s, rect.width * s, rect.height * s), value, button);
+            bool hit = GUI.Button(Unscaled(rect, s), value, button);
             button.fontSize = 15;
             GUI.matrix = old;
             return hit;
@@ -2919,7 +2924,7 @@ namespace Cheonmyeongrok
             Matrix4x4 old = GUI.matrix;
             GUI.matrix = old * Matrix4x4.Scale(new Vector3(1 / s, 1 / s, 1));
             style.fontSize = Mathf.Max(1, Mathf.RoundToInt(size * s));
-            GUI.Label(new Rect(rect.x * s, rect.y * s, rect.width * s, rect.height * s), value, style);
+            GUI.Label(Unscaled(rect, s), value, style);
             style.fontSize = size;
             GUI.matrix = old;
         }
