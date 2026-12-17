@@ -85,6 +85,7 @@
   "killXp": 1,
   "bossXp": 25,
   "sameSpeciesXp": 5,
+  "pairEvolve": true,
   "enemyHealth": 0.55,
   "enemyAttack": 0.6,
   "enemySpeed": 1.0,

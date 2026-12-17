@@ -44,6 +44,8 @@ namespace Cheonmyeongrok
         public double selfPunishRate = 1;
         // 처치 경험치(막타): 일반 적 killXp, 정규·현상금 보스 bossXp. sameSpeciesXp는 같은 종 제물 보너스 경험치
         public int killXp, bossXp, sameSpeciesXp;
+        // 짝 진화(2026-12-17 사용자 결정): 같은 동물·같은 등급 둘을 합치면 받는 쪽이 바로 다음 단계로(새끼 → 성체, 성체 → 왕). 왕 → 영수는 승급으로만.
+        public bool pairEvolve = true;
         // 라운드 적 난도 배율(2026-12-01, 공명 기둥만 소환으로 아군이 약해져 낮춤): 십이지 무리·정규 보스의 체력 × enemyHealth, 공격 × enemyAttack
         public double enemyHealth = 1, enemyAttack = 1;
         // 적 등장 다양화(2026-12-14 사용자 요청): 이동 속도 × enemySpeed, 위아래로 퍼지는 정도 enemySpread
@@ -896,8 +898,15 @@ namespace Cheonmyeongrok
             var growth = GrowthOf(fodder.species, data);
             int cap = Math.Max(fodder.tier, XpTierCap);
             int invested = TotalXp(fodder.level, fodder.xp, growth, cap) - TotalXp(growth.stageStart[fodder.tier], 0, growth, cap);
-            return baseGain + Math.Max(0, Round(invested * data.fodderRefund));
+            int gain = baseGain + Math.Max(0, Round(invested * data.fodderRefund));
+            // 짝 진화: 같은 동물·같은 등급(새끼·성체)이면 적어도 다음 단계까지 채운다(넘치는 경험치는 그대로 이어진다).
+            if (PairEvolves(target, fodder, data)) gain = Math.Max(gain, XpToNextStage(target, data));
+            return gain;
         }
+
+        public static bool PairEvolves(Beast target, Beast fodder, DefenseData data) =>
+            data.pairEvolve && target != null && fodder != null && target.species == fodder.species && target.tier == fodder.tier
+            && target.species < 12 && target.tier < XpTierCap;
 
         // Lv1·경험치 0에서 (level, xp)까지 쌓은 경험치 총량
         static int TotalXp(int level, int xp, DefenseData.Growth growth, int tierCap = 99)
