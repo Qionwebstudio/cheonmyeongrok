@@ -493,8 +493,8 @@ namespace Cheonmyeongrok
         Dock dock;
         const float DockSize = 58, DockGap = 10;
         // 칸 높이(2026-12-15 사용자 요청: 위아래로 길어 전장을 가리지 않게, 왼쪽 아래에 낮고 넓게)
-        //   현상금: 제목 + 보스 카드 한 줄(가로로 7장) + 아래 안내 / 업그레이드: 제목 + [소울 줄 + 카드 5장] + [정수 줄 + 카드 5장]
-        const float DockHead = 28, BountyCard = 102, UpgradeSection = 20, UpgradeCard = 70;
+        //   임무(현상금): 제목 + 보스 카드 한 줄 + 아래 안내 / 업그레이드: 제목(오른쪽에 1회 효과) + [소울 아이콘·양 | 카드 5장] + [정수 아이콘·양 | 카드 5장]
+        const float DockHead = 28, BountyCard = 102, UpgradeSide = 46, UpgradeCard = 57;   // 2026-12-17 사용자 요청: 업그레이드 칸도 임무 칸과 같은 높이(158)
         // 현상금 보스를 지금 도전할 수 없을 때 아이콘 바로 위에 잠깐(2초) 뜨는 안내
         string dockToast = "";
         float dockToastAt = -9;
@@ -511,7 +511,7 @@ namespace Cheonmyeongrok
         Rect DockPanel(Dock d)
         {
             float w = BoardRect.x - 6 - 10;
-            float h = d == Dock.Upgrade ? DockHead + 2 * (UpgradeSection + UpgradeCard) + 6 + 10 : DockHead + BountyCard + 28;
+            float h = d == Dock.Upgrade ? DockHead + 2 * UpgradeCard + 6 + 10 : DockHead + BountyCard + 28;
             var icon = DockButton(Dock.Bounty);
             return new Rect(BoardRect.x - 6 - w, icon.y - 8 - h, w, h);
         }
@@ -2764,25 +2764,25 @@ namespace Cheonmyeongrok
         void DrawUpgrades(Rect r)
         {
             DockFrame(r, "업그레이드");
+            // 1회 효과는 제목 줄 오른쪽에 한 번만
+            Label(new Rect(r.x + 120, r.y + 4, r.width - 132, DockHead - 6), $"1회 소울 +{data.upgrade.attack}% · 정수 +{data.elementUpgrade.attack}%", 11, Muted, TextAnchor.MiddleRight);
             const float gap = 6;
-            float x = r.x + 10, w = (r.width - 20 - gap * 4) / 5, y = r.y + DockHead;
-            UpgradeSectionLine(new Rect(x, y, r.width - 20, UpgradeSection), 2, run.soul, $"1회 공·체 +{data.upgrade.attack}%");
-            y += UpgradeSection;
-            for (int stage = 0; stage < 4; stage++) UpgradeCell(new Rect(x + stage * (w + gap), y, w, UpgradeCard), stage, false);
-            UpgradeCell(new Rect(x + 4 * (w + gap), y, w, UpgradeCard), 0, true);
+            float x = r.x + 10, cards = x + UpgradeSide + gap, w = (r.xMax - 10 - cards - gap * 4) / 5, y = r.y + DockHead;
+            UpgradeWallet(new Rect(x, y, UpgradeSide, UpgradeCard), 2, run.soul);
+            for (int stage = 0; stage < 4; stage++) UpgradeCell(new Rect(cards + stage * (w + gap), y, w, UpgradeCard), stage, false);
+            UpgradeCell(new Rect(cards + 4 * (w + gap), y, w, UpgradeCard), 0, true);
             y += UpgradeCard + 6;
-            UpgradeSectionLine(new Rect(x, y, r.width - 20, UpgradeSection), 3, run.essence, $"1회 그 오행 공·체 +{data.elementUpgrade.attack}%");
-            y += UpgradeSection;
-            for (int element = 0; element < 5; element++) ElementCell(new Rect(x + element * (w + gap), y, w, UpgradeCard), element);
+            UpgradeWallet(new Rect(x, y, UpgradeSide, UpgradeCard), 3, run.essence);
+            for (int element = 0; element < 5; element++) ElementCell(new Rect(cards + element * (w + gap), y, w, UpgradeCard), element);
         }
 
-        // 줄 머리: 재화 아이콘 + 가진 양(왼쪽), 1회 효과(오른쪽)
-        void UpgradeSectionLine(Rect r, int icon, int have, string effect)
+        // 줄 머리(카드 왼쪽 칸): 재화 아이콘 + 아래 가진 양
+        void UpgradeWallet(Rect r, int icon, int have)
         {
-            var c = new Vector2(r.x + 8, r.center.y);
-            if (icon == 2) SoulIcon(c, 6); else EssenceIcon(c, 6);
-            Label(new Rect(r.x + 20, r.y, 120, r.height), have.ToString(), 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(r.center.x, r.y, r.width / 2 - 2, r.height), effect, 11, Muted, TextAnchor.MiddleRight);
+            Fill(r, new Color(1, 1, 1, .04f), 7);
+            var c = new Vector2(r.center.x, r.y + 19);
+            if (icon == 2) SoulIcon(c, 9); else EssenceIcon(c, 9);
+            Label(new Rect(r.x, r.y + 33, r.width, 18), have.ToString(), FitSize(have.ToString(), 14, r.width - 4, FontStyle.Bold), Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
         // 카드 공통 틀(2026-12-15 사용자 요청으로 그림은 뺌): 바탕·테두리, 위에 이름(왼쪽)·강화 단계 +n(오른쪽)과 등급색 줄,
@@ -2795,13 +2795,13 @@ namespace Cheonmyeongrok
             Fill(cell, over ? new Color(tone.r * .25f + .06f, tone.g * .25f + .07f, tone.b * .25f + .09f, .97f) : CellFill(false), 7);
             Outline(cell, ready ? new Color(tone.r, tone.g, tone.b, over ? 1 : .75f) : new Color(1, 1, 1, .12f), ready ? 1.5f : 1, 7);
             // 위: 이름 · +n, 그 아래 등급색 줄
-            Label(new Rect(cell.x + 8, cell.y + 4, cell.width - 40, 18), name, FitSize(name, 13, cell.width - 40, FontStyle.Bold), lit ? tone : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(cell.xMax - 36, cell.y + 4, 28, 18), done > 0 ? $"+{done}" : "–", 13, done > 0 ? Paper : new Color(1, 1, 1, .3f), TextAnchor.MiddleRight, FontStyle.Bold);
-            Block(new Rect(cell.x + 8, cell.y + 24, cell.width - 16, 2), new Color(tone.r, tone.g, tone.b, lit ? .55f : .15f));
+            Label(new Rect(cell.x + 7, cell.y + 3, cell.width - 36, 16), name, FitSize(name, 12, cell.width - 36, FontStyle.Bold), lit ? tone : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(cell.xMax - 32, cell.y + 3, 26, 16), done > 0 ? $"+{done}" : "–", 12, done > 0 ? Paper : new Color(1, 1, 1, .3f), TextAnchor.MiddleRight, FontStyle.Bold);
+            Block(new Rect(cell.x + 7, cell.y + 20, cell.width - 14, 2), new Color(tone.r, tone.g, tone.b, lit ? .55f : .15f));
             // 가운데: 지금 효과
-            Label(new Rect(cell.x, cell.y + 28, cell.width, 16), $"공·체 +{percent}%", 11, done > 0 ? Cream : Muted, TextAnchor.MiddleCenter);
+            Label(new Rect(cell.x, cell.y + 22, cell.width, 14), $"공·체 +{percent}%", 10, done > 0 ? Cream : Muted, TextAnchor.MiddleCenter);
             // 아래: 비용 알약(살 수 있으면 등급색 바탕, 모자라면 빨간 숫자)
-            var pill = new Rect(cell.x + 5, cell.yMax - 22, cell.width - 10, 18);
+            var pill = new Rect(cell.x + 5, cell.yMax - 19, cell.width - 10, 16);
             Fill(pill, ready ? new Color(tone.r * .45f, tone.g * .45f, tone.b * .45f, .9f) : new Color(0, 0, 0, .35f), 9);
             IconAmount(pill, icon, cost.ToString(), 12, ready ? Color.white : run.Editable ? Warn : Muted);
             bool hit = Hit(cell);
