@@ -64,11 +64,73 @@ namespace Cheonmyeongrok
             if (fresh) PlayerPrefs.DeleteKey(practice ? PracticeKey : SaveKey);
             run = LoadRun(practice ? PracticeKey : SaveKey);
             if (map >= 0) run.map = map;
+            ResetBeastFx(fresh && !practice);
             selected = dragging = pendingTarget = pendingFodder = -1;
             paused = confirmQuit = confirmReset = codex = false;
             elapsed = 0; notice = ""; speed = 1;
             view = View.Game;
             Save();
+        }
+
+        // ── 소환 연출(2026-12-17 사용자 요청): 전장에 새로 생기는 모든 동물은 소환 연출로 나타난다(TrackNewBeasts가 처음 보는 id에 건다).
+        //    새 원정 시작: 빈 전장 → IntroDelay초 뒤 띠 선물 1마리가 소환되고 머리 위에 짧은 설명 → IntroUiAfter초 뒤 명식판·버튼이 나타난다. ──
+        const float IntroDelay = 2f, IntroUiAfter = 1.2f, IntroCaption = 3.2f;
+        readonly HashSet<int> knownBeasts = new HashSet<int>();
+        float introAt = -100;
+        int introBeast = -1;
+
+        float IntroAge => Time.unscaledTime - introAt;
+        // 명식판·버튼을 숨기는 동안(빈 전장 → 선물 소환 → 잠시 뒤)
+        bool IntroHiding => run != null && IntroAge < IntroDelay + IntroUiAfter;
+
+        // 판을 새로 읽었을 때: 이미 있는 동물은 연출 없이 둔다. intro면 그 동물(띠 선물)을 IntroDelay초 뒤에 소환한다.
+        void ResetBeastFx(bool intro)
+        {
+            summonFx.Clear();
+            evolveFx.Clear();
+            knownBeasts.Clear();
+            introBeast = -1;
+            introAt = -100;
+            if (run == null) return;
+            foreach (var b in run.beasts) knownBeasts.Add(b.id);
+            if (!intro) return;
+            introAt = Time.unscaledTime;
+            foreach (var b in run.beasts)
+            {
+                summonFx[b.id] = introAt + IntroDelay;   // 시각이 오기 전에는 그리지 않는다(빈 전장)
+                if (introBeast < 0) introBeast = b.id;
+            }
+        }
+
+        // 처음 보는 동물(소환·소환권·귀순·연습 소환·조합 결과 등)에 소환 연출을 건다.
+        void TrackNewBeasts()
+        {
+            foreach (var b in run.beasts)
+                if (knownBeasts.Add(b.id) && !summonFx.ContainsKey(b.id)) summonFx[b.id] = Time.unscaledTime;
+        }
+
+        // 띠 선물 머리 위 설명(소환된 뒤 잠깐)
+        void DrawIntroCaption(Rect area)
+        {
+            float t = IntroAge - IntroDelay - .35f;
+            if (t < 0 || t > IntroCaption || Event.current.type != EventType.Repaint) return;
+            var gift = run.beasts.Find(b => b.id == introBeast);
+            if (gift == null) return;
+            float alpha = Mathf.Clamp01(t / .25f) * Mathf.Clamp01((IntroCaption - t) / .4f);
+            var point = At(gift, area);
+            float rise = (1 - Mathf.Clamp01(t / .3f)) * 12;
+            string caption = $"{AnimalNames[gift.species]}띠 선물";
+            text.fontSize = 17; text.fontStyle = FontStyle.Bold;
+            float w = text.CalcSize(new GUIContent(caption)).x + 34;
+            var r = new Rect(point.x - w / 2, point.y - Size(gift.species, gift.tier) * 1.05f - 40 + rise, w, 32);
+            var keep = GUI.color;
+            GUI.color = new Color(1, 1, 1, alpha);
+            Fill(r, new Color32(92, 34, 22, 240), 16);
+            Outline(r, ToastRim, 2, 16);
+            Label(r, "✦ " + caption, 17, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            // 말풍선 꼬리
+            Fill(new Rect(r.center.x - 5, r.yMax - 2, 10, 8), ToastRim, 2);
+            GUI.color = keep;
         }
 
         void DrawFront()

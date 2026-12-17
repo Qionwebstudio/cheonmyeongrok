@@ -117,6 +117,7 @@ namespace Cheonmyeongrok
             int keepMap = run.map;
             run = LoadRun(practicing ? PracticeKey : SaveKey);
             if (run.map < 0) run.map = keepMap;   // 맵이 없던 판이면 지금 맵을 이어 쓴다
+            ResetBeastFx(false);
             selected = dragging = pendingTarget = pendingFodder = -1;
             paused = false; elapsed = 0; notice = ""; confirmReset = false; codex = false;
             Save();
@@ -190,11 +191,17 @@ namespace Cheonmyeongrok
             if (run.FortunePending) FortuneInput();
             else fortuneAt = -1;
             Block(new Rect(0, 0, Width, Height), Ink);
+            TrackNewBeasts();
+            // 새 원정 시작 연출 중에는 누르기를 막고 전장(과 띠 선물)만 그린다. 명식판·버튼은 그 뒤에 나타난다.
+            bool intro = IntroHiding;
+            if (intro && Event.current.isMouse) Event.current.Use();
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && !codex && !confirmReset && !paused;
             // 전장이 화면 전체를 쓰고, 명식판은 화면 가운데 아래에 겹쳐 놓는다.
             // 업그레이드·현상금·영물 합성·오행 편성은 명식판 옆 버튼으로 열고 닫는다.
             DrawField(new Rect(0, 0, Width, Height));
+            DrawIntroCaption(new Rect(0, 0, Width, Height));
+            if (intro) { GUI.enabled = enabled; return; }
             DrawNotice();
             DrawBoard(new Rect(BoardRect.x, BoardRect.y, BoardRect.width, 0));
             DrawDock();
@@ -974,14 +981,14 @@ namespace Cheonmyeongrok
             Block(r, new Color(0, .04f, .06f, .12f));
             // 보스가 전장에 있는 동안은 음양 구분선을 숨긴다.
             if (boss == null) Block(new Rect(1, divider - 1, area.width - 2, 2), new Color(.92f, .79f, .51f, .45f));
-            for (int lane = 0; lane < 2; lane++)
+            for (int lane = 0; lane < 2 && !IntroHiding; lane++)
             {
                 int count = run.LaneCount(lane);
                 var tag = new Rect(10, (float)data.laneTop[lane] * area.height - (lane == 0 ? 30 : 20) + Shift(lane), 92, 24);
                 Fill(tag, new Color(.04f, .06f, .09f, .7f), 12);
                 Label(tag, $"{LaneNames[lane]} {count}/{run.LaneLimit(data)}", 14, count > run.LaneLimit(data) ? Warn : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
-            LaneBuyButton(divider);
+            if (!IntroHiding) LaneBuyButton(divider);
 
             bool live = run.phase == Phase.Fight || run.phase == Phase.Won || run.phase == Phase.Lost;
             if (live)
@@ -1014,6 +1021,7 @@ namespace Cheonmyeongrok
             }
             else DrawRoster(area);
             BossSparks(fx, divider, area);
+            if (IntroHiding) return;   // 시작 연출 중에는 전장 위 버튼·창을 그리지 않는다
             DrawHud(area);
             DrawElementWheel(area);
             DrawSynergyTracker(area);
@@ -2925,7 +2933,7 @@ namespace Cheonmyeongrok
                 // 저장을 지우고 다시 읽으면 새 판(원정이면 띠 동물 새끼 선물까지)
                 PlayerPrefs.DeleteKey(practicing ? PracticeKey : SaveKey);
                 int keepMap = run.map;   // 새로 시작해도 같은 맵
-                run = LoadRun(practicing ? PracticeKey : SaveKey); run.map = keepMap; paused = false; selected = dragging = -1; elapsed = 0; confirmReset = false; notice = ""; Save();
+                run = LoadRun(practicing ? PracticeKey : SaveKey); run.map = keepMap; ResetBeastFx(!practicing); paused = false; selected = dragging = -1; elapsed = 0; confirmReset = false; notice = ""; Save();
             }
         }
 
