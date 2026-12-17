@@ -525,10 +525,11 @@ namespace Cheonmyeongrok
             if (dock == Dock.Bounty && !canBounty)
             {
                 int next = int.MaxValue;
-                for (int boss = 1; boss <= run.bountyReady.Length; boss++) next = Mathf.Min(next, run.BountyReady(boss, data));
+                for (int boss = 1; boss <= run.bountyReady.Length; boss++) if (run.BountyUnlocked(boss, data)) next = Mathf.Min(next, run.BountyReady(boss, data));
                 dockToast = run.bounty == Bounty.Active ? "현상금 보스 처치 → 금전·정수"
                     : run.bounty == Bounty.Waiting ? "라운드 적을 모두 잡으면 나옵니다"
                     : !run.Editable ? "명식·정비 단계에서 도전할 수 있습니다"
+                    : next == int.MaxValue ? $"업적 {run.BountyUnlockNeed(1, data)}개 달성 → 현상금 보스 1"
                     : $"{next}라운드부터 도전할 수 있습니다";
                 dockToastAt = Time.unscaledTime;
                 dock = Dock.None;
@@ -680,12 +681,14 @@ namespace Cheonmyeongrok
                 var cell = new Rect(x + (boss - 1) * (w + gap), y, w, BountyCard);
                 bool ready = run.Editable && run.BountyAvailable(boss, data);
                 bool chosen = run.Challenged(boss);
+                bool locked = !run.BountyUnlocked(boss, data);
                 bool lit = ready || chosen;
                 GUI.enabled = on && run.Editable && lit;
                 Fill(cell, chosen ? new Color(.35f, .26f, .10f, .96f) : CellFill(Hover(cell)), 7);
                 Outline(cell, chosen ? Gold : ready ? new Color(.92f, .79f, .51f, .6f) : new Color(1, 1, 1, .12f), chosen ? 2 : 1, 7);
                 Label(new Rect(cell.x, cell.y + 3, cell.width, 18), $"보스 {boss}", 12, lit ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-                string state = chosen ? "도전" : ready ? "가능" : $"{run.BountyReady(boss, data)}R";
+                // 업적이 모자라 잠긴 보스: "업적 달성 수/필요 수"
+                string state = chosen ? "도전" : ready ? "가능" : locked ? $"업적 {run.AchievedCount(data)}/{run.BountyUnlockNeed(boss, data)}" : $"{run.BountyReady(boss, data)}R";
                 Label(new Rect(cell.x, cell.y + 20, cell.width, 15), state, 11, chosen ? Gold : ready ? new Color32(142, 224, 122, 255) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 Block(new Rect(cell.x + 6, cell.y + 38, cell.width - 12, 1), new Color(1, 1, 1, .12f));
                 // 보상: 금전 · 정수(없으면 –)
@@ -954,8 +957,9 @@ namespace Cheonmyeongrok
                 int count = run.LaneCount(lane);
                 var tag = new Rect(10, (float)data.laneTop[lane] * area.height - (lane == 0 ? 30 : 20) + Shift(lane), 92, 24);
                 Fill(tag, new Color(.04f, .06f, .09f, .7f), 12);
-                Label(tag, $"{LaneNames[lane]} {count}/{data.laneLimit}", 14, count > data.laneLimit ? Warn : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(tag, $"{LaneNames[lane]} {count}/{run.LaneLimit(data)}", 14, count > run.LaneLimit(data) ? Warn : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
+            LaneBuyButton(divider);
 
             bool live = run.phase == Phase.Fight || run.phase == Phase.Won || run.phase == Phase.Lost;
             if (live)
@@ -1483,11 +1487,40 @@ namespace Cheonmyeongrok
         static readonly Color DealtColor = new Color32(240, 128, 96, 255);
         static readonly Color TakenColor = new Color32(110, 160, 230, 255);
 
+        // ── 진영 늘리기 버튼(2026-12-17 사용자 결정): 전장 왼쪽 음양 구분선 위(두 진영 사이 빈 줄). 금전으로 양진·음진 마리 수 제한 +1.
+        //    잘못 눌러 금전을 쓰지 않게 두 번 눌러 산다(처음 누르면 금테 · "한 번 더", LaneBuyArm초 안에 다시 누르면 구매). ──
+        Rect laneBuyRect;
+        float laneBuyArmed = -10;
+        const float LaneBuyArm = 2;
+
+        void LaneBuyButton(float divider)
+        {
+            laneBuyRect = default;
+            if (!run.Editable || run.FortunePending || !run.LaneBuyLeft(data)) return;
+            var r = new Rect(10, divider - 20, 92, 40);
+            laneBuyRect = r;
+            int cost = run.LaneBuyCost(data);
+            bool afford = run.gold >= cost, armed = Time.unscaledTime - laneBuyArmed < LaneBuyArm;
+            Fill(r, armed ? new Color(.35f, .26f, .10f, .94f) : new Color(.04f, .06f, .09f, .82f), 10);
+            Outline(r, armed ? Gold : new Color(.92f, .79f, .51f, afford ? .55f : .2f), armed ? 2 : 1, 10);
+            Label(new Rect(r.x, r.y + 2, r.width, 18), armed ? "한 번 더" : $"진영 +1", 12, afford ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            IconAmount(new Rect(r.x, r.y + 20, r.width, 18), 0, cost.ToString(), 12, afford ? Gold : Warn);
+            if (!Hit(r)) return;
+            if (!afford) { Notify($"금전 부족 · 진영 +1 ◎{cost}", true); return; }
+            if (!armed) { laneBuyArmed = Time.unscaledTime; return; }
+            laneBuyArmed = -10;
+            if (run.BuyLane(data))
+            {
+                Save();
+                Notify($"진영 {run.LaneLimit(data)}마리", false);
+            }
+        }
+
         // 전장 안 좌표(mouse)가 통계 창·버튼 위인지(그 아래 동물은 집지 않는다)
         bool OverStats(Vector2 mouse, Rect area)
         {
             var screen = mouse + area.position;
-            return recipeStrip.Contains(mouse) || ascendButton.Contains(mouse) || beastCardRect.Contains(mouse) || StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
+            return recipeStrip.Contains(mouse) || ascendButton.Contains(mouse) || laneBuyRect.Contains(mouse) || beastCardRect.Contains(mouse) || StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
                 || CombosButton(area).Contains(screen) || showCombos && CombosPanel(area).Contains(screen)
                 || CodexButton(area).Contains(screen) || SynergyButton(area).Contains(screen) || showSynergy && SynergyRect(area).Contains(screen) || trackerShown && trackerRect.Contains(screen)
                 || AchievementsButton(area).Contains(screen) || showAchievements && AchievementsPanel(area).Contains(screen)
@@ -2603,12 +2636,12 @@ namespace Cheonmyeongrok
             {
                 selected = -1; dragging = -1; notice = ""; paused = false; elapsed = 0; Save();
             }
-            else if (run.LaneCount(0) > data.laneLimit || run.LaneCount(1) > data.laneLimit)
+            else if (run.LaneCrowded(data))
             {
                 // 진영 마리 수 초과(2026-12-15 사용자 요청): 화면 전체가 흔들리고 명식판 위에 2초 알림
                 string crowded = "";
                 for (int lane = 0; lane < 2; lane++)
-                    if (run.LaneCount(lane) > data.laneLimit) crowded += (crowded == "" ? "" : " · ") + $"{LaneNames[lane]} {run.LaneCount(lane)}/{data.laneLimit}";
+                    if (run.LaneCount(lane) > run.LaneLimit(data)) crowded += (crowded == "" ? "" : " · ") + $"{LaneNames[lane]} {run.LaneCount(lane)}/{run.LaneLimit(data)}";
                 Notify($"⚠ 마리 수 초과 · {crowded}", true);
                 noticeShown = "";   // 같은 알림을 다시 눌러도 2초를 처음부터
                 shakeAt = Time.unscaledTime;

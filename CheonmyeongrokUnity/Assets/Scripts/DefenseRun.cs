@@ -7,6 +7,9 @@ namespace Cheonmyeongrok
     [Serializable] public sealed class DefenseData
     {
         public int waves, gateHp, rerolls, rerollEssence, laneLimit, fuseEssence, bossEvery;
+        // 진영 마리 수 늘리기(2026-12-17 사용자 결정): 기본 laneLimit(6)에서 금전으로 한 번에 양진·음진 모두 +1, 최대 laneBuyMax번.
+        // 비용은 laneBuyGold부터 한 번마다 laneBuyStep씩 오른다(300 → 450 → 600 …).
+        public int laneBuyGold = 300, laneBuyStep = 150, laneBuyMax = 6;
         // fodderRefund: 제물이 그 단계에서 더 쌓은 경험치 중 받는 쪽에 넘겨주는 비율
         public double tick, zoneLeft, zoneRight, moveLeft, moveRight, sight, walkSpeed, fodderRefund;
         public double[] tierAttack, tierHealth, specialAttack, specialHealth, laneTop, laneBottom;
@@ -94,7 +97,8 @@ namespace Cheonmyeongrok
         [Serializable] public sealed class Achievement { public string id, name, goal, kind; public int[] members; public int tier, count, gold; public bool exact; }
         // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
         // 놓쳤을 때 성문 피해 penalty. 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
-        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, gold, cooldowns, penalty; }
+        // unlock[k-1]: 보스 k를 열려면 달성해야 하는 업적 수(2026-12-17 사용자 결정, 어떤 업적이든 개수로 센다).
+        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, gold, cooldowns, penalty, unlock; }
 
         // 종 번호: 0–11 십이지, 12–15 사신, 16–19 계절 동물, 20– 영물
         public Unit UnitAt(int species) => species < 12 ? animals[species] : species < 16 ? divine[species - 12]
@@ -157,6 +161,8 @@ namespace Cheonmyeongrok
         // 금전과 업적: achieved는 달성한 업적 id, rewarded는 보상을 받은 업적 id. goldVersion 0은 금전 이전 저장(Migrate에서 goldStart를 준다).
         // summons: 이번 라운드에 금전으로 소환한 횟수(다음 소환 비용 계산, 라운드마다 0)
         public int gold, goldVersion, summons;
+        // laneBought: 금전으로 늘린 진영 마리 수(양진·음진 공통). laneVersion 0은 진영 8마리 시절 저장(Migrate에서 +2를 줘 8마리를 지킨다).
+        public int laneBought, laneVersion;
         public List<string> achieved = new List<string>(), rewarded = new List<string>();
         public List<string> log = new List<string>();
         public List<Beast> beasts = new List<Beast>();
@@ -217,7 +223,7 @@ namespace Cheonmyeongrok
         static int[] Deal(Func<int, int> draw) => Enumerable.Range(0, 4).Select(_ => draw(60)).ToArray();
 
         public static DefenseRun New(DefenseData data, Func<int, int> draw) =>
-            new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start, summoned = new int[5], gold = data.goldStart, goldVersion = 1,
+            new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start, summoned = new int[5], gold = data.goldStart, goldVersion = 1, laneVersion = 1,
                 bountyReady = Enumerable.Repeat(data.bounty.start, data.bounty.hp.Length).ToArray(), challenges = new int[data.bounty.hp.Length], hordeSeed = draw(1000000), xpScale = XpScale };
 
         public double Level(DefenseData data) => 1 + (wave - 1) * 19.0 / Math.Max(1, data.waves - 1);
@@ -372,6 +378,21 @@ namespace Cheonmyeongrok
             return true;
         }
         public int LaneCount(int lane) => beasts.Count(b => b.lane == lane);
+        // 진영마다 둘 수 있는 마리 수 = 기본 laneLimit + 금전으로 늘린 수
+        public int LaneLimit(DefenseData data) => data.laneLimit + laneBought;
+        public bool LaneCrowded(DefenseData data) => LaneCount(0) > LaneLimit(data) || LaneCount(1) > LaneLimit(data);
+        public bool LaneBuyLeft(DefenseData data) => laneBought < data.laneBuyMax;
+        public int LaneBuyCost(DefenseData data) => data.laneBuyGold + laneBought * data.laneBuyStep;
+        public bool CanBuyLane(DefenseData data) => Editable && LaneBuyLeft(data) && gold >= LaneBuyCost(data);
+
+        // 금전으로 양진·음진 마리 수 제한을 함께 +1 한다.
+        public bool BuyLane(DefenseData data)
+        {
+            if (!CanBuyLane(data)) return false;
+            gold -= LaneBuyCost(data);
+            laneBought++;
+            return true;
+        }
         public Beast Find(int id) => beasts.FirstOrDefault(b => b.id == id);
         public bool Editable => phase == Phase.Prepare || phase == Phase.Arrange;
 
@@ -853,6 +874,8 @@ namespace Cheonmyeongrok
             }
             // 금전 이전 저장: 시작 금전을 준다. 업적 목록이 없으면 만든다.
             if (goldVersion == 0) { gold = Math.Max(gold, data.goldStart); goldVersion = 1; }
+            // 진영 8마리 시절 저장: 진영 제한이 6으로 줄어 전투를 못 하게 되지 않도록 8마리까지 늘린 것으로 친다.
+            if (laneVersion == 0) { laneBought = Math.Max(laneBought, Math.Max(0, 8 - data.laneLimit)); laneVersion = 1; }
             achieved ??= new List<string>();
             rewarded ??= new List<string>();
             if (upgrades == null || upgrades.Length != 4) upgrades = new int[4];
@@ -1003,7 +1026,12 @@ namespace Cheonmyeongrok
         // 현상금 보스: 보스마다 따로 쿨타임을 센다. 보스 k에 도전한 라운드 + cooldowns[k]부터 그 보스에 다시 도전할 수 있다.
         // 준비된 보스는 같은 라운드에 여럿을 함께 도전할 수 있다(중복 도전, 라운드 적을 다 잡은 뒤 한꺼번에 나온다).
         public int BountyReady(int boss, DefenseData data) => Math.Max(data.bounty.start, bountyReady[boss - 1]);
-        public bool BountyAvailable(int boss, DefenseData data) => boss >= 1 && boss <= bountyReady.Length && wave >= BountyReady(boss, data);
+        public bool BountyAvailable(int boss, DefenseData data) => boss >= 1 && boss <= bountyReady.Length && BountyUnlocked(boss, data) && wave >= BountyReady(boss, data);
+        // 업적으로 현상금 보스 열기(2026-12-17 사용자 결정): 달성한 업적 수가 unlock[k-1] 이상이면 보스 k가 열린다. 연습 판은 모두 열려 있다.
+        public int BountyUnlockNeed(int boss, DefenseData data) => data.bounty.unlock != null && boss >= 1 && boss <= data.bounty.unlock.Length ? data.bounty.unlock[boss - 1] : 0;
+        public bool BountyUnlocked(int boss, DefenseData data) => practice || AchievedCount(data) >= BountyUnlockNeed(boss, data);
+        // 지금 목록에 있는 업적 중 달성한 수(예전 저장에 남은 지운 업적 id는 세지 않는다)
+        public int AchievedCount(DefenseData data) => achieved == null || data.achievements == null ? 0 : data.achievements.Count(a => achieved.Contains(a.id));
         // 현상금 보스 보상(2026-12-15 사용자 결정): 금전(bounty.gold)은 모든 보스, 정수(bounty.reward)는 0이면 주지 않는다(보스 1–3).
         public static int BountyGold(int boss, DefenseData data) => data.bounty.gold != null && boss >= 1 && boss <= data.bounty.gold.Length ? data.bounty.gold[boss - 1] : 0;
         public static int BountyEssence(int boss, DefenseData data) => data.bounty.reward != null && boss >= 1 && boss <= data.bounty.reward.Length ? data.bounty.reward[boss - 1] : 0;
@@ -1096,7 +1124,7 @@ namespace Cheonmyeongrok
 
         // 소환하지 않고(금전이 모자라도) 가진 동물로 바로 싸울 수 있다.
         public bool CanFight(DefenseData data) => Editable && !FortunePending && beasts.Count > 0 &&
-            LaneCount(0) <= data.laneLimit && LaneCount(1) <= data.laneLimit;
+            !LaneCrowded(data);
 
         // ── 전투 ──
         public bool Start(DefenseData data)
