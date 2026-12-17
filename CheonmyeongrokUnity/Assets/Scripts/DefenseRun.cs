@@ -1383,14 +1383,14 @@ namespace Cheonmyeongrok
                         // 선택 소환권: 보스 4 성체 1 · 5 왕 1 · 6 왕 2(bounty.ticket 등급 + 1, ticketCount 장 수)
                         int ticket = BountyTicket(boss, data), many = BountyTicketCount(boss, data);
                         for (int t = 0; t < many; t++) (tickets ??= new List<int>()).Add(ticket - 1);
-                        log.Add($"임무 완수 · 현상금 보스 {boss} · 금전 +{coins}" + (reward > 0 ? $" · 정수 +{reward}" : "") + (many > 0 ? $" · {TierNames[ticket - 1]} 선택 소환권 {many}" : ""));
+                        log.Add($"임무 완수 · 현상금 보스 {boss} · 금전 +{coins}" + (reward > 0 ? $" · 정수 +{reward}" : "") + (many > 0 ? $" · {TierNames[ticket - 1]} 부적 {many}" : ""));
                     }
                     else
                     {
                         if (enemy.type == "warden" && data.bossTicket > 0)
                         {
                             (tickets ??= new List<int>()).Add(data.bossTicket - 1);
-                            log.Add($"보스 처치 · {TierNames[data.bossTicket - 1]} 선택 소환권");
+                            log.Add($"보스 처치 · {TierNames[data.bossTicket - 1]} 부적");
                         }
                         defeated++;
                         totalKills++;

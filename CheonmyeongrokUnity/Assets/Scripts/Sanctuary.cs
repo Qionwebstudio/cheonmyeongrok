@@ -726,7 +726,7 @@ namespace Cheonmyeongrok
             // 고른 보스들(없으면 안내): 보상 합과 놓쳤을 때 성문 피해 합. 여럿 고르면 라운드 적을 다 잡은 뒤 한꺼번에 나온다.
             var picks = run.Challenges();
             string info = picks.Count > 0
-                ? $"보스 {string.Join("·", picks)} · 금전 +{picks.Sum(p => BountyGold(p, data))}" + (picks.Sum(p => BountyEssence(p, data)) > 0 ? $" · 정수 +{picks.Sum(p => BountyEssence(p, data))}" : "") + (picks.Any(p => BountyTicketCount(p, data) > 0) ? " · " + string.Join("·", picks.Where(p => BountyTicketCount(p, data) > 0).Select(p => $"{TierNames[BountyTicket(p, data) - 1]}권 {BountyTicketCount(p, data)}")) : "") + (picks.Contains(count) ? " · 놓치면 실패" : $" · 놓치면 ♥−{picks.Sum(p => data.bounty.penalty[p - 1])}") + (picks.Count > 1 ? " · 동시 출현" : "")
+                ? $"보스 {string.Join("·", picks)} · 금전 +{picks.Sum(p => BountyGold(p, data))}" + (picks.Sum(p => BountyEssence(p, data)) > 0 ? $" · 정수 +{picks.Sum(p => BountyEssence(p, data))}" : "") + (picks.Any(p => BountyTicketCount(p, data) > 0) ? " · " + string.Join("·", picks.Where(p => BountyTicketCount(p, data) > 0).Select(p => $"{TierNames[BountyTicket(p, data) - 1]} 부적 {BountyTicketCount(p, data)}")) : "") + (picks.Contains(count) ? " · 놓치면 실패" : $" · 놓치면 ♥−{picks.Sum(p => data.bounty.penalty[p - 1])}") + (picks.Count > 1 ? " · 동시 출현" : "")
                 : run.bounty == Bounty.Active ? "현상금 보스 출현"
                 : run.bounty == Bounty.Waiting ? "라운드 적 정리 뒤 출현"
                 : !run.Editable ? "명식·정비 때 도전"
