@@ -1324,7 +1324,7 @@ namespace Cheonmyeongrok
             GUI.matrix = old;
         }
 
-        // ── 전장 위 정보줄: 성문·소울·정수·처치·보스까지 + 라운드 띠(지난·이번·다음 라운드) ──
+        // ── 전장 위 정보줄: 성문·소울·정수·처치·총 라운드 + 라운드 띠(지난·이번·다음 라운드, 보스 라운드는 숫자 밑 해골) ──
         void DrawHud(Rect area)
         {
             float cx = area.center.x;
@@ -1343,8 +1343,8 @@ namespace Cheonmyeongrok
             var bar = new Rect(gateBox.xMax + gateGap, area.y + 8, barWidth, 40);
             Fill(bar, new Color(.06f, .08f, .12f, .92f), 10);
             Outline(bar, new Color(.92f, .79f, .51f, .35f), 1.5f, 10);
-            int total = run.EncounterCount(data), toBoss = run.RoundsToBoss(data);
-            // 칸 순서(2026-12-15 사용자 요청): 금전(엽전) 맨 왼쪽 · 소울(혼불) · 정수(보라 보석) · 처치 · 보스까지
+            int total = run.EncounterCount(data);
+            // 칸 순서(2026-12-15 사용자 요청): 금전(엽전) 맨 왼쪽 · 소울(혼불) · 정수(보라 보석) · 처치 · 총 라운드(2026-12-17 사용자 요청: "보스까지" 대신)
             float[] widths = { 104, 88, 88, 112, 152 };
             float x = bar.x;
             for (int i = 0; i < widths.Length; i++)
@@ -1360,7 +1360,7 @@ namespace Cheonmyeongrok
                     case 2: HudCell(cell, 3, run.essence.ToString()); break;
                     case 3: HudCell(cell, 4, $"{run.defeated}/{total}"); break;
                     default:
-                        Label(cell, toBoss == 0 ? "<color=#E8766A>보스 라운드</color>" : $"보스까지 <color=#E9C982>{toBoss}</color>", 18, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+                        Label(cell, $"총 <color=#E9C982>{data.waves}</color>라운드", 18, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
                         break;
                 }
                 x += widths[i];
@@ -1368,7 +1368,7 @@ namespace Cheonmyeongrok
 
             RewardFloat();
 
-            // 라운드 띠(2026-12-15 사용자 요청으로 다시 정리): 가운데 금빛 원 = 이번 라운드(아래 작게 /전체),
+            // 라운드 띠(2026-12-15 사용자 요청으로 다시 정리): 가운데 금빛 원 = 이번 라운드(2026-12-17 /전체·단계·누수 글자는 뺌),
             // 양옆에 지난 두 라운드(흐리게)와 다음 두 라운드(작은 원)를 한 줄 길로 잇는다. 보스 라운드는 붉은 원.
             var ribbon = new Rect(cx - 150, bar.yMax + 8, 300, 44);
             Fill(ribbon, new Color(.06f, .08f, .12f, .88f), 22);
@@ -1390,6 +1390,8 @@ namespace Cheonmyeongrok
                 Fill(dot, boss && !past ? new Color(.30f, .09f, .09f, 1) : new Color(.09f, .11f, .15f, 1), 14);
                 Outline(dot, edge, boss ? 1.8f : 1.2f, 14);
                 Label(dot, round.ToString(), 13, boss ? new Color(.95f, .55f, .5f, past ? .45f : 1) : new Color(1, 1, 1, past ? .3f : .75f), TextAnchor.MiddleCenter, FontStyle.Bold);
+                // 보스 라운드는 숫자 밑에 작은 해골로 미리 알린다(2026-12-17 사용자 요청)
+                if (boss) MiniSkull(new Vector2(dot.center.x, dot.yMax + 9), 14, new Color(.95f, .5f, .45f, past ? .4f : 1));
             }
             // 이번 라운드: 띠 위아래로 조금 솟는 금빛 원
             bool bossNow = run.wave % data.bossEvery == 0;
@@ -1398,13 +1400,24 @@ namespace Cheonmyeongrok
             Fill(medal, bossNow ? new Color(.32f, .09f, .09f, 1) : new Color(.12f, .10f, .07f, 1), 27);
             Outline(medal, bossNow ? new Color(.95f, .45f, .4f, 1) : Gold, 2, 27);
             Label(new Rect(medal.x, medal.y + 5, medal.width, 30), run.wave.ToString(), 24, bossNow ? new Color(1, .7f, .65f) : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(medal.x, medal.y + 31, medal.width, 14), $"/{data.waves}", 10, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            // 단계·현상금 표시
-            string sub = PhaseNames[(int)run.phase];
-            var hudBosses = run.bounty == Bounty.Waiting || run.bounty == Bounty.Active ? run.bountyBosses : run.Challenges();
-            if (hudBosses != null && hudBosses.Count > 0) sub += $"  ·  현상금 보스 {string.Join("·", hudBosses)}";
-            if (run.leaks > 0) sub += $"  ·  누수 {run.leaks}";
-            Label(new Rect(cx - 200, ribbon.yMax + 7, 400, 22), sub, 13, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (bossNow) MiniSkull(new Vector2(medal.center.x, medal.yMax + 10), 16, new Color(1, .55f, .5f));
+        }
+
+        // 작은 해골(라운드 띠의 보스 라운드 표시): 둥근 머리 + 턱 + 두 눈, 짙은 테두리
+        static void MiniSkull(Vector2 c, float s, Color bone)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var ink = new Color(.05f, .04f, .05f, bone.a);
+            var head = new Rect(c.x - s * .5f, c.y - s * .5f, s, s * .82f);
+            var jaw = new Rect(c.x - s * .3f, c.y + s * .12f, s * .6f, s * .38f);
+            Fill(Grow(head, 1.5f), ink, s * .5f);
+            Fill(Grow(jaw, 1.5f), ink, 2);
+            Fill(head, bone, s * .45f);
+            Fill(jaw, bone, 2);
+            float e = s * .26f;
+            Fill(new Rect(c.x - s * .3f, c.y - s * .14f, e, e), ink, e / 2);
+            Fill(new Rect(c.x + s * .04f, c.y - s * .14f, e, e), ink, e / 2);
+            Block(new Rect(c.x - .5f, c.y + s * .2f, 1, s * .26f), ink);
         }
 
         // ── 전투 통계: 전장 오른쪽 위 버튼으로 열고 닫는다. 동물마다 준 피해(위)와 받은 피해(아래) 막대 ──
