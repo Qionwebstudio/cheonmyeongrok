@@ -2946,8 +2946,8 @@ namespace Cheonmyeongrok
             var before = (int[])run.hand.Clone();
             if (!run.Roll(column, part, data, Draw)) return;
             if (column >= 0 && part != Part.All) StartTileFx(before, TileFx.Swap, column, part == Part.Stem ? 0 : 1, 0);
-            else if (column >= 0) { StartTileFx(before, TileFx.Swipe, column, 0, 0); StartTileFx(before, TileFx.Swipe, column, 1, .03f); }
-            else if (part != Part.All) for (int i = 0; i < before.Length; i++) StartTileFx(before, TileFx.Swipe, i, part == Part.Stem ? 0 : 1, (before.Length - 1 - i) * .06f);
+            else if (column >= 0) { StartTileFx(before, TileFx.Rise, column, 1, 0); StartTileFx(before, TileFx.Rise, column, 0, .04f); }
+            else if (part != Part.All) for (int i = 0; i < before.Length; i++) StartTileFx(before, TileFx.Swipe, i, part == Part.Stem ? 0 : 1, (before.Length - 1 - i) * .035f);
             else SwapAll(before);
             Save();
         }
@@ -2963,8 +2963,10 @@ namespace Cheonmyeongrok
         //   Swipe(행·기둥 리롤): 새 칸이 오른쪽에서 왼쪽으로 '촥' 밀고 들어오고 예전 칸은 왼쪽으로 밀려난다(칸 안에서만).
         //   Swap(한 칸·전체 리롤, 돌리기): 굴러온 돌이 박힌 돌을 빼내듯 새 칸이 오른쪽 위 대각선에서 들어오고 예전 칸은 왼쪽 위 대각선으로 빠져나간다.
         //   Flip(음양 전환): 칸이 세로축으로 뒤집히며(빛이 왼쪽 → 오른쪽으로 지나감) 반쯤에서 새 칸으로 바뀐다.
-        enum TileFx { None, Swipe, Swap, Flip }
-        const float SwipeTime = .32f, SwapTime = .42f, FlipTime = .38f;
+        //   Rise(기둥 리롤, 2026-12-18 사용자 요청): 세로 방향, 새 칸이 아래에서 위로 밀고 올라온다. 행·기둥 리롤은 빠르게(0.2초).
+        //   Swap은 통통 튀게: 예전 칸은 움츠렸다 튀어 나가고, 새 칸은 날아와 두 번 튀고 멈춘다.
+        enum TileFx { None, Swipe, Swap, Flip, Rise }
+        const float SwipeTime = .2f, SwapTime = .62f, FlipTime = .38f;
         readonly TileFx[] tileFx = new TileFx[8];
         readonly float[] tileFxAt = new float[8];
         readonly int[] tileFxOld = new int[8];
@@ -3014,13 +3016,27 @@ namespace Cheonmyeongrok
             GUI.color = color;
         }
 
+        // 칸을 offset만큼 옮기고 바닥 가운데를 축으로 sx·sy만큼 늘이거나 눌러 투명도 alpha로 그린다(통통 튀는 연출).
+        void SquashedFace(Rect r, int row, int card, float alpha, Vector2 offset, float sx, float sy)
+        {
+            if (alpha <= .01f) return;
+            var moved = new Rect(r.x + offset.x, r.y + offset.y, r.width, r.height);
+            Matrix4x4 matrix = GUI.matrix;
+            var axis = new Vector2(moved.center.x, moved.yMax);
+            GUI.matrix = matrix * Matrix4x4.TRS(axis, Quaternion.identity, new Vector3(sx, sy, 1)) * Matrix4x4.TRS(-axis, Quaternion.identity, Vector3.one);
+            clipDepth++;
+            FadedFace(moved, row, card, alpha);
+            clipDepth--;
+            GUI.matrix = matrix;
+        }
+
         // 칸을 그린다. 연출 중이면 true.
         bool AnimatedTile(Rect r, int column, int row, int card)
         {
             int k = column * 2 + row;
             var fx = tileFx[k];
             if (fx == TileFx.None) { TileFace(r, row, card); return false; }
-            float time = fx == TileFx.Swipe ? SwipeTime : fx == TileFx.Swap ? SwapTime : FlipTime;
+            float time = fx == TileFx.Swipe || fx == TileFx.Rise ? SwipeTime : fx == TileFx.Swap ? SwapTime : FlipTime;
             float p = (Time.unscaledTime - tileFxAt[k]) / time;
             int old = tileFxOld[k];
             if (p >= 1) { tileFx[k] = TileFx.None; TileFace(r, row, card); return false; }
@@ -3043,19 +3059,56 @@ namespace Cheonmyeongrok
                 clipDepth--;
                 EndClipAt();
             }
+            else if (fx == TileFx.Rise)
+            {
+                // 기둥 리롤: 칸 안에서 새 칸이 아래에서 위로 밀고 올라오며 예전 칸을 위로 밀어낸다.
+                BeginClipAt(r);
+                clipDepth++;
+                float shift = e * r.height;
+                TileFace(new Rect(0, -shift, r.width, r.height), row, old);
+                TileFace(new Rect(0, r.height - shift, r.width, r.height), row, card);
+                float edge = r.height - shift;
+                Fill(new Rect(0, edge - 5, r.width, 10), new Color(1, .95f, .8f, .55f * (1 - p)), 0);
+                Fill(new Rect(0, edge, r.width, 34), new Color(1, .9f, .6f, .18f * (1 - p)), 0);
+                clipDepth--;
+                EndClipAt();
+            }
             else if (fx == TileFx.Swap)
             {
                 const float D = 110;
-                // 예전 칸: 왼쪽 위로 빠르게 빠져나가며 흐려진다.
-                float out1 = Mathf.Clamp01(p / .7f), go = out1 * out1;
-                FadedFace(new Rect(r.x - D * go, r.y - D * go, r.width, r.height), row, old, 1 - out1);
-                // 새 칸: 조금 늦게 오른쪽 위에서 들어와 살짝 눌리듯 박힌다(끝에 작게 튕김).
-                float in1 = Mathf.Clamp01((p - .12f) / .88f);
-                float back = 1 + 2.2f * Mathf.Pow(in1 - 1, 3) + 1.2f * Mathf.Pow(in1 - 1, 2);   // easeOutBack
-                float d = D * (1 - back);
-                FadedFace(new Rect(r.x + d, r.y - d, r.width, r.height), row, card, Mathf.Clamp01(in1 * 2.5f));
-                // 박히는 순간 테두리 번쩍
-                if (in1 > .75f) Outline(r, new Color(1, .92f, .7f, (1 - in1) * 3.2f), 3, 9);
+                // 예전 칸: 살짝 움츠렸다가(통) 위로 튀어 오르며 왼쪽 위로 날아가 흐려진다.
+                float a = Mathf.Clamp01(p / .62f);
+                if (a < .2f)
+                {
+                    float s = .1f * Mathf.Sin(a / .2f * Mathf.PI);
+                    SquashedFace(r, row, old, 1, Vector2.zero, 1 + s * .7f, 1 - s);
+                }
+                else if (a < 1)
+                {
+                    float q = (a - .2f) / .8f, go = q * q;
+                    float hop = 46 * Mathf.Sin(Mathf.Min(1, q * 1.3f) * Mathf.PI * .5f);
+                    float stretch = .08f * Mathf.Sin(Mathf.Min(1, q * 2) * Mathf.PI);
+                    SquashedFace(r, row, old, 1 - q, new Vector2(-D * go, -D * go - hop), 1 - stretch * .5f, 1 + stretch);
+                }
+                // 새 칸: 오른쪽 위에서 포물선으로 날아와 박히고, 두 번 통통 튀다 멈춘다(닿을 때마다 납작).
+                float fly = Mathf.Clamp01((p - .14f) / .5f);
+                if (p >= .14f)
+                {
+                    if (fly < 1)
+                    {
+                        float q = 1 - (1 - fly) * (1 - fly), d = D * (1 - q), arc = 34 * Mathf.Sin(fly * Mathf.PI);
+                        SquashedFace(r, row, card, Mathf.Clamp01(fly * 3), new Vector2(d, -d - arc), .96f, 1.06f);
+                    }
+                    else
+                    {
+                        float m = Mathf.Clamp01((p - .64f) / .36f), half = m * 2 % 1;
+                        float height = (m < .5f ? 22 : 9) * Mathf.Sin(half * Mathf.PI);
+                        float hit = (m < .5f ? .13f : .06f) * Mathf.Max(0, 1 - half * 4);
+                        SquashedFace(r, row, card, 1, new Vector2(0, -height), 1 + hit * .8f, 1 - hit);
+                        // 처음 박히는 순간 테두리 번쩍
+                        if (m < .3f) Outline(r, new Color(1, .92f, .7f, 1 - m / .3f), 3, 9);
+                    }
+                }
             }
             else
             {
