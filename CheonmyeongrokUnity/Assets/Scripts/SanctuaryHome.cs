@@ -1898,57 +1898,63 @@ namespace Cheonmyeongrok
             if (chimeSource == null) chimeSource = gameObject.AddComponent<AudioSource>();
             chimeSource.PlayOneShot(chimeClip, .6f);
         }
-        // ── 소환 부적(선택 소환권, 2026-12-17): 보스·명성으로 받는 부적(등급별). 2026-12-17 사용자 요청: 소환 버튼 바로 밑에
-        //    성체·왕 부적 버튼을 늘(없어도) 두어 '나중에 받으면 여기서 고르는구나'를 알게 한다. 없으면 흐리게 0, 있으면 밝게 + 금색 점.
-        //    누르면 명식판 위에 그 등급 칸이 열리고 십이지 12마리 중 하나를 고른다(없으면 고르지 못하고 얻는 곳만 보인다).
-        //    이름도 '성체 소환권'에서 '성체 부적'으로(사용자 요청: 소환권·성체권은 밋밋함). ──
-        int ticketTier = -1;   // 열린 칸의 등급(-1이면 닫힘)
-        const float TicketButton = 54, TicketGap = 8;
-        static readonly int[] TicketAlways = { 1, 2 };   // 늘 보이는 등급: 성체·왕(새끼·영수 부적은 가졌을 때만)
+        // ── 소환 부적(선택 소환권): 보스·명성으로 받는 부적(새끼·성체·왕). 2026-12-18 사용자 요청: 부적 버튼은 하나로 합쳐
+        //    소환 버튼 바로 밑에 늘 두고(없어도), 버튼 오른쪽에 등급마다 가진 장 수를 등급 색으로 작게 보인다. 하나라도 있으면 금색 점.
+        //    누르면 명식판 위에 부적 칸이 열리고, 위쪽 새끼·성체·왕 탭을 누르면 그 등급 화면으로 바뀐다. 열두 동물 중 하나를 누르면 소환. ──
+        bool ticketOpen;
+        int ticketTier;        // 열린 칸에서 고른 탭(등급)
+        const float TicketButton = 54, TicketCounts = 48;
         bool TicketShown => run != null && run.Editable && !run.FortunePending;
         static Rect TicketPanel => new Rect(Width / 2 - 206, BoardRect.y - 222, 412, 214);
         static string TicketName(int tier) => $"{TierNames[tier]} 부적";
 
-        bool TicketVisible(int tier) => System.Array.IndexOf(TicketAlways, tier) >= 0 || run.TicketCount(tier) > 0;
+        // 탭으로 보이는 등급: 새끼·성체·왕은 늘, 영수 부적은 가졌을 때만
+        bool TicketTab(int tier) => tier <= 2 || run.TicketCount(tier) > 0;
 
-        // 등급 tier 버튼 자리: 소환 버튼 밑에 보이는 등급만 왼쪽부터 차례로. 안 보이면 Rect.zero.
-        Rect TicketButtonRect(int tier)
+        // 부적 버튼 + 오른쪽 장 수 칸(한 덩어리, 소환 버튼 아래 가운데)
+        static Rect TicketGroupRect
         {
-            if (!TicketShown || !TicketVisible(tier)) return Rect.zero;
-            int order = 0, shown = 0;
-            for (int t = 0; t < 4; t++) if (TicketVisible(t)) { if (t < tier) order++; shown++; }
-            float left = Mathf.Max(BoardRect.xMax + 8, SideCircle.center.x - (shown * TicketButton + (shown - 1) * TicketGap) / 2);
-            return new Rect(left + order * (TicketButton + TicketGap), SideCircle.yMax + 6, TicketButton, TicketButton);
+            get
+            {
+                float w = TicketButton + 4 + TicketCounts;
+                return new Rect(Mathf.Max(BoardRect.xMax + 8, SideCircle.center.x - w / 2), SideCircle.yMax + 6, w, TicketButton);
+            }
         }
 
         bool OverTickets(Vector2 screen)
         {
             if (!TicketShown) return false;
-            for (int t = 0; t < 4; t++) if (TicketButtonRect(t).Contains(screen)) return true;
-            return ticketTier >= 0 && TicketPanel.Contains(screen);
+            return TicketGroupRect.Contains(screen) || ticketOpen && TicketPanel.Contains(screen);
         }
 
         void DrawTickets()
         {
-            if (!TicketShown) { ticketTier = -1; return; }
-            if (ticketTier >= 0 && !TicketVisible(ticketTier)) ticketTier = -1;
-            for (int t = 0; t < 4; t++)
+            if (!TicketShown) { ticketOpen = false; return; }
+            var group = TicketGroupRect;
+            var r = new Rect(group.x, group.y, TicketButton, TicketButton);
+            int total = 0;
+            for (int t = 0; t < 4; t++) total += run.TicketCount(t);
+            bool over = Hover(group), have = total > 0;
+            Fill(group, ticketOpen || over ? new Color(.12f, .17f, .24f, .96f) : new Color(.05f, .07f, .11f, .92f), 10);
+            Outline(group, ticketOpen ? Gold : new Color(Gold.r, Gold.g, Gold.b, have ? .7f : .25f), ticketOpen ? 2 : 1.5f, 10);
+            TalismanGlyph(new Rect(r.center.x - 14, r.y + 7, 28, 40), Gold, have ? 1 : .4f);
+            // 오른쪽: 새끼·성체·왕 장 수(등급 색, 0이면 흐리게)
+            for (int t = 0; t < 3; t++)
             {
-                var r = TicketButtonRect(t);
-                if (r.width <= 0) continue;
-                int count = run.TicketCount(t);
-                bool open = ticketTier == t, over = Hover(r), have = count > 0;
+                int n = run.TicketCount(t);
                 Color tone = BasicTierColors[t];
-                Fill(r, open || over ? new Color(.12f, .17f, .24f, .96f) : new Color(.05f, .07f, .11f, .92f), 10);
-                Outline(r, open ? Gold : new Color(tone.r, tone.g, tone.b, have ? .85f : .3f), open ? 2 : 1.5f, 10);
-                TalismanGlyph(new Rect(r.center.x - 12, r.y + 5, 24, 30), tone, have ? 1 : .35f);
-                // 등급 이름 + 장 수(없으면 흐린 0). 쓸 수 있으면 오른쪽 위 금색 점(보스를 잡아도 칸이 저절로 열리지 않는다)
-                Label(new Rect(r.x, r.yMax - 18, r.width, 15), $"{TierNames[t]} {count}", 11,
-                    have ? tone : new Color(tone.r, tone.g, tone.b, .4f), TextAnchor.MiddleCenter, FontStyle.Bold);
-                if (have) Fill(new Rect(r.xMax - 12, r.y + 4, 8, 8), Gold, 4);
-                if (Hit(r)) { ticketTier = open ? -1 : t; dock = Dock.None; }
+                Label(new Rect(r.xMax + 2, group.y + 3 + t * 16, TicketCounts - 6, 16), $"{TierNames[t]} {n}", 11,
+                    n > 0 ? tone : new Color(tone.r, tone.g, tone.b, .35f), TextAnchor.MiddleLeft, FontStyle.Bold);
             }
-            if (ticketTier >= 0) DrawTicketPanel(ticketTier);
+            if (have) Fill(new Rect(group.xMax - 11, group.y + 4, 8, 8), Gold, 4);
+            if (Hit(group))
+            {
+                ticketOpen = !ticketOpen;
+                dock = Dock.None;
+                // 열 때: 가진 부적이 있는 가장 낮은 등급 탭부터
+                if (ticketOpen) { ticketTier = 0; for (int t = 0; t < 4; t++) if (run.TicketCount(t) > 0) { ticketTier = t; break; } }
+            }
+            if (ticketOpen) DrawTicketPanel();
         }
 
         // 부적 모양: 세로로 긴 누런 종이 + 위쪽 등급 색 띠 + 가운데 붉은 '召' 글자
@@ -1960,19 +1966,34 @@ namespace Cheonmyeongrok
             Label(new Rect(r.x, r.y + r.height * .2f, r.width, r.height * .8f), "召", Mathf.RoundToInt(r.width * .62f), new Color(.78f, .12f, .1f, alpha), TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
-        void DrawTicketPanel(int tier)
+        void DrawTicketPanel()
         {
-            int count = run.TicketCount(tier);
+            if (!TicketTab(ticketTier)) ticketTier = 0;
+            int tier = ticketTier, count = run.TicketCount(tier);
             Color tone = BasicTierColors[tier];
             var r = TicketPanel;
             Fill(r, new Color(.07f, .09f, .13f, .96f), 12);
             Outline(r, tone, 2, 12);
-            TalismanGlyph(new Rect(r.x + 18, r.y + 8, 22, 28), tone, 1);
-            Label(new Rect(r.x + 50, r.y + 6, r.width - 160, 30), $"{TicketName(tier)} · {count}장", 16, tone, TextAnchor.MiddleLeft, FontStyle.Bold);
+            // 위쪽 탭: 새끼 · 성체 · 왕(+영수 부적이 있으면 영수). 누르면 그 등급 화면으로 바뀐다. 탭마다 장 수.
+            float tx = r.x + 10;
+            for (int t = 0; t < 4; t++)
+            {
+                if (!TicketTab(t)) continue;
+                var tab = new Rect(tx, r.y + 6, 86, 36);
+                bool on = t == tier, tabOver = Hover(tab);
+                Color tc = BasicTierColors[t];
+                int n = run.TicketCount(t);
+                Fill(tab, on ? new Color(tc.r * .35f, tc.g * .35f, tc.b * .35f, .95f) : CellFill(tabOver), 8);
+                Outline(tab, on ? tc : new Color(tc.r, tc.g, tc.b, .3f), on ? 2 : 1, 8);
+                TalismanGlyph(new Rect(tab.x + 8, tab.y + 6, 16, 24), tc, n > 0 ? 1 : .4f);
+                Label(new Rect(tab.x + 28, tab.y, tab.width - 30, tab.height), $"{TierNames[t]} {n}", 14, n > 0 || on ? tc : new Color(tc.r, tc.g, tc.b, .45f), TextAnchor.MiddleLeft, FontStyle.Bold);
+                if (Hit(tab)) ticketTier = t;
+                tx += 92;
+            }
             var close = new Rect(r.xMax - 52, r.y + 4, 44, 40);
             Fill(close, CellFill(Hover(close)), 8);
             Label(close, "✕", 16, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            if (Hit(close)) { ticketTier = -1; return; }
+            if (Hit(close)) { ticketOpen = false; return; }
             bool have = count > 0;
             // 12마리를 6×2로: 그 등급 그림 + 이름(진영 마리 수를 넘으면 이름이 빨강)
             const float cell = 62, gap = 4;
@@ -1995,7 +2016,6 @@ namespace Cheonmyeongrok
                     foreach (var b in run.beasts) if (b.id >= firstId) summonFx[b.id] = now;
                     Save();
                     Notify($"{Name(s)} {TierNames[tier]} 소환" + (full ? " · 진영 마리 수 초과" : ""), full);
-                    if (run.TicketCount(tier) == 0) ticketTier = -1;
                     return;
                 }
             }
