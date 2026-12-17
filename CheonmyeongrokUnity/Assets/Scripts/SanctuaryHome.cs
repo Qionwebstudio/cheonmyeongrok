@@ -1295,6 +1295,8 @@ namespace Cheonmyeongrok
         void AchievementRow(Rect r, DefenseData.Achievement a, float viewHeight)
         {
             bool claim = run.CanClaim(a), done = run.rewarded != null && run.rewarded.Contains(a.id);
+            // 갈림길: 다른 길을 골라 닫혔거나, 앞 단계를 아직 못 깬 업적
+            bool closed = run.PathClosed(a), waiting = !closed && !done && !claim && !run.AchievementOpen(a);
             run.AchievementProgress(a, data, out int now, out int goal);
             if (claim || done) now = goal;
             float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 3 + r.y * .03f);
@@ -1305,8 +1307,9 @@ namespace Cheonmyeongrok
             var icon = new Rect(r.x + 8, r.y + 10, 46, 46);
             AchievementIcon(icon, a, done);
             float tx = icon.xMax + 10, right = r.xMax - 92, tw = right - tx;
-            Label(new Rect(tx, r.y + 6, tw, 22), a.name, 16, done ? Muted : Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(tx, r.y + 28, tw, 18), $"{a.goal} · {Mathf.Min(now, goal)}/{goal}", 13, done ? Muted : Cream);
+            Label(new Rect(tx, r.y + 6, tw, 22), a.name, 16, done || closed ? Muted : Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            string line = closed ? $"{a.goal} · 다른 길 선택" : waiting ? $"{a.goal} · 앞 단계 먼저" : $"{a.goal} · {Mathf.Min(now, goal)}/{goal}";
+            Label(new Rect(tx, r.y + 28, tw, 18), line, 13, done || closed || waiting ? Muted : Cream);
 
             bool members = (string.IsNullOrEmpty(a.kind) || a.kind == "own") && a.members != null && a.members.Length > 0;
             if (members)
@@ -1356,7 +1359,9 @@ namespace Cheonmyeongrok
                 }
                 GUI.enabled = on;
             }
-            else Label(take, "진행 중", 12, Muted, TextAnchor.MiddleCenter);
+            else Label(take, closed ? "닫힘" : waiting ? "잠김" : "진행 중", 12, Muted, TextAnchor.MiddleCenter);
+            // 닫힌 업적은 줄 전체를 어둡게
+            if (closed) Fill(r, new Color(0, 0, 0, .45f), 10);
         }
 
         // 업적 문양: 동물 조건은 그 동물 그림, 신수 조건은 신수 그림, 재화는 아이콘, 나머지는 기호
@@ -1387,6 +1392,12 @@ namespace Cheonmyeongrok
                 case "level": glyph = "Lv"; break;
                 case "start": glyph = "▶"; break;
                 case "peek": glyph = "?"; break;
+                case "tier":
+                    if (DrawArt(Grow(r, -3), ArtPath(4, Mathf.Clamp(a.tier, 0, 3)), shade)) return;
+                    break;
+                case "group":
+                    if (DrawArt(Grow(r, -3), ArtPath(12, DivineTier), shade)) return;
+                    glyph = "合"; break;
                 case "pet":
                     if (run.birthAnimal >= 0 && DrawArt(Grow(r, -3), ArtPath(run.birthAnimal, 0), shade)) return;
                     glyph = "♥"; break;

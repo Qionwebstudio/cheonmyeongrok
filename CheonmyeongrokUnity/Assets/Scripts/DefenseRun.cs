@@ -96,8 +96,10 @@ namespace Cheonmyeongrok
         [Serializable] public sealed class EnemyTypes { public EnemyType wisp, imp, boar, warden, bounty; }
         [Serializable] public sealed class Quest { public string id, name; public int[] members; public bool elements; public int bonus, repair; }
         // 업적(2026-12-15 사용자 요청): members 동물을 종마다 tier 등급으로 count마리씩 동시에 가지면 달성, 업적 칸에서 받으면 금전 gold.
+        // 갈림길 업적(2026-12-17 사용자 결정): path가 있으면 영수(spirit)·신수(divine) 길의 단계다. after는 바로 앞 단계 id(앞 단계를 달성해야 이어서 달성).
+        // 첫 단계 보상을 받는 순간 그 길로 정해지고 다른 길은 닫힌다. 둘째 단계부터는 그 길을 고른 뒤에만 달성된다.
         // kind는 DefenseRun.AchievementProgress 참고(비어 있으면 own). exact면 그 등급만 센다. tiers가 있으면 members마다 등급을 따로 둔다(예: 용두사미 = 용 왕 · 뱀 새끼).
-        [Serializable] public sealed class Achievement { public string id, name, goal, kind; public int[] members, tiers; public int tier, count, gold, essence; public bool exact; }
+        [Serializable] public sealed class Achievement { public string id, name, goal, kind, path, after; public int[] members, tiers; public int tier, count, gold, essence; public bool exact; }
         // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
         // 놓쳤을 때 잃는 라이프 penalty(마지막 보스는 놓치면 바로 실패). 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
         // unlock[k-1]: 보스 k를 열려면 달성해야 하는 업적 수(2026-12-17 사용자 결정, 어떤 업적이든 개수로 센다).
@@ -170,6 +172,8 @@ namespace Cheonmyeongrok
         public int lifeVersion;
         // 병맛 업적 기록: peeked = 업적 창을 열어 봤다, pets = 띠 동물을 쓰다듬은(누른) 횟수, birthAnimal = 선물로 받은 띠 동물(-1이면 모든 동물)
         public bool peeked;
+        // 고른 업적 길(spirit 영수 · divine 신수, 비어 있으면 아직)
+        public string path;
         public int pets, birthAnimal = -1;
         public List<string> achieved = new List<string>(), rewarded = new List<string>();
         public List<string> log = new List<string>();
@@ -614,6 +618,7 @@ namespace Cheonmyeongrok
         //   divine: 신수(members가 있으면 그 종만) count마리 / gold: 금전 count / wave: 막은 라운드 count
         //   kills: 이번 원정 처치 count / bounty: 현상금 보스 처치 count / summon: 한 번에 tier 등급 이상 소환
         //   lanes: 양진·음진 모두 count마리 / level: 한 동물이 Lv count
+        //   tier: 십이지 중 tier 등급 이상 count마리(종 상관없이) / group: 삼합·방합 하나의 세 동물을 모두(등급 상관없이) 보유
         //   start: 원정을 시작하면 바로 달성 / peek: 업적 창을 열어 본다 / pet: 띠 동물을 count번 누른다(쓰다듬기)
         // 원정 누적 기록(업적용): 처치 수, 현상금 보스 처치 수, 소환한 가장 높은 등급 + 1(0이면 아직 없음)
         public int totalKills, bountyTotal, bestSummon;
@@ -661,6 +666,11 @@ namespace Cheonmyeongrok
                 case "lanes": now = Math.Min(LaneCount(0), LaneCount(1)); break;
                 case "level": now = beasts.Where(b => b.species < 12).Select(b => b.level).DefaultIfEmpty(0).Max(); break;
                 case "start": goal = 1; now = 1; break;
+                case "tier": now = beasts.Count(b => b.species < 12 && b.tier >= a.tier); break;
+                case "group":
+                    goal = 3;
+                    now = Trios.Concat(Seasons).Max(g => g.Count(s => beasts.Any(b => b.species == s)));
+                    break;
                 case "peek": goal = 1; now = peeked ? 1 : 0; break;
                 case "pet": now = Math.Min(pets, count); break;
                 default:   // own
@@ -678,14 +688,24 @@ namespace Cheonmyeongrok
             int fresh = 0;
             foreach (var a in data.achievements)
             {
-                if (achieved.Contains(a.id)) continue;
+                if (achieved.Contains(a.id) || !AchievementOpen(a)) continue;
                 AchievementProgress(a, data, out int now, out int goal);
                 if (now >= goal) { achieved.Add(a.id); fresh++; }
             }
             return fresh;
         }
 
-        public bool CanClaim(DefenseData.Achievement a) => achieved != null && achieved.Contains(a.id) && (rewarded == null || !rewarded.Contains(a.id));
+        public bool CanClaim(DefenseData.Achievement a) => achieved != null && achieved.Contains(a.id) && (rewarded == null || !rewarded.Contains(a.id)) && !PathClosed(a);
+
+        // 다른 길을 골라 닫힌 업적
+        public bool PathClosed(DefenseData.Achievement a) => !string.IsNullOrEmpty(a.path) && !string.IsNullOrEmpty(path) && path != a.path;
+        // 지금 달성할 수 있는 업적인가: 닫히지 않았고, 앞 단계가 있으면 앞 단계를 달성했고 그 길을 골랐다.
+        public bool AchievementOpen(DefenseData.Achievement a)
+        {
+            if (PathClosed(a)) return false;
+            if (string.IsNullOrEmpty(a.after)) return true;
+            return achieved != null && achieved.Contains(a.after) && (string.IsNullOrEmpty(a.path) || path == a.path);
+        }
 
         public bool Claim(DefenseData.Achievement a)
         {
@@ -694,6 +714,8 @@ namespace Cheonmyeongrok
             rewarded.Add(a.id);
             gold += a.gold;
             essence += a.essence;
+            // 갈림길 첫 단계 보상을 받으면 그 길로 정해진다(다른 길은 닫힘).
+            if (!string.IsNullOrEmpty(a.path) && string.IsNullOrEmpty(path)) path = a.path;
             return true;
         }
 
