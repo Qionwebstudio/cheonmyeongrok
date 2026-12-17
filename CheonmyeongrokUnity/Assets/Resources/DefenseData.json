@@ -35,7 +35,7 @@
     {"id": "fame-4", "name": "팔도에 이름을 떨치다", "goal": "[명성 ④]", "kind": "fame", "count": 19, "missions": 14, "gold": 1000, "essence": 6, "ticket": 3, "ticketCount": 2},
     {"id": "fame-5", "name": "천하제일", "goal": "[명성 ⑤]", "kind": "fame", "count": 20, "missions": 16, "gold": 1500, "essence": 10, "ticket": 3, "ticketCount": 3},
     {"id": "dog-rooster", "name": "닭 쫓던 개", "goal": "개 새끼 · 닭 성체", "members": [10, 9], "tiers": [0, 1], "count": 1, "gold": 200},
-    {"id": "livestock", "name": "가축 총동원 (쥐 포함)", "goal": "말 · 소 · 돼지 · 쥐 새끼", "members": [6, 1, 11, 0], "tier": 0, "count": 1, "gold": 250, "essence": 1},
+    {"id": "livestock", "name": "외양간 식구들", "goal": "말 · 소 · 돼지 · 쥐 새끼", "members": [6, 1, 11, 0], "tier": 0, "count": 1, "gold": 250, "essence": 1},
     {"id": "sheep-dog", "name": "양두구육", "goal": "양 새끼 2 · 개 성체 2", "members": [7, 10], "tiers": [0, 1], "count": 2, "exact": true, "gold": 350, "essence": 1},
     {"id": "dog-monkey", "name": "견원지간", "goal": "개 · 원숭이 성체", "members": [10, 8], "tier": 1, "count": 1, "gold": 300, "essence": 1},
     {"id": "dragon-tiger", "name": "용호상박", "goal": "용 · 호랑이 성체", "members": [4, 2], "tier": 1, "count": 1, "gold": 300, "essence": 1},

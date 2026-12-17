@@ -1509,7 +1509,9 @@ namespace Cheonmyeongrok
             // 이름 · 조건(두 줄까지)
             var nameRect = new Rect(r.x + 4, r.y + 45, r.width - 8, 15);
             Label(nameRect, a.name, FitSize(a.name, 11, r.width - 8, FontStyle.Bold), done ? DoneTone : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            string condition = waiting ? $"{a.goal}\n앞 단계 먼저" : a.goal;
+            // 동물 조건은 등급 글자(새끼·성체·왕·영수) 없이 이름을 등급 색으로(2026-12-17 사용자 요청)
+            string goalText = members ? MemberCondition(a, done || waiting) : a.goal;
+            string condition = waiting ? $"{goalText}\n앞 단계 먼저" : goalText;
             Label(new Rect(r.x + 3, r.y + 60, r.width - 6, 24), condition, 9, done || waiting ? Muted : Cream, TextAnchor.UpperCenter, FontStyle.Normal, true);
 
             // 진행 막대(동물 한 줄 조건은 초상화 아래 숫자로 보이므로 생략)
@@ -1526,6 +1528,30 @@ namespace Cheonmyeongrok
             var reward = new Rect(r.x + 3, r.yMax - 19, r.width - 6, 16);
             Fill(reward, new Color(.96f, .84f, .43f, done ? .05f : .10f), 6);
             RewardLine(reward, a.gold, a.essence, a.ticket, a.ticketCount, 10, done ? .55f : 1);
+        }
+
+        // 동물 조건 글: "개 · 닭"처럼 이름만, 글자 색이 등급 색(새끼 흰색 · 성체 초록 · 왕 파랑 · 영수 보라, 신수는 금색).
+        //    두 마리 이상이면 ×n, 목표 글의 괄호 설명(예: 화생토)은 회색으로 덧붙인다. dim이면 색 없이 회색(완료·잠김). 한 번 만들어 기억한다.
+        readonly Dictionary<string, string> memberConditions = new Dictionary<string, string>();
+
+        string MemberCondition(DefenseData.Achievement a, bool dim)
+        {
+            string key = a.id + (dim ? "~" : "");
+            if (memberConditions.TryGetValue(key, out var cached)) return cached;
+            var parts = new List<string>();
+            for (int k = 0; k < a.members.Length; k++)
+            {
+                int s = a.members[k], need = DefenseRun.CountFor(a, s);
+                int tier = Mathf.Clamp(a.tiers != null && k < a.tiers.Length ? a.tiers[k] : a.tier, 0, 3);
+                string name = Name(s) + (need > 1 ? $"×{need}" : "");
+                Color tone = s >= 12 ? Gold : TierColor(s, tier);
+                parts.Add(dim ? name : $"<color=#{ColorUtility.ToHtmlStringRGB(tone)}>{name}</color>");
+            }
+            string line = string.Join(" · ", parts);
+            int open = a.goal != null ? a.goal.IndexOf('(') : -1;
+            if (open >= 0) line += $" <color=#9AA0A6>{a.goal.Substring(open)}</color>";
+            memberConditions[key] = line;
+            return line;
         }
 
         // 보상을 색으로 한 줄에 가운데 정렬: 엽전 +금전 · 보석 +정수 · 등급 소환권
