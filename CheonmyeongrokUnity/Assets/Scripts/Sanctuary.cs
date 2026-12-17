@@ -697,19 +697,19 @@ namespace Cheonmyeongrok
                 int gems = BountyEssence(boss, data);
                 if (gems > 0) IconAmount(new Rect(cell.x, cell.y + 61, cell.width, 18), 3, gems.ToString(), 12, amount);
                 else Label(new Rect(cell.x, cell.y + 61, cell.width, 18), "–", 12, new Color(1, 1, 1, .25f), TextAnchor.MiddleCenter);
-                // 놓치면(성문까지 오면) 성문 피해
-                Label(new Rect(cell.x, cell.y + 82, cell.width, 16), $"♥−{data.bounty.penalty[boss - 1]}", 11, lit ? Warn : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                // 놓치면 잃는 라이프(마지막 보스는 바로 실패)
+                Label(new Rect(cell.x, cell.y + 82, cell.width, 16), boss >= count ? "놓치면 실패" : $"♥−{data.bounty.penalty[boss - 1]}", 11, lit ? Warn : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 if (Hit(cell)) { run.SetChallenge(!chosen, boss, data); Save(); }
             }
             GUI.enabled = on;
             // 고른 보스들(없으면 안내): 보상 합과 놓쳤을 때 성문 피해 합. 여럿 고르면 라운드 적을 다 잡은 뒤 한꺼번에 나온다.
             var picks = run.Challenges();
             string info = picks.Count > 0
-                ? $"보스 {string.Join("·", picks)} · 금전 +{picks.Sum(p => BountyGold(p, data))}" + (picks.Sum(p => BountyEssence(p, data)) > 0 ? $" · 정수 +{picks.Sum(p => BountyEssence(p, data))}" : "") + $" · 놓치면 성문 −{picks.Sum(p => data.bounty.penalty[p - 1])}" + (picks.Count > 1 ? " · 동시 출현" : "")
+                ? $"보스 {string.Join("·", picks)} · 금전 +{picks.Sum(p => BountyGold(p, data))}" + (picks.Sum(p => BountyEssence(p, data)) > 0 ? $" · 정수 +{picks.Sum(p => BountyEssence(p, data))}" : "") + (picks.Contains(count) ? " · 놓치면 실패" : $" · 놓치면 ♥−{picks.Sum(p => data.bounty.penalty[p - 1])}") + (picks.Count > 1 ? " · 동시 출현" : "")
                 : run.bounty == Bounty.Active ? "현상금 보스 출현"
                 : run.bounty == Bounty.Waiting ? "라운드 적 정리 뒤 출현"
                 : !run.Editable ? "명식·정비 때 도전"
-                : "도전할 보스 선택 · ♥ 놓치면 성문 피해";
+                : "도전할 보스 선택 · 놓치면 ♥ 감소";
             Label(new Rect(x + 2, y + BountyCard + 3, r.width - 24, 20), info, 12, picks.Count > 0 ? Gold : Muted, TextAnchor.MiddleLeft);
         }
 
@@ -1293,17 +1293,17 @@ namespace Cheonmyeongrok
         void DrawHud(Rect area)
         {
             float cx = area.center.x;
-            // 성문 체력은 재화와 헷갈리지 않게 맨 왼쪽 따로 붉은 칸(2026-12-15 사용자 요청): ♥ + 숫자, 아래 얇은 체력 막대
+            // 라이프는 재화와 헷갈리지 않게 맨 왼쪽 따로 붉은 칸(2026-12-15 사용자 요청): ♥ + 남은 개수, 아래 라이프 칸(남은 만큼 빨강, 잃은 칸은 어둡게)
             const float gateWidth = 128, gateGap = 10, barWidth = 544;
             float left = cx - (gateWidth + gateGap + barWidth) / 2;
             var gateBox = new Rect(left, area.y + 8, gateWidth, 40);
             Fill(gateBox, new Color(.16f, .06f, .07f, .92f), 10);
             Outline(gateBox, new Color(.91f, .42f, .38f, .6f), 1.5f, 10);
             HudCell(new Rect(gateBox.x, gateBox.y - 2, gateBox.width, gateBox.height), 1, run.gate.ToString());
-            float gateMax = Mathf.Max(data.gateHp, run.gate);
-            var gateMeter = new Rect(gateBox.x + 12, gateBox.yMax - 8, gateBox.width - 24, 4);
-            Fill(gateMeter, new Color(0, 0, 0, .45f), 2);
-            Fill(new Rect(gateMeter.x, gateMeter.y, gateMeter.width * Mathf.Clamp01(run.gate / gateMax), gateMeter.height), new Color32(232, 110, 92, 255), 2);
+            int pips = Mathf.Max(1, data.gateHp);
+            float pipGap = 2, pipWidth = (gateBox.width - 24 - pipGap * (pips - 1)) / pips;
+            for (int k = 0; k < pips; k++)
+                Fill(new Rect(gateBox.x + 12 + k * (pipWidth + pipGap), gateBox.yMax - 9, pipWidth, 5), k < run.gate ? (Color)new Color32(232, 110, 92, 255) : new Color(0, 0, 0, .45f), 2);
 
             var bar = new Rect(gateBox.xMax + gateGap, area.y + 8, barWidth, 40);
             Fill(bar, new Color(.06f, .08f, .12f, .92f), 10);

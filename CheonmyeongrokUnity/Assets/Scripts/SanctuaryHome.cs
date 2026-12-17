@@ -1328,11 +1328,13 @@ namespace Cheonmyeongrok
             }
 
             // 보상 칩 + 받기/완료
-            var chip = new Rect(r.xMax - 84, r.y + 10, 76, 26);
-            Fill(chip, new Color(.96f, .84f, .43f, .14f), 13);
-            Outline(chip, new Color(.96f, .84f, .43f, .7f), 1, 13);
+            // 보상: 금전(모든 업적) + 정수(중간 업적부터, 칩 아래 보라 보석)
+            var chip = new Rect(r.xMax - 84, r.y + (a.essence > 0 ? 6 : 10), 76, a.essence > 0 ? 22 : 26);
+            Fill(chip, new Color(.96f, .84f, .43f, .14f), chip.height / 2);
+            Outline(chip, new Color(.96f, .84f, .43f, .7f), 1, chip.height / 2);
             GoldIcon(new Vector2(chip.x + 15, chip.center.y), 7);
             Label(new Rect(chip.x + 26, chip.y, chip.width - 30, chip.height), a.gold.ToString(), 14, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            if (a.essence > 0) IconAmount(new Rect(chip.x, chip.yMax + 1, chip.width, 17), 3, a.essence.ToString(), 13, Paper);
             var take = new Rect(r.xMax - 84, r.y + 46, 76, 42);
             if (done) Label(take, "✔ 완료", 14, new Color(.6f, .88f, .6f), TextAnchor.MiddleCenter, FontStyle.Bold);
             else if (claim)
@@ -1343,7 +1345,7 @@ namespace Cheonmyeongrok
                 GUI.enabled = on && visible;
                 if (GoldButton(take, "받기", 17) && run.Claim(a))
                 {
-                    Notify($"업적 · {a.name} · ◎ +{a.gold}", false);
+                    Notify($"업적 · {a.name} · ◎ +{a.gold}" + (a.essence > 0 ? $" · ◆ +{a.essence}" : ""), false);
                     Save();
                 }
                 GUI.enabled = on;
@@ -1378,8 +1380,6 @@ namespace Cheonmyeongrok
                 case "lanes": glyph = "☯"; break;
                 case "level": glyph = "Lv"; break;
                 case "start": glyph = "▶"; break;
-                case "gate": glyph = "♥"; break;
-                case "selfpunish": glyph = "½"; break;
                 case "any":
                     if (DrawArt(Grow(r, -3), ArtPath(a.members != null && a.members.Length > 0 ? a.members[0] : 4, Mathf.Clamp(a.tier, 0, 3)), shade)) return;
                     break;

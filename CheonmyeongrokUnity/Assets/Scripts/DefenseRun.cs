@@ -10,6 +10,9 @@ namespace Cheonmyeongrok
         // 진영 마리 수 늘리기(2026-12-17 사용자 결정): 기본 laneLimit(6)에서 금전으로 한 번에 양진·음진 모두 +1, 최대 laneBuyMax번.
         // 비용은 laneBuyGold부터 한 번마다 laneBuyStep씩 오른다(300 → 450 → 600 …).
         public int laneBuyGold = 300, laneBuyStep = 150, laneBuyMax = 6;
+        // 라이프(2026-12-17 사용자 결정, 성문 체력 대신): gateHp(10)개로 시작, 적 무리 1마리를 흘릴 때마다 −1, 정규 보스는 −bossLeak.
+        // 마지막 라운드 정규 보스·마지막 현상금 보스를 놓치면 바로 실패. 현상금 보스는 bounty.penalty만큼 닳는다.
+        public int bossLeak = 3;
         // fodderRefund: 제물이 그 단계에서 더 쌓은 경험치 중 받는 쪽에 넘겨주는 비율
         public double tick, zoneLeft, zoneRight, moveLeft, moveRight, sight, walkSpeed, fodderRefund;
         public double[] tierAttack, tierHealth, specialAttack, specialHealth, laneTop, laneBottom;
@@ -94,9 +97,9 @@ namespace Cheonmyeongrok
         [Serializable] public sealed class Quest { public string id, name; public int[] members; public bool elements; public int bonus, repair; }
         // 업적(2026-12-15 사용자 요청): members 동물을 종마다 tier 등급으로 count마리씩 동시에 가지면 달성, 업적 칸에서 받으면 금전 gold.
         // kind는 DefenseRun.AchievementProgress 참고(비어 있으면 own). exact면 그 등급만 센다. tiers가 있으면 members마다 등급을 따로 둔다(예: 용두사미 = 용 왕 · 뱀 새끼).
-        [Serializable] public sealed class Achievement { public string id, name, goal, kind; public int[] members, tiers; public int tier, count, gold; public bool exact; }
+        [Serializable] public sealed class Achievement { public string id, name, goal, kind; public int[] members, tiers; public int tier, count, gold, essence; public bool exact; }
         // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
-        // 놓쳤을 때 성문 피해 penalty. 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
+        // 놓쳤을 때 잃는 라이프 penalty(마지막 보스는 놓치면 바로 실패). 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
         // unlock[k-1]: 보스 k를 열려면 달성해야 하는 업적 수(2026-12-17 사용자 결정, 어떤 업적이든 개수로 센다).
         [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, gold, cooldowns, penalty, unlock; }
 
@@ -163,6 +166,8 @@ namespace Cheonmyeongrok
         public int gold, goldVersion, summons;
         // laneBought: 금전으로 늘린 진영 마리 수(양진·음진 공통). laneVersion 0은 진영 8마리 시절 저장(Migrate에서 +2를 줘 8마리를 지킨다).
         public int laneBought, laneVersion;
+        // gate는 라이프 개수다. lifeVersion 0은 성문 체력(100) 시절 저장(Migrate에서 10분의 1로 바꾼다).
+        public int lifeVersion;
         public List<string> achieved = new List<string>(), rewarded = new List<string>();
         public List<string> log = new List<string>();
         public List<Beast> beasts = new List<Beast>();
@@ -223,7 +228,7 @@ namespace Cheonmyeongrok
         static int[] Deal(Func<int, int> draw) => Enumerable.Range(0, 4).Select(_ => draw(60)).ToArray();
 
         public static DefenseRun New(DefenseData data, Func<int, int> draw) =>
-            new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start, summoned = new int[5], gold = data.goldStart, goldVersion = 1, laneVersion = 1,
+            new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start, summoned = new int[5], gold = data.goldStart, goldVersion = 1, laneVersion = 1, lifeVersion = 1,
                 bountyReady = Enumerable.Repeat(data.bounty.start, data.bounty.hp.Length).ToArray(), challenges = new int[data.bounty.hp.Length], hordeSeed = draw(1000000), xpScale = XpScale };
 
         public double Level(DefenseData data) => 1 + (wave - 1) * 19.0 / Math.Max(1, data.waves - 1);
@@ -337,13 +342,13 @@ namespace Cheonmyeongrok
         public static readonly string[] FortuneLines =
         {
             "달력에 없는 달이 끼어든다", "무리의 막내가 고개를 숙인다", "아픔이 거울처럼 되돌아간다", "발밑에 바람이 분다",
-            "적이 넋을 놓고 걷는다", "하늘의 귀인이 성문을 짚는다", "운명값을 곱절로 받는다", "가장 센 자가 더 세진다",
+            "적이 넋을 놓고 걷는다", "하늘의 귀인이 목숨을 보탠다", "운명값을 곱절로 받는다", "가장 센 자가 더 세진다",
             "다섯 중 하나는 빈 껍데기", "쓰러진 자가 고개를 돌려 일어선다"
         };
         public static readonly string[] FortuneEffects =
         {
             "매 라운드 무료 리롤 +1", "라운드를 막을 때마다\n그 라운드 동물 새끼 1마리 합류", "아군이 받은 피해의 40%를\n때린 적에게 되돌림",
-            "아군 공격 속도 +25%", "적 이동 속도 −25%", "성문 +30\n라운드를 막을 때마다 성문 +3", "적 처치 소울 2배",
+            "아군 공격 속도 +25%", "적 이동 속도 −25%", "라이프 +3\n5라운드를 막을 때마다 +1", "적 처치 소울 2배",
             "진영마다 레벨이 가장 높은 1마리\n공격·체력 2배", "적 무리 5마리 중 1마리는\n체력 1", "라운드마다 진영별로\n처음 쓰러진 1마리가 체력 50%로 부활"
         };
 
@@ -372,7 +377,7 @@ namespace Cheonmyeongrok
             fortunes ??= new List<int>();
             fortunes.Add(f);
             fortuneOffer = null;
-            if (f == (int)Fortune.Patron) gate += 30;
+            if (f == (int)Fortune.Patron) gate += 3;
             log.Clear();
             log.Add($"대운 · {FortuneNames[f]}");
             return true;
@@ -583,7 +588,7 @@ namespace Cheonmyeongrok
                 claimed.Add(quest.id);
                 log.Add(quest.name);
                 buff += quest.bonus;
-                gate = Math.Min(data.gateHp, gate + quest.repair);
+                gate = Math.Max(gate, Math.Min(data.gateHp, gate + quest.repair));   // repair는 라이프 개수(천을귀인으로 넘친 라이프는 깎지 않음)
             }
             CheckAchievements(data);
             hand = Deal(draw);
@@ -598,7 +603,7 @@ namespace Cheonmyeongrok
         //   divine: 신수(members가 있으면 그 종만) count마리 / gold: 금전 count / wave: 막은 라운드 count
         //   kills: 이번 원정 처치 count / bounty: 현상금 보스 처치 count / summon: 한 번에 tier 등급 이상 소환
         //   lanes: 양진·음진 모두 count마리 / level: 한 동물이 Lv count
-        //   start: 원정을 시작하면 바로 달성 / selfpunish: 자형(같은 등급 둘 이상)이 걸린 동물이 있다 / gate: 성문 체력이 count 이하로 떨어진 채 버틴다
+        //   start: 원정을 시작하면 바로 달성
         // 원정 누적 기록(업적용): 처치 수, 현상금 보스 처치 수, 소환한 가장 높은 등급 + 1(0이면 아직 없음)
         public int totalKills, bountyTotal, bestSummon;
 
@@ -645,8 +650,6 @@ namespace Cheonmyeongrok
                 case "lanes": now = Math.Min(LaneCount(0), LaneCount(1)); break;
                 case "level": now = beasts.Where(b => b.species < 12).Select(b => b.level).DefaultIfEmpty(0).Max(); break;
                 case "start": goal = 1; now = 1; break;
-                case "selfpunish": goal = 1; now = beasts.Any(b => SelfPunished(b, data)) ? 1 : 0; break;
-                case "gate": goal = 1; now = gate > 0 && gate <= count ? 1 : 0; break;
                 default:   // own
                     goal = a.members.Length * count;
                     now = a.members.Sum(s => Math.Min(count, AchievementHave(a, s)));
@@ -677,6 +680,7 @@ namespace Cheonmyeongrok
             rewarded ??= new List<string>();
             rewarded.Add(a.id);
             gold += a.gold;
+            essence += a.essence;
             return true;
         }
 
@@ -889,6 +893,8 @@ namespace Cheonmyeongrok
             // 금전 이전 저장: 시작 금전을 준다. 업적 목록이 없으면 만든다.
             if (goldVersion == 0) { gold = Math.Max(gold, data.goldStart); goldVersion = 1; }
             // 진영 8마리 시절 저장: 진영 제한이 6으로 줄어 전투를 못 하게 되지 않도록 8마리까지 늘린 것으로 친다.
+            // 성문 체력 시절 저장: 남은 체력 100 → 라이프 10으로 줄인다(살아 있으면 최소 1).
+            if (lifeVersion == 0) { if (gate > 0) gate = Math.Max(1, Math.Min(data.gateHp, (int)Math.Ceiling(gate / 10.0))); lifeVersion = 1; }
             if (laneVersion == 0) { laneBought = Math.Max(laneBought, Math.Max(0, 8 - data.laneLimit)); laneVersion = 1; }
             achieved ??= new List<string>();
             rewarded ??= new List<string>();
@@ -1319,12 +1325,14 @@ namespace Cheonmyeongrok
                 {
                     if (enemy.type == "bounty")
                     {
-                        // 막아 줄 아군이 없어 성문까지 오면 현상금 보스는 성문을 들이받고 달아난다(높은 보스일수록 큰 피해, 보상 없음).
+                        // 막아 줄 아군이 없어 성문까지 오면 현상금 보스는 라이프를 빼앗고 달아난다(높은 보스일수록 많이, 보상 없음).
+                        // 마지막 현상금 보스를 놓치면 바로 실패(2026-12-17 사용자 결정).
                         int boss = enemy.boss > 0 ? enemy.boss : difficulty;
-                        int penalty = data.bounty.penalty[boss - 1];
+                        bool last = boss >= data.bounty.hp.Length;
+                        int penalty = last ? gate : data.bounty.penalty[boss - 1];
                         gate = Math.Max(0, gate - penalty);
                         enemies.RemoveAt(i);
-                        log.Add($"현상금 보스 {boss}가 달아났다 · 성문 -{penalty}");
+                        log.Add(last ? $"마지막 현상금 보스 {boss}를 놓쳤다 · 실패" : $"현상금 보스 {boss}가 달아났다 · 라이프 -{penalty}");
                         continue;
                     }
                     if (!center && wards[enemy.lane] > 0)
@@ -1335,7 +1343,11 @@ namespace Cheonmyeongrok
                         i++;
                         continue;
                     }
-                    gate = Math.Max(0, gate - (IsHorde(enemy.type) ? enemy.breach : card.breach));
+                    // 적 무리 1마리 = 라이프 −1, 정규 보스 = −bossLeak, 마지막 라운드 정규 보스 = 바로 실패
+                    bool warden = enemy.type == "warden";
+                    int lost = !warden ? 1 : wave >= data.waves ? gate : data.bossLeak;
+                    gate = Math.Max(0, gate - lost);
+                    if (warden) log.Add(wave >= data.waves ? "마지막 보스를 놓쳤다 · 실패" : $"보스를 놓쳤다 · 라이프 -{lost}");
                     leaks++;
                     enemies.RemoveAt(i);
                     continue;
@@ -1600,7 +1612,7 @@ namespace Cheonmyeongrok
         {
             if (phase != Phase.Clear) return;
             log.Clear();
-            // 대운: 귀순(막은 라운드 동물 새끼 1마리 합류), 천을귀인(성문 +3)
+            // 대운: 귀순(막은 라운드 동물 새끼 1마리 합류), 천을귀인(5라운드마다 라이프 +1)
             if (Has(Fortune.Surrender))
             {
                 int animal = HordeAnimal();
@@ -1610,7 +1622,7 @@ namespace Cheonmyeongrok
                 summoned[data.ElementOf(animal)]++;
                 log.Add("귀순 · 새끼 1마리 합류");
             }
-            if (Has(Fortune.Patron)) gate += 3;
+            if (Has(Fortune.Patron) && wave % 5 == 0) gate += 1;
             // 금전: 라운드 수입 + 이자(남은 금전 기준), 소환 비용은 처음부터
             int interest = Interest(data);
             gold += data.goldPerRound + interest;
