@@ -911,8 +911,8 @@ namespace Cheonmyeongrok
             SectionTitle(x, y, "명식의 선물");
             Label(new Rect(x + 16, y + 26, w - 16, 20), "새 원정 시작 때", 13, Muted, TextAnchor.MiddleLeft);
             y += 56;
-            int day = DayElement(pillars), wealth = WealthElement(pillars), wealthCount = WealthCount(pillars);
-            string dayName = "목화토금수"[day].ToString(), wealthName = "목화토금수"[wealth].ToString();
+            int day = DayElement(pillars), lane = DayLane(pillars);
+            string dayName = "목화토금수"[day].ToString();
             int percent = data.birthElementUpgrade * data.elementUpgrade.attack;
             // ① 띠 동물
             var icon = BlessingCard(new Rect(x, y, w, 108), "띠 동물", $"{AnimalNames[animal]} 새끼 1마리",
@@ -925,10 +925,12 @@ namespace Cheonmyeongrok
             Fill(Grow(icon, -8), Color.Lerp(TileTones[day], Color.black, .1f), 10);
             Label(Grow(icon, -8), "木火土金水"[day].ToString(), 26, Color.white, TextAnchor.MiddleCenter);
             y += 118;
-            // ③ 재성 = 재물
-            icon = BlessingCard(new Rect(x, y, w, 108), "재성 · 재물운", $"시작 금전 +{BlessingGold(pillars, data)}",
-                $"나({dayName})가 다스리는 {wealthName} 기운은 재물(재성)을 뜻해요. 명식에 {wealthName} 기운이 {wealthCount}개 있어요.");
-            GoldIcon(icon.center, 18);
+            // ③ 일간 음양 진영(2026-12-17 사용자 결정: 누구나 같은 크기로 받는 선물)
+            string side = lane == 0 ? "양" : "음";
+            icon = BlessingCard(new Rect(x, y, w, 108), "일간 음양", $"{side}진 강화 +{data.birthLaneBonus}%",
+                $"나는 {side}의 기운을 타고났어요. {(lane == 0 ? "위쪽" : "아래쪽")} {side}진에 선 동물이 공격·체력 +{data.birthLaneBonus}%로 싸워요.");
+            Fill(Grow(icon, -8), lane == 0 ? new Color32(236, 214, 160, 255) : new Color32(58, 48, 74, 255), 10);
+            Label(Grow(icon, -8), lane == 0 ? "陽" : "陰", 26, lane == 0 ? new Color32(70, 44, 20, 255) : new Color32(240, 228, 255, 255), TextAnchor.MiddleCenter);
         }
 
         // 선물 카드 틀: 왼쪽 동그란 그림 자리(돌려줌) · 작은 이름 · 큰 효과 · 설명

@@ -64,14 +64,15 @@ namespace Cheonmyeongrok
         // hordeEarly[k]는 k+1라운드 무리의 체력·공격 합에 곱한다. 배열 밖 라운드는 1.
         public double[] hordeEarly;
         // 금전(2026-12-15 사용자 결정): 명식판 소환 비용은 한 라운드 안에서 summonGold부터 한 번마다 summonGoldStep씩 오른다(100 → 150 → 200…, 라운드마다 처음부터).
-        // 판 시작 goldStart + 명식의 선물(재성 금전). 다음 라운드마다 goldPerRound + 이자(남은 금전 interestStep마다 interestGold, 최대 interestMax).
+        // 판 시작 goldStart(2026-12-17 사용자 결정: 명식마다 다르던 재성 금전을 없애고 누구나 250으로 시작). 다음 라운드마다 goldPerRound + 이자(남은 금전 interestStep마다 interestGold, 최대 interestMax).
         // 2026-12-17 사용자 요청: 업적 보상을 빼면 한 라운드에 1~2번만 소환하게 시작 금전 250 → 100, 선물 50+50×재성(최대 250) → 50+25×재성(최대 150),
         // 이자 최대 50 → 20, 현상금 보스 금전 200~650 → 100~300으로 줄였다(라운드 수입 100 ≈ 소환 1번, 한 라운드 모으면 2번).
         // 라운드 수입·이자는 테스트값(금전을 모으는 의미). 업적 보상도 금전이다.
-        public int summonGold = 100, summonGoldStep = 50, goldStart = 100, goldPerRound = 100, interestStep = 100, interestGold = 10, interestMax = 20;
+        public int summonGold = 100, summonGoldStep = 50, goldStart = 250, goldPerRound = 100, interestStep = 100, interestGold = 10, interestMax = 20;
         // 명식의 선물(2026-12-15 사용자 요청, 테스트값): 새 원정 시작 때 ① 띠 동물 새끼 1마리 ② 일간(나) 오행 강화 birthElementUpgrade단계
-        //   ③ 재성(일간이 이기는 오행 = 재물) 글자 수만큼 금전: birthGoldBase + 글자마다 birthGoldPer, 최대 birthGoldMax.
-        public int birthElementUpgrade = 1, birthGoldBase = 50, birthGoldPer = 25, birthGoldMax = 150;
+        //   ③ 일간 음양 진영 강화: 일간이 양이면 양진(위), 음이면 음진(아래) 동물 공격·체력 +birthLaneBonus%.
+        //   (2026-12-17 사용자 결정: 명식마다 금액이 달라 좋은 명식을 고르게 되던 재성 금전을 없애고, 누구나 같은 크기로 받는 선물로 바꿈)
+        public int birthElementUpgrade = 1, birthLaneBonus = 10;
         public Achievement[] achievements;
         public Growth basicGrowth, specialGrowth;
         public UpgradeRule upgrade;
@@ -189,6 +190,8 @@ namespace Cheonmyeongrok
         // 이번에 새로 달성한 업적(화면이 '업적 달성' 알림을 띄우고 비운다, 저장하지 않음)
         [NonSerialized] public List<DefenseData.Achievement> freshAchievements = new List<DefenseData.Achievement>();
         public int pets, birthAnimal = -1;
+        // 명식의 선물 ③: 강해지는 진영(0 양 · 1 음, -1 없음 = 예전 저장·연습 판)
+        public int birthLane = -1;
         // 선택 소환권: 받은 권마다 소환할 등급(1 성체 · 2 왕). 정비 때 십이지 중 하나를 골라 쓴다.
         public List<int> tickets = new List<int>();
         public List<string> achieved = new List<string>(), rewarded = new List<string>();
@@ -1086,11 +1089,12 @@ namespace Cheonmyeongrok
             double level = 1 + growth.perLevel * (lv - growth.stageStart[tier]);
             int upgraded = withUpgrades ? (special ? specialUpgrades[0] : upgrades[tier]) : 0;
             int element = withUpgrades ? elementUpgrades[data.ElementOf(species)] : 0;
+            int lane = withUpgrades && birthLane >= 0 && SpeciesLane(species) == birthLane ? data.birthLaneBonus : 0;
             Synergy(species, tier, data, out int synergyAttack, out int synergyHealth, out _, out _, out _);
             health = Round(unit.hp * (special ? data.specialHealth : data.tierHealth)[tier] * level
-                           * (1 + (synergyHealth + upgraded * data.upgrade.health + element * data.elementUpgrade.health) / 100d));
+                           * (1 + (synergyHealth + lane + upgraded * data.upgrade.health + element * data.elementUpgrade.health) / 100d));
             attack = Round(unit.attack * (special ? data.specialAttack : data.tierAttack)[tier] * level
-                           * (1 + (buff + synergyAttack + upgraded * data.upgrade.attack + element * data.elementUpgrade.attack) / 100d));
+                           * (1 + (buff + synergyAttack + lane + upgraded * data.upgrade.attack + element * data.elementUpgrade.attack) / 100d));
         }
 
         // ── 소울 업그레이드: 기본 동물은 새끼·성체·왕·영수 단계별, 신수(삼합·방합)는 한 칸(stage 0)으로 공격·체력을 올린다. 할 때마다 비용이 늘어난다. ──
@@ -1672,23 +1676,23 @@ namespace Cheonmyeongrok
 
         // 명식의 선물(2026-12-15 사용자 요청): 새 원정 시작 때 내 명식(연·월·일·시주, 시를 모르면 시주 -1)으로 세 가지를 받는다.
         //   ① 띠(연주 지지) 동물 새끼 1마리 ② 일간(일주 천간 = 나) 오행 강화 +birthElementUpgrade(정수 오행 업그레이드와 같은 효과)
-        //   ③ 재성(일간이 이기는 오행, 사주에서 재물) 글자 수만큼 시작 금전. 사주 용어는 전통에서, 게임 효과는 게임이 정한 것.
+        //   ③ 일간 음양 진영 강화(양 일간 → 양진, 음 일간 → 음진). 사주 용어는 전통에서, 게임 효과는 게임이 정한 것.
         public void Blessing(int[] pillars, DefenseData data, Func<int, int> draw)
         {
             if (pillars == null || pillars.Length < 4) return;
             birthAnimal = Branch(pillars[0]);
             Gift(birthAnimal, data, draw);
             elementUpgrades[DayElement(pillars)] += data.birthElementUpgrade;
-            gold += BlessingGold(pillars, data);
+            birthLane = DayLane(pillars);
         }
 
         // 일간 오행(나)
         public static int DayElement(int[] pillars) => StemElement(pillars[2]);
-        // 재성 = 일간이 이기는(극하는) 오행: 목→토, 화→금, 토→수, 금→목, 수→화
-        public static int WealthElement(int[] pillars) => (DayElement(pillars) + 2) % 5;
-        public static int WealthCount(int[] pillars) => Saju.Elements(pillars)[WealthElement(pillars)];
-        public static int BlessingGold(int[] pillars, DefenseData data) =>
-            Math.Min(data.birthGoldMax, data.birthGoldBase + data.birthGoldPer * WealthCount(pillars));
+        // 일간 음양 진영: 양간(甲丙戊庚壬) 0 = 양진, 음간(乙丁己辛癸) 1 = 음진
+        public static int DayLane(int[] pillars) => Stem(pillars[2]) % 2;
+        // 동물이 서는 진영: 십이지는 지지 음양, 신수는 대장 동물을 따른다. 그 밖(영물 등)은 -1.
+        public static int SpeciesLane(int species) =>
+            species < 12 ? species % 2 : species < 16 ? Trios[species - 12][1] % 2 : species < 20 ? Seasons[species - 16][0] % 2 : -1;
 
         public void PracticeGive(int essenceGain, int soulGain)
         {
