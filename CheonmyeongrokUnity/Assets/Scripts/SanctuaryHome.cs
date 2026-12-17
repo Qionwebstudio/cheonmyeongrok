@@ -1526,18 +1526,15 @@ namespace Cheonmyeongrok
                     if (!twoRows) Label(new Rect(box.x - 4, box.yMax, slot + 8, 11), $"{Mathf.Min(have, need)}/{need}", 10, enough ? Gold : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
             }
-            else
+            else AchievementIcon(new Rect(r.center.x - 14, r.y + 6, 28, 28), a, done);
+            // 진행 막대는 백귀 퇴치(처치 수)·만석꾼(금전)만, 처음 자리인 보상 줄 바로 위(2026-12-17 사용자 요청)
+            bool bar = a.kind == "kills" || a.kind == "gold";
+            if (bar)
             {
-                // 진행 막대는 백귀 퇴치(처치 수)·만석꾼(금전)만(2026-12-17 사용자 요청): 문양 아래에 막대 + 숫자
-                bool bar = a.kind == "kills" || a.kind == "gold";
-                AchievementIcon(new Rect(r.center.x - 14, r.y + (bar ? 2 : 6), 28, 28), a, done);
-                if (bar)
-                {
-                    var track = new Rect(r.x + 8, r.y + 33, r.width - 16 - 34, 4);
-                    Fill(track, new Color(1, 1, 1, .10f), 2);
-                    Fill(new Rect(track.x, track.y, track.width * Mathf.Clamp01(goal > 0 ? (float)now / goal : 0), track.height), done ? DoneTone : Gold, 2);
-                    Label(new Rect(track.xMax + 1, r.y + 29, 33, 12), $"{Mathf.Min(now, goal)}/{goal}", 9, done ? DoneTone : Cream, TextAnchor.MiddleRight, FontStyle.Bold);
-                }
+                var track = new Rect(r.x + 8, r.y + 76, r.width - 16 - 34, 4);
+                Fill(track, new Color(1, 1, 1, .10f), 2);
+                Fill(new Rect(track.x, track.y, track.width * Mathf.Clamp01(goal > 0 ? (float)now / goal : 0), track.height), done ? DoneTone : Gold, 2);
+                Label(new Rect(track.xMax + 1, r.y + 72, 33, 12), $"{Mathf.Min(now, goal)}/{goal}", 9, done ? DoneTone : Cream, TextAnchor.MiddleRight, FontStyle.Bold);
             }
 
             // 완료 ✔ / 잠김
@@ -1549,7 +1546,7 @@ namespace Cheonmyeongrok
             // 동물 조건은 이름을 등급 색으로("개 · 닭×2"), 두 줄까지. 두 줄을 넘으면 데이터의 짧은 요약(goal)을 쓴다(2026-12-17 사용자 요청).
             string condition = members ? MemberCondition(a, done || waiting) : a.goal;
             if (members && !FitsTwoLines(condition, r.width - 6)) condition = a.goal;
-            Label(new Rect(r.x + 3, r.y + 55, r.width - 6, 26), condition, 10, done || waiting ? Muted : Cream, TextAnchor.MiddleCenter, FontStyle.Bold, true);
+            Label(new Rect(r.x + 3, r.y + 55, r.width - 6, bar ? 14 : 26), condition, 10, done || waiting ? Muted : Cream, TextAnchor.MiddleCenter, FontStyle.Bold, !bar);
 
             // 보상 줄: 금전(금색) · 정수(보라) · 부적(하늘색)
             var reward = new Rect(r.x + 3, r.y + 83, r.width - 6, 15);
