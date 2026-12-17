@@ -1215,18 +1215,9 @@ namespace Cheonmyeongrok
             Fill(button, over || showAchievements ? new Color32(44, 58, 70, 240) : new Color32(16, 20, 28, 235), 8);
             Outline(button, showAchievements ? Gold : new Color(.92f, .79f, .51f, .35f), 1.5f, 8);
             Trophy(button.center, Gold);
-            int ready = 0, done = 0;
+            int done = 0;
             foreach (var a in list)
-            {
-                if (run.CanClaim(a)) ready++;
                 if (run.rewarded != null && run.rewarded.Contains(a.id)) done++;
-            }
-            if (ready > 0)
-            {
-                float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 4);
-                Fill(new Rect(button.xMax - 12, button.y - 3, 14, 14), new Color(Gold.r, Gold.g, Gold.b, .3f + .4f * pulse), 7);
-                Fill(new Rect(button.xMax - 9, button.y, 8, 8), Gold, 4);
-            }
             if (Hit(button))
             {
                 showAchievements = !showAchievements;
@@ -1294,22 +1285,21 @@ namespace Cheonmyeongrok
         // 한 줄(1열): 문양 | 이름 · 목표 · 진행 / (동물 조건이면 종마다 초상화 + 모은 수, 아니면 진행 막대) | 보상 · 받기(또는 완료)
         void AchievementRow(Rect r, DefenseData.Achievement a, float viewHeight)
         {
-            bool claim = run.CanClaim(a), done = run.rewarded != null && run.rewarded.Contains(a.id);
-            // 갈림길: 다른 길을 골라 닫혔거나, 앞 단계를 아직 못 깬 업적
-            bool closed = run.PathClosed(a), waiting = !closed && !done && !claim && !run.AchievementOpen(a);
+            // 보상은 달성하면 자동으로 들어온다(2026-12-17 사용자 결정, 받기 없음).
+            bool done = run.achieved != null && run.achieved.Contains(a.id);
+            // 이어지는 업적: 앞 단계를 아직 못 깬 업적
+            bool waiting = !done && !run.AchievementOpen(a);
             run.AchievementProgress(a, data, out int now, out int goal);
-            if (claim || done) now = goal;
-            float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 3 + r.y * .03f);
-            if (claim) Fill(Grow(r, 2), new Color(Gold.r, Gold.g, Gold.b, .12f + .14f * pulse), 12);
+            if (done) now = goal;
             Fill(r, done ? new Color(.06f, .09f, .10f, .92f) : new Color(.08f, .11f, .16f, .96f), 10);
-            Outline(r, claim ? Gold : done ? new Color(.55f, .85f, .55f, .55f) : new Color(1, 1, 1, .12f), claim ? 2 : 1.2f, 10);
+            Outline(r, done ? new Color(.55f, .85f, .55f, .55f) : new Color(1, 1, 1, .12f), 1.2f, 10);
 
             var icon = new Rect(r.x + 8, r.y + 10, 46, 46);
             AchievementIcon(icon, a, done);
             float tx = icon.xMax + 10, right = r.xMax - 92, tw = right - tx;
-            Label(new Rect(tx, r.y + 6, tw, 22), a.name, 16, done || closed ? Muted : Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            string line = closed ? $"{a.goal} · 다른 길 선택" : waiting ? $"{a.goal} · 앞 단계 먼저" : $"{a.goal} · {Mathf.Min(now, goal)}/{goal}";
-            Label(new Rect(tx, r.y + 28, tw, 18), line, 13, done || closed || waiting ? Muted : Cream);
+            Label(new Rect(tx, r.y + 6, tw, 22), a.name, 16, done ? Muted : Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            string line = waiting ? $"{a.goal} · 앞 단계 먼저" : $"{a.goal} · {Mathf.Min(now, goal)}/{goal}";
+            Label(new Rect(tx, r.y + 28, tw, 18), line, 13, done || waiting ? Muted : Cream);
 
             bool members = (string.IsNullOrEmpty(a.kind) || a.kind == "own") && a.members != null && a.members.Length > 0;
             if (members)
@@ -1319,7 +1309,7 @@ namespace Cheonmyeongrok
                 for (int k = 0; k < a.members.Length; k++)
                 {
                     int s = a.members[k], have = run.AchievementHave(a, s);
-                    bool enough = done || claim || have >= a.count;
+                    bool enough = done || have >= a.count;
                     Color tone = Tones[s < 12 ? BranchElements[s] : data.ElementOf(s)];
                     var box = new Rect(tx + k * (slot + gap), r.y + 50, slot, slot);
                     Fill(box, enough ? new Color(tone.r, tone.g, tone.b, .35f) : new Color(0, 0, 0, .35f), 6);
@@ -1346,22 +1336,7 @@ namespace Cheonmyeongrok
             if (a.essence > 0) IconAmount(new Rect(chip.x, chip.yMax + 1, chip.width, 17), 3, a.essence.ToString(), 13, Paper);
             var take = new Rect(r.xMax - 84, r.y + 46, 76, 42);
             if (done) Label(take, "✔ 완료", 14, new Color(.6f, .88f, .6f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            else if (claim)
-            {
-                // 목록 창 밖으로 잘린 버튼은 누르지 않는다.
-                bool visible = take.y >= 0 && take.yMax <= viewHeight;
-                bool on = GUI.enabled;
-                GUI.enabled = on && visible;
-                if (GoldButton(take, "받기", 17) && run.Claim(a))
-                {
-                    Notify($"업적 · {a.name} · ◎ +{a.gold}" + (a.essence > 0 ? $" · ◆ +{a.essence}" : ""), false);
-                    Save();
-                }
-                GUI.enabled = on;
-            }
-            else Label(take, closed ? "닫힘" : waiting ? "잠김" : "진행 중", 12, Muted, TextAnchor.MiddleCenter);
-            // 닫힌 업적은 줄 전체를 어둡게
-            if (closed) Fill(r, new Color(0, 0, 0, .45f), 10);
+            else Label(take, waiting ? "잠김" : "진행 중", 12, Muted, TextAnchor.MiddleCenter);
         }
 
         // 업적 문양: 동물 조건은 그 동물 그림, 신수 조건은 신수 그림, 재화는 아이콘, 나머지는 기호
@@ -1409,6 +1384,105 @@ namespace Cheonmyeongrok
                     break;
             }
             if (glyph != null) Label(r, glyph, 22, done ? Muted : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+        }
+            // ── 업적 달성 알림(2026-12-17 사용자 요청): 오른쪽 아래 빈자리에 작은 칸 '업적 달성 · 이름 · 보상'이 미끄러져 들어왔다 사라진다.
+        //    여럿이면 차례로 보여 준다. 보일 때 '띠링' 소리, 맨 위 금전·정수 칸에서 +n이 떠오르며 칸이 반짝인다. ──
+        readonly Queue<DefenseData.Achievement> toastQueue = new Queue<DefenseData.Achievement>();
+        DefenseData.Achievement toastNow;
+        float toastAt = -10, rewardFxAt = -10;
+        int rewardFxGold, rewardFxEssence;
+        Rect hudGoldCell, hudEssenceCell;
+        const float ToastIn = .25f, ToastHold = 2.4f, ToastOut = .4f, RewardFxTime = 1.2f;
+        AudioSource chimeSource;
+        AudioClip chimeClip;
+
+        void DrawAchievementToast()
+        {
+            if (run.freshAchievements != null && run.freshAchievements.Count > 0)
+            {
+                foreach (var a in run.freshAchievements) toastQueue.Enqueue(a);
+                run.freshAchievements.Clear();
+            }
+            float t = Time.unscaledTime - toastAt;
+            if (toastNow == null || t > ToastIn + ToastHold + ToastOut)
+            {
+                toastNow = toastQueue.Count > 0 ? toastQueue.Dequeue() : null;
+                if (toastNow == null) return;
+                toastAt = Time.unscaledTime;
+                t = 0;
+                rewardFxAt = Time.unscaledTime;
+                rewardFxGold = toastNow.gold;
+                rewardFxEssence = toastNow.essence;
+                Chime();
+            }
+            if (Event.current.type != EventType.Repaint) return;
+            // 들어올 때 오른쪽에서 미끄러져 들어오고, 나갈 때 흐려진다.
+            float slide = 1 - Mathf.Clamp01(t / ToastIn), fade = Mathf.Clamp01((ToastIn + ToastHold + ToastOut - t) / ToastOut);
+            const float w = 236, h = 62;
+            var r = new Rect(Width - 12 - w + slide * (w + 12), Height - 12 - h, w, h);
+            var keep = GUI.color;
+            GUI.color = new Color(1, 1, 1, fade);
+            Fill(r, new Color(.07f, .09f, .13f, .94f), 10);
+            Outline(r, Gold, 1.5f, 10);
+            Trophy(new Vector2(r.x + 26, r.center.y), Gold);
+            float tx = r.x + 50, tw = r.width - 58;
+            Label(new Rect(tx, r.y + 5, tw, 15), "업적 달성", 11, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(tx, r.y + 20, tw, 20), toastNow.name, FitSize(toastNow.name, 15, tw, FontStyle.Bold), Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
+            // 보상: 엽전 + 금전, 정수가 있으면 보라 보석 + 정수
+            GoldIcon(new Vector2(tx + 7, r.y + 50), 6);
+            Label(new Rect(tx + 16, r.y + 41, 60, 18), $"+{toastNow.gold}", 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            if (toastNow.essence > 0)
+            {
+                EssenceIcon(new Vector2(tx + 82, r.y + 50), 6);
+                Label(new Rect(tx + 91, r.y + 41, 50, 18), $"+{toastNow.essence}", 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            }
+            GUI.color = keep;
+        }
+
+        // 맨 위 금전·정수 칸: 보상이 들어오면 칸이 반짝이고 아래에서 +n이 떠올라 칸으로 빨려 들어간다(띠링).
+        void RewardFloat()
+        {
+            float t = Time.unscaledTime - rewardFxAt;
+            if (t < 0 || t > RewardFxTime || Event.current.type != EventType.Repaint) return;
+            float k = t / RewardFxTime, flash = 1 - k;
+            RewardPop(hudGoldCell, rewardFxGold, k, flash, CoinGold);
+            if (rewardFxEssence > 0) RewardPop(hudEssenceCell, rewardFxEssence, k, flash, new Color32(196, 150, 255, 255));
+        }
+
+        void RewardPop(Rect cell, int amount, float k, float flash, Color tone)
+        {
+            if (amount <= 0 || cell.width <= 0) return;
+            Outline(Grow(cell, -3), new Color(tone.r, tone.g, tone.b, .9f * flash), 2, 8);
+            Fill(Grow(cell, -4), new Color(tone.r, tone.g, tone.b, .18f * flash), 8);
+            // 칸 아래 30px에서 칸 가운데로 올라오며(처음엔 살짝 튀어 오름) 사라진다.
+            float rise = 1 - (1 - k) * (1 - k);
+            var label = new Rect(cell.x, cell.yMax + 26 - rise * 34, cell.width, 22);
+            var keep = GUI.color;
+            GUI.color = new Color(1, 1, 1, Mathf.Clamp01((1 - k) * 1.6f));
+            Label(label, $"+{amount}", 17, tone, TextAnchor.MiddleCenter, FontStyle.Bold);
+            GUI.color = keep;
+        }
+
+        // '띠링': 높은 두 음(E6 → A6)이 짧게 울리고 사라지는 소리를 코드로 만든다(소리 파일·라이선스 필요 없음).
+        void Chime()
+        {
+            if (chimeClip == null)
+            {
+                const int rate = 44100;
+                int length = (int)(rate * .45f);
+                var samples = new float[length];
+                for (int i = 0; i < length; i++)
+                {
+                    float time = (float)i / rate, value = 0;
+                    value += Mathf.Sin(2 * Mathf.PI * 1318.5f * time) * Mathf.Exp(-time * 14);
+                    if (time > .09f) value += Mathf.Sin(2 * Mathf.PI * 1760f * (time - .09f)) * Mathf.Exp(-(time - .09f) * 9);
+                    samples[i] = value * .35f;
+                }
+                chimeClip = AudioClip.Create("chime", length, 1, rate, false);
+                chimeClip.SetData(samples, 0);
+            }
+            if (chimeSource == null) chimeSource = gameObject.AddComponent<AudioSource>();
+            chimeSource.PlayOneShot(chimeClip, .6f);
         }
     }
 }

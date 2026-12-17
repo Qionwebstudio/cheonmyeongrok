@@ -153,8 +153,8 @@ namespace Cheonmyeongrok
         void Save()
         {
             if (run == null || view != View.Game) return;
-            // 저장할 때마다 업적 달성을 확인한다(동물·재화·기록이 바뀐 뒤에 저장하므로).
-            if (run.CheckAchievements(data) > 0) Notify("업적 달성 · 왼쪽 위 트로피", false);
+            // 저장할 때마다 업적 달성을 확인한다(동물·재화·기록이 바뀐 뒤에 저장하므로). 보상은 자동, 알림은 오른쪽 아래(DrawAchievementToast).
+            run.CheckAchievements(data);
             PlayerPrefs.SetString(practicing ? PracticeKey : SaveKey, JsonUtility.ToJson(run));
             PlayerPrefs.Save();
         }
@@ -188,6 +188,7 @@ namespace Cheonmyeongrok
             DrawNotice();
             DrawBoard(new Rect(BoardRect.x, BoardRect.y, BoardRect.width, 0));
             DrawDock();
+            DrawAchievementToast();
             GUI.enabled = enabled && !paused;
             if (TopButton(TopRects[0], practicing ? "연습 초기화" : "새 원정")) { confirmReset = !confirmReset; codex = false; }
             if (TopButton(TopRects[1], practicing ? "원정으로" : "연습")) TogglePractice();
@@ -1316,6 +1317,8 @@ namespace Cheonmyeongrok
             {
                 if (i > 0) Block(new Rect(x, bar.y + 9, 1, bar.height - 18), new Color(1, 1, 1, .15f));
                 var cell = new Rect(x, bar.y, widths[i], bar.height);
+                if (i == 0) hudGoldCell = cell;
+                if (i == 2) hudEssenceCell = cell;
                 switch (i)
                 {
                     case 0: HudCell(cell, 0, run.gold.ToString()); break;
@@ -1328,6 +1331,8 @@ namespace Cheonmyeongrok
                 }
                 x += widths[i];
             }
+
+            RewardFloat();
 
             // 라운드 띠(2026-12-15 사용자 요청으로 다시 정리): 가운데 금빛 원 = 이번 라운드(아래 작게 /전체),
             // 양옆에 지난 두 라운드(흐리게)와 다음 두 라운드(작은 원)를 한 줄 길로 잇는다. 보스 라운드는 붉은 원.

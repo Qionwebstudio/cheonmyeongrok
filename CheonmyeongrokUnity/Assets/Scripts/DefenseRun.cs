@@ -13,6 +13,10 @@ namespace Cheonmyeongrok
         // 라이프(2026-12-17 사용자 결정, 성문 체력 대신): gateHp(10)개로 시작, 적 무리 1마리를 흘릴 때마다 −1, 정규 보스는 −bossLeak.
         // 마지막 라운드 정규 보스·마지막 현상금 보스를 놓치면 바로 실패. 현상금 보스는 bounty.penalty만큼 닳는다.
         public int bossLeak = 3;
+        // 오행 상극 피해(2026-12-17 사용자 결정): 아군 오행이 적 오행을 이기면(목→토, 화→금, 토→수, 금→목, 수→화) 주는 피해 +counterBonus.
+        // 적 오행은 아직 정하지 않았다: hordeElement가 true면 십이지 무리·정규 보스가 그 라운드 동물의 오행을 갖고, false면 오행 없음(상극 없음).
+        public double counterBonus = .5;
+        public bool hordeElement;
         // fodderRefund: 제물이 그 단계에서 더 쌓은 경험치 중 받는 쪽에 넘겨주는 비율
         public double tick, zoneLeft, zoneRight, moveLeft, moveRight, sight, walkSpeed, fodderRefund;
         public double[] tierAttack, tierHealth, specialAttack, specialHealth, laneTop, laneBottom;
@@ -96,8 +100,8 @@ namespace Cheonmyeongrok
         [Serializable] public sealed class EnemyTypes { public EnemyType wisp, imp, boar, warden, bounty; }
         [Serializable] public sealed class Quest { public string id, name; public int[] members; public bool elements; public int bonus, repair; }
         // 업적(2026-12-15 사용자 요청): members 동물을 종마다 tier 등급으로 count마리씩 동시에 가지면 달성, 업적 칸에서 받으면 금전 gold.
-        // 갈림길 업적(2026-12-17 사용자 결정): path가 있으면 영수(spirit)·신수(divine) 길의 단계다. after는 바로 앞 단계 id(앞 단계를 달성해야 이어서 달성).
-        // 첫 단계 보상을 받는 순간 그 길로 정해지고 다른 길은 닫힌다. 둘째 단계부터는 그 길을 고른 뒤에만 달성된다.
+        // 이어지는 업적(2026-12-17 사용자 결정): path는 묶음 이름(spirit 영수 · divine 신수, 업적 창에서 함께 보임), after는 바로 앞 단계 id
+        // (앞 단계를 달성해야 이어서 달성). 길을 나눠 막지는 않는다: 둘 다 해내면 둘 다 깬다.
         // kind는 DefenseRun.AchievementProgress 참고(비어 있으면 own). exact면 그 등급만 센다. tiers가 있으면 members마다 등급을 따로 둔다(예: 용두사미 = 용 왕 · 뱀 새끼).
         [Serializable] public sealed class Achievement { public string id, name, goal, kind, path, after; public int[] members, tiers; public int tier, count, gold, essence; public bool exact; }
         // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
@@ -172,8 +176,8 @@ namespace Cheonmyeongrok
         public int lifeVersion;
         // 병맛 업적 기록: peeked = 업적 창을 열어 봤다, pets = 띠 동물을 쓰다듬은(누른) 횟수, birthAnimal = 선물로 받은 띠 동물(-1이면 모든 동물)
         public bool peeked;
-        // 고른 업적 길(spirit 영수 · divine 신수, 비어 있으면 아직)
-        public string path;
+        // 이번에 새로 달성한 업적(화면이 '업적 달성' 알림을 띄우고 비운다, 저장하지 않음)
+        [NonSerialized] public List<DefenseData.Achievement> freshAchievements = new List<DefenseData.Achievement>();
         public int pets, birthAnimal = -1;
         public List<string> achieved = new List<string>(), rewarded = new List<string>();
         public List<string> log = new List<string>();
@@ -197,6 +201,9 @@ namespace Cheonmyeongrok
             public double x, y, hy, hp, maxHp, attack, period, cooldown, range, strike, tx, ty, dealt, taken;
             // 조합 시너지로 더한 방어(0~1에 더하는 값)·보스 피해 %(예전 저장은 0)
             public double guardBonus, bossDamage;
+            // 오행과 상극 피해 배율(counter = DefenseData.counterBonus, 예전 저장은 0이라 상극 피해 없음)
+            public int element;
+            public double counter;
         }
 
         [Serializable] public sealed class Enemy
@@ -209,6 +216,8 @@ namespace Cheonmyeongrok
             public int lane, attack, burnOwner = -1, soul, breach, boss;
             // killer: 막타를 친 아군 번호(처치 경험치를 받을 곳, 없으면 -1)
             public int killer = -1;
+            // 오행(0 목 · 1 화 · 2 토 · 3 금 · 4 수, -1 없음). 아직 적 오행을 정하지 않아 기본은 없음(DefenseData.hordeElement).
+            public int element = -1;
             public double hp, maxHp, x, cooldown, slow, slowLeft, burn, burnLeft;
             // dy: 진영 가운데에서 벗어난 세로 위치(전장 높이 비율), pace: 속도 배율, scale: 크기 배율.
             // 예전 저장은 0이라 가운데·배율 1로 친다(Pace·Scale).
@@ -690,33 +699,36 @@ namespace Cheonmyeongrok
             {
                 if (achieved.Contains(a.id) || !AchievementOpen(a)) continue;
                 AchievementProgress(a, data, out int now, out int goal);
-                if (now >= goal) { achieved.Add(a.id); fresh++; }
+                if (now < goal) continue;
+                achieved.Add(a.id);
+                Reward(a);
+                fresh++;
             }
             return fresh;
         }
 
-        public bool CanClaim(DefenseData.Achievement a) => achieved != null && achieved.Contains(a.id) && (rewarded == null || !rewarded.Contains(a.id)) && !PathClosed(a);
+        // 지금 달성할 수 있는 업적인가: 앞 단계가 있으면 앞 단계를 먼저 달성해야 한다.
+        public bool AchievementOpen(DefenseData.Achievement a) => string.IsNullOrEmpty(a.after) || achieved != null && achieved.Contains(a.after);
 
-        // 다른 길을 골라 닫힌 업적
-        public bool PathClosed(DefenseData.Achievement a) => !string.IsNullOrEmpty(a.path) && !string.IsNullOrEmpty(path) && path != a.path;
-        // 지금 달성할 수 있는 업적인가: 닫히지 않았고, 앞 단계가 있으면 앞 단계를 달성했고 그 길을 골랐다.
-        public bool AchievementOpen(DefenseData.Achievement a)
+        // 보상은 달성하는 순간 자동으로 들어온다(2026-12-17 사용자 결정, '받기' 버튼 없음).
+        void Reward(DefenseData.Achievement a)
         {
-            if (PathClosed(a)) return false;
-            if (string.IsNullOrEmpty(a.after)) return true;
-            return achieved != null && achieved.Contains(a.after) && (string.IsNullOrEmpty(a.path) || path == a.path);
-        }
-
-        public bool Claim(DefenseData.Achievement a)
-        {
-            if (!CanClaim(a)) return false;
             rewarded ??= new List<string>();
+            if (rewarded.Contains(a.id)) return;
             rewarded.Add(a.id);
             gold += a.gold;
             essence += a.essence;
-            // 갈림길 첫 단계 보상을 받으면 그 길로 정해진다(다른 길은 닫힘).
-            if (!string.IsNullOrEmpty(a.path) && string.IsNullOrEmpty(path)) path = a.path;
-            return true;
+            freshAchievements ??= new List<DefenseData.Achievement>();
+            freshAchievements.Add(a);
+        }
+
+        // 예전 저장('받기' 시절): 달성했지만 안 받은 보상을 넣어 준다(알림은 띄우지 않음).
+        void RewardPending(DefenseData data)
+        {
+            if (data.achievements == null || achieved == null) return;
+            foreach (var a in data.achievements)
+                if (achieved.Contains(a.id) && (rewarded == null || !rewarded.Contains(a.id))) Reward(a);
+            freshAchievements?.Clear();
         }
 
         // 진영의 소환 구간(왼쪽 약 1/3) 안에서 무작위 위치를 정한다.
@@ -933,6 +945,7 @@ namespace Cheonmyeongrok
             if (laneVersion == 0) { laneBought = Math.Max(laneBought, Math.Max(0, 8 - data.laneLimit)); laneVersion = 1; }
             achieved ??= new List<string>();
             rewarded ??= new List<string>();
+            RewardPending(data);
             if (upgrades == null || upgrades.Length != 4) upgrades = new int[4];
             // 신수 업그레이드는 한 칸으로 합쳤다. 예전 1–3단계 칸 중 가장 많이 한 횟수를 이어 받는다.
             if (specialUpgrades == null || specialUpgrades.Length != 1)
@@ -1213,7 +1226,7 @@ namespace Cheonmyeongrok
                     hp = hp, maxHp = hp, range = unit.range, attack = attack,
                     period = unit.period / (1 + haste[b.lane]) / (1 + speed / 100d), cycle = Math.Max(2, 4 - quicken[b.lane]),
                     cooldown = .12 + order++ % 4 * .05, owner = b.id,
-                    guardBonus = guard - unit.skill.guard, bossDamage = boss
+                    guardBonus = guard - unit.skill.guard, bossDamage = boss, element = data.ElementOf(b.species), counter = data.counterBonus
                 });
             }
             // 대운: 역마살(공격 속도 +25%), 괴강살(진영마다 레벨이 가장 높은 1마리 공격·체력 2배)
@@ -1280,7 +1293,7 @@ namespace Cheonmyeongrok
                 {
                     var card = data.EnemyAt("warden");
                     int bossHp = Round(card.hp * (1 + (level - 1) * .258) * (1 + level * .037) * (1 + (level - 1) * .22) * data.enemyHealth);
-                    enemies.Add(new Enemy { type = "warden", art = BossArt(HordeAnimal(), 1), hp = bossHp, maxHp = bossHp, x = 1.035, cooldown = .35, lane = Center,
+                    enemies.Add(new Enemy { type = "warden", art = BossArt(HordeAnimal(), 1), hp = bossHp, maxHp = bossHp, x = 1.035, cooldown = .35, lane = Center, element = HordeElement(data),
                         attack = Round(card.attack * (1 + (level - 1) * .215) * 1.24 * (1 + (level - 1) * .19) * data.enemyAttack) });
                     continue;
                 }
@@ -1297,7 +1310,7 @@ namespace Cheonmyeongrok
                 enemies.Add(new Enemy { type = $"{horde.name}-{HordeVariant(h) + 1:D2}", hp = hordeHp, maxHp = hordeHp, cooldown = .35,
                     x = 1.035 + Chance(5, i) * .05 + late, dy = y - data.LaneCenter(lane),
                     pace = 1 + (Chance(1, i) * 2 - 1) * data.enemyPace, scale = 1 + (Chance(2, i) * 2 - 1) * data.enemySize,
-                    lane = lane, attack = horde.attack, soul = Share(horde.soul, h, size), breach = Share(horde.breach, h, size) });
+                    lane = lane, attack = horde.attack, soul = Share(horde.soul, h, size), breach = Share(horde.breach, h, size), element = HordeElement(data) });
             }
             foreach (var ally in allies)
                 if (ally.hp > 0) Act(ally, data, dt);
@@ -1539,9 +1552,16 @@ namespace Cheonmyeongrok
         public List<Burst> Bursts => bursts ??= new List<Burst>();
 
         // 피해를 주고 실제로 깎인 만큼(남은 체력을 넘지 않게) 통계에 더한다. 이 공격으로 쓰러뜨렸으면 막타로 적어 둔다.
+        // 이번 라운드 적 오행: hordeElement가 켜져 있으면 그 라운드 동물의 오행, 아니면 -1(없음)
+        int HordeElement(DefenseData data) => data.hordeElement ? BranchElements[HordeAnimal()] : -1;
+        // 상극: attacker 오행이 target 오행을 이긴다(목→토, 화→금, 토→수, 금→목, 수→화)
+        public static bool Overcomes(int attacker, int target) => attacker >= 0 && target >= 0 && (attacker + 2) % 5 == target;
+
         void Hurt(Ally ally, Enemy foe, double damage)
         {
             double before = foe.hp;
+            // 오행 상극: 아군 오행이 적 오행을 이기면 피해 +counter
+            if (Overcomes(ally.element, foe.element)) damage *= 1 + ally.counter;
             // 금 오행 시너지: 정규·현상금 보스에게 주는 피해 +bossDamage%
             if (ally.bossDamage > 0 && (foe.type == "bounty" || foe.type == "warden")) damage *= 1 + ally.bossDamage / 100;
             foe.hp = Math.Max(0, foe.hp - damage);
