@@ -102,8 +102,8 @@ namespace Cheonmyeongrok
         // 업적(2026-12-15 사용자 요청): members 동물을 종마다 tier 등급으로 count마리씩 동시에 가지면 달성, 업적 칸에서 받으면 금전 gold.
         // 이어지는 업적(2026-12-17 사용자 결정): path는 묶음 이름(spirit 영수 · divine 신수, 업적 창에서 함께 보임), after는 바로 앞 단계 id
         // (앞 단계를 달성해야 이어서 달성). 길을 나눠 막지는 않는다: 둘 다 해내면 둘 다 깬다.
-        // kind는 DefenseRun.AchievementProgress 참고(비어 있으면 own). exact면 그 등급만 센다. tiers가 있으면 members마다 등급을 따로 둔다(예: 용두사미 = 용 왕 · 뱀 새끼).
-        [Serializable] public sealed class Achievement { public string id, name, goal, kind, path, after; public int[] members, tiers; public int tier, count, gold, essence; public bool exact; }
+        // kind는 DefenseRun.AchievementProgress 참고(비어 있으면 own). exact면 그 등급만 센다. tiers·counts가 있으면 members마다 등급·마리 수를 따로 둔다(예: 용두사미 = 용 왕 1 · 뱀 새끼 2).
+        [Serializable] public sealed class Achievement { public string id, name, goal, kind, path, after; public int[] members, tiers, counts; public int tier, count, gold, essence; public bool exact; }
         // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
         // 놓쳤을 때 잃는 라이프 penalty(마지막 보스는 놓치면 바로 실패). 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
         // unlock[k-1]: 보스 k를 열려면 달성해야 하는 업적 수(2026-12-17 사용자 결정, 어떤 업적이든 개수로 센다).
@@ -627,10 +627,22 @@ namespace Cheonmyeongrok
         //   divine: 신수(members가 있으면 그 종만) count마리 / gold: 금전 count / wave: 막은 라운드 count
         //   kills: 이번 원정 처치 count / bounty: 현상금 보스 처치 count / summon: 한 번에 tier 등급 이상 소환
         //   lanes: 양진·음진 모두 count마리 / level: 한 동물이 Lv count
+        //   yinyang: 양진 동물로 다섯 오행 + 음진 동물로 다섯 오행, 10칸 모두(tier 이상)
         //   tier: 십이지 중 tier 등급 이상 count마리(종 상관없이) / group: 삼합·방합 하나의 세 동물을 모두(등급 상관없이) 보유
         //   start: 원정을 시작하면 바로 달성 / peek: 업적 창을 열어 본다 / pet: 띠 동물을 count번 누른다(쓰다듬기)
         // 원정 누적 기록(업적용): 처치 수, 현상금 보스 처치 수, 소환한 가장 높은 등급 + 1(0이면 아직 없음)
         public int totalKills, bountyTotal, bestSummon;
+
+        // own 업적에서 종마다 모아야 할 마리 수(counts가 없으면 count)
+        public static int CountFor(DefenseData.Achievement a, int species)
+        {
+            if (a.counts != null && a.members != null)
+            {
+                int k = Array.IndexOf(a.members, species);
+                if (k >= 0 && k < a.counts.Length) return Math.Max(1, a.counts[k]);
+            }
+            return Math.Max(1, a.count);
+        }
 
         static int TierFor(DefenseData.Achievement a, int species)
         {
@@ -675,6 +687,10 @@ namespace Cheonmyeongrok
                 case "lanes": now = Math.Min(LaneCount(0), LaneCount(1)); break;
                 case "level": now = beasts.Where(b => b.species < 12).Select(b => b.level).DefaultIfEmpty(0).Max(); break;
                 case "start": goal = 1; now = 1; break;
+                case "yinyang":
+                    goal = 10;
+                    now = beasts.Where(b => b.species < 12 && b.tier >= a.tier).Select(b => b.species % 2 * 5 + BranchElements[b.species]).Distinct().Count();
+                    break;
                 case "tier": now = beasts.Count(b => b.species < 12 && b.tier >= a.tier); break;
                 case "group":
                     goal = 3;
@@ -683,8 +699,8 @@ namespace Cheonmyeongrok
                 case "peek": goal = 1; now = peeked ? 1 : 0; break;
                 case "pet": now = Math.Min(pets, count); break;
                 default:   // own
-                    goal = a.members.Length * count;
-                    now = a.members.Sum(s => Math.Min(count, AchievementHave(a, s)));
+                    goal = a.members.Sum(s => CountFor(a, s));
+                    now = a.members.Sum(s => Math.Min(CountFor(a, s), AchievementHave(a, s)));
                     break;
             }
         }

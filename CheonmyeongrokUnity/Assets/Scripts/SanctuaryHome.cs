@@ -1309,14 +1309,15 @@ namespace Cheonmyeongrok
                 for (int k = 0; k < a.members.Length; k++)
                 {
                     int s = a.members[k], have = run.AchievementHave(a, s);
-                    bool enough = done || have >= a.count;
+                    int need = DefenseRun.CountFor(a, s);
+                    bool enough = done || have >= need;
                     Color tone = Tones[s < 12 ? BranchElements[s] : data.ElementOf(s)];
                     var box = new Rect(tx + k * (slot + gap), r.y + 50, slot, slot);
                     Fill(box, enough ? new Color(tone.r, tone.g, tone.b, .35f) : new Color(0, 0, 0, .35f), 6);
                     Outline(box, enough ? tone : new Color(1, 1, 1, .14f), enough ? 1.5f : 1, 6);
                     if (!DrawArt(Grow(box, -2), ArtPath(s, Mathf.Clamp(a.tiers != null && k < a.tiers.Length ? a.tiers[k] : a.tier, 0, 3)), enough ? Color.white : new Color(.5f, .5f, .53f, .85f)))
                         Label(box, Name(s).Substring(0, 1), 12, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-                    Label(new Rect(box.x - 4, box.yMax, slot + 8, 15), $"{Mathf.Min(have, a.count)}/{a.count}", 10, enough ? Gold : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Label(new Rect(box.x - 4, box.yMax, slot + 8, 15), $"{Mathf.Min(have, need)}/{need}", 10, enough ? Gold : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
             }
             else
@@ -1347,6 +1348,7 @@ namespace Cheonmyeongrok
             string glyph = null;
             switch (a.kind)
             {
+                case "yinyang": glyph = "☯"; break;
                 case "elements":
                     for (int e = 0; e < 5; e++)
                     {
