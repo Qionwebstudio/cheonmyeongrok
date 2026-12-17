@@ -74,3 +74,4 @@
 
 ## 페이즈
 `Prepare`(명식) → 소환 → `Arrange`(정비) → `Fight` → `Clear` → 다음 라운드 → `Prepare` … → `Won` / `Lost`
+- **왕 진화**: 성체는 합성으로 Lv13(stageStart[2])까지만 오르고 거기서 멈춘다(LevelCap, 더 먹지 못함). 정수 `kingEssence`(3)를 내면 왕이 된다(`Crown`, 진화 보너스는 합성 진화와 같음). 소환·부적으로 얻는 왕은 그대로.

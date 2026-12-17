@@ -1844,13 +1844,24 @@ namespace Cheonmyeongrok
             var recipe = fodder == null && run.Editable ? RecipeOf(b.species) : null;
             if (recipe != null && b.tier != recipe.tiers[0]) recipe = null;
             // 최대 레벨 왕이면 정보창 바로 아래에 영수 승급 버튼(정수 ascendEssence개)을 붙인다. 조합식 줄은 그 아래.
-            bool ascend = fodder == null && run.Editable && AscendReady(b, data);
+            // Lv13에서 기다리는 성체면 같은 자리에 왕 진화 버튼(정수 kingEssence개, 2026-12-18 사용자 결정)
+            bool crown = fodder == null && run.Editable && CrownReady(b, data);
+            bool ascend = fodder == null && run.Editable && AscendReady(b, data) || crown;
             float extra = (ascend ? AscendHeight + 4 : 0) + (recipe != null ? RecipeHeight + 4 : 0);
             var r = CardRect(At(b, area), Size(b.species, b.tier), h + extra, area);
             if (ascend)
             {
                 ascendButton = new Rect(r.x, r.y + h + 4, r.width, AscendHeight);
-                if (AscendButton(ascendButton, run.CanAscend(b, data)) && run.Ascend(b.id, data))
+                if (crown)
+                {
+                    if (AscendButton(ascendButton, run.CanCrown(b, data), "왕", data.kingEssence) && run.Crown(b.id, data))
+                    {
+                        Save();
+                        summonFx[b.id] = Time.unscaledTime;
+                        Notify($"{Name(b.species)} 왕 진화", false);
+                    }
+                }
+                else if (AscendButton(ascendButton, run.CanAscend(b, data), "영수", data.ascendEssence) && run.Ascend(b.id, data))
                 {
                     Save();
                     summonFx[b.id] = Time.unscaledTime;
@@ -1949,18 +1960,18 @@ namespace Cheonmyeongrok
             return size;
         }
 
-        // 영수 승급 버튼: 금빛 띠에 "영수 ◆5". 정수가 모자라면 어둡게(누를 수 없음).
+        // 승급 버튼: 금빛 띠에 "영수 ◆5"(최대 레벨 왕) 또는 "왕 ◆3"(Lv13 성체). 정수가 모자라면 어둡게(누를 수 없음).
         const float AscendHeight = 40;
         Rect ascendButton;
 
-        bool AscendButton(Rect r, bool ok)
+        bool AscendButton(Rect r, bool ok, string tierName, int cost)
         {
             bool over = ok && Hover(r);
             float pulse = ok ? .5f + .5f * Mathf.Sin(Time.unscaledTime * 4) : 0;
             Fill(r, ok ? new Color(.55f, .40f, .12f, .92f) : new Color(.12f, .11f, .10f, .9f), 8);
             Outline(r, ok ? new Color(Gold.r, Gold.g, Gold.b, .55f + .45f * (over ? 1 : pulse)) : new Color(1, 1, 1, .12f), over ? 2.5f : 1.5f, 8);
             Color text = ok ? Gold : Muted;
-            Label(r, $"✦ 영수   <color=#{ColorUtility.ToHtmlStringRGB(ok ? (Color)Paper : Muted)}>◆ {data.ascendEssence}</color>", 15, text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(r, $"✦ {tierName}   <color=#{ColorUtility.ToHtmlStringRGB(ok ? (Color)Paper : Muted)}>◆ {cost}</color>", 15, text, TextAnchor.MiddleCenter, FontStyle.Bold);
             return ok && Hit(r);
         }
 

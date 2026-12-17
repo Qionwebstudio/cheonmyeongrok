@@ -56,6 +56,9 @@ namespace Cheonmyeongrok
         public int enemyGroup = 1;
         // 영수 승급(2026-12-15 사용자 결정): 최대 레벨 왕이 정수 ascendEssence개로 영수가 된다.
         public int ascendEssence = 5;
+        // 왕 진화(2026-12-18 사용자 결정): 성체가 Lv13(왕 진화 레벨)에 닿으면 자동으로 진화하지 않고 멈춰 기다리다가, 정수 kingEssence개를 내면 왕이 된다.
+        //   초반 정수는 거의 업적에서만 나오므로, 새끼 업적을 먼저 깨야 왕을 만들 수 있다(흡수 레벨로 왕이 너무 빨리 나오던 문제).
+        public int kingEssence = 3;
         // 유료 리롤 비용 증가분: 정수 rerollEssence, +step, +2step …
         public int rerollEssenceStep = 1;
         // 라운드 무리 마리 수: 첫 라운드 hordeFirst(+0~1)에서 마지막 라운드 hordeLast까지 고르게 늘어난다(2026-12-15 사용자 요청).
@@ -838,7 +841,38 @@ namespace Cheonmyeongrok
 
         // 경험치로 레벨이 오른 뒤의 등급: 레벨이 진화 레벨(stageStart)에 닿으면 진화하되, 기본 동물은 왕까지만.
         static int GrowTier(Beast beast, DefenseData data) =>
-            IsSpecial(beast.species) ? StageOf(beast.species, beast.level, data) : Math.Max(beast.tier, Math.Min(StageOf(beast.species, beast.level, data), XpTierCap));
+            IsSpecial(beast.species) ? StageOf(beast.species, beast.level, data) : Math.Max(beast.tier, Math.Min(StageOf(beast.species, beast.level, data), AutoTierCap));
+
+        // 경험치(합성)로 저절로 오르는 마지막 등급: 성체. 왕은 정수를 내야(Crown) 된다.
+        public const int AutoTierCap = 1;
+
+        // 이 동물이 지금 오를 수 있는 최고 레벨: 성체 이하 기본 동물은 왕 진화 레벨(Lv13)에서 멈춘다.
+        public static int LevelCap(Beast beast, DefenseData data)
+        {
+            var growth = GrowthOf(beast.species, data);
+            return !IsSpecial(beast.species) && beast.species < 12 && beast.tier < XpTierCap ? growth.stageStart[XpTierCap] : growth.maxLevel;
+        }
+
+        // 왕 진화를 기다리는 성체(Lv13에 닿음)
+        public static bool CrownReady(Beast beast, DefenseData data) =>
+            beast != null && beast.species < 12 && !IsSpecial(beast.species) && beast.tier == XpTierCap - 1 && beast.level >= LevelCap(beast, data);
+
+        public bool CanCrown(Beast beast, DefenseData data) => Editable && CrownReady(beast, data) && essence >= data.kingEssence;
+
+        // 정수를 내고 왕으로 진화한다(진화 보너스도 합성 진화와 같이 채운다).
+        public bool Crown(int id, DefenseData data)
+        {
+            var beast = Find(id);
+            if (!CanCrown(beast, data)) return false;
+            essence -= data.kingEssence;
+            StatsOf(beast, data, out int health0, out int attack0, out _);
+            beast.tier = XpTierCap;
+            beast.xp = 0;
+            StatsOf(beast, data, out int health1, out int attack1, out _);
+            EvolveBoost(beast, health1 - health0, attack1 - attack0, 0, 0, data);
+            CheckAchievements(data);
+            return true;
+        }
 
         // 레벨이 진화 레벨(stageStart)에 닿으면 그 단계가 된다.
         public static int StageOf(int species, int level, DefenseData data)
@@ -854,7 +888,7 @@ namespace Cheonmyeongrok
         {
             var growth = GrowthOf(beast.species, data);
             // 신수는 단계 없는 독립 개체라 레벨이 오르지 않는다(판 중 성장 방법은 미결정).
-            return beast.level >= growth.maxLevel || IsSpecial(beast.species) ? 0 : growth.xpPerLevel[beast.tier];
+            return beast.level >= LevelCap(beast, data) || IsSpecial(beast.species) ? 0 : growth.xpPerLevel[beast.tier];
         }
 
         // 기본 동물 계열(십이지·영물)은 십이지 제물만 받는다. 신수는 제물을 받지도, 제물이 되지도 않는다.
@@ -863,7 +897,8 @@ namespace Cheonmyeongrok
             if (target == null || fodder == null || target == fodder) return false;
             if (IsSpecial(target.species) || IsSpecial(fodder.species)) return false;
             if (fodder.species >= 12 || fodder.tier >= 3) return false;
-            return target.level < GrowthOf(target.species, data).maxLevel;
+            // 왕 진화를 기다리는 성체(Lv13)는 더 먹지 않는다(레벨이 버려지지 않게).
+            return target.level < LevelCap(target, data);
         }
 
         // 제물 경험치는 제물의 진화 단계로 정한다. 경험치가 차면 레벨이 오르고, 진화 레벨에 닿으면 진화한다.
@@ -932,13 +967,13 @@ namespace Cheonmyeongrok
         {
             var growth = GrowthOf(beast.species, data);
             beast.xp += gain;
-            while (beast.level < growth.maxLevel && beast.xp >= growth.xpPerLevel[beast.tier])
+            while (beast.level < LevelCap(beast, data) && beast.xp >= growth.xpPerLevel[beast.tier])
             {
                 beast.xp -= growth.xpPerLevel[beast.tier];
                 beast.level++;
                 beast.tier = GrowTier(beast, data);
             }
-            if (beast.level >= growth.maxLevel) beast.xp = 0;
+            if (beast.level >= LevelCap(beast, data)) beast.xp = 0;
         }
 
         // 합성 미리보기: 실제로 바꾸지 않고, 합친 뒤의 모습(복사본)과 얻는 경험치·체력·공격을 돌려준다.
