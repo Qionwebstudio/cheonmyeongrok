@@ -635,7 +635,7 @@ namespace Cheonmyeongrok
             {
                 int need = run.XpNeed(b, data);
                 var unit = data.UnitAt(b.species);
-                message = $"{Name(b.species)} · {TierName(b.species, b.tier)} Lv {b.level} · {unit.role}" + (need > 0 ? $" · 경험치 {b.xp}/{need}" : " · 최대 레벨") + $" · {LaneNames[b.lane]}";
+                message = $"{Name(b.species)} · {TierName(b.species, b.tier)} Lv {b.level} · {unit.role}" + (need > 0 ? "" : " · 최대 레벨") + $" · {LaneNames[b.lane]}";
             }
             else if (run.phase == Phase.Arrange) message = "동물을 끌어 옮기거나 합치세요. 준비되면 오른쪽 해골을 눌러 라운드를 시작합니다.";
             else if (run.phase == Phase.Prepare) message = "";
@@ -1835,11 +1835,12 @@ namespace Cheonmyeongrok
 
             // 3) 경험치 줄·진화 막대·남은 경험치
             int need = run.XpNeed(b, data);
-            string xpLine = need > 0 ? $"경험치 {b.xp}/{need}" + Delta(gain) : "최대 레벨" + Delta(gain);
+            // 흡수 레벨: 합치면 오르는 레벨 수(+n)와 합친 뒤 레벨
+            string xpLine = need > 0 ? $"흡수 레벨 {b.level}" + Delta(gain) : "최대 레벨" + Delta(gain);
             if (after != null && after.level > b.level)
             {
                 int afterNeed = run.XpNeed(after, data);
-                xpLine += afterNeed > 0 ? $" <color=#8EE07A>→ Lv{after.level} {after.xp}/{afterNeed}</color>" : $" <color=#8EE07A>→ Lv{after.level} 최대</color>";
+                xpLine += afterNeed > 0 ? $" <color=#8EE07A>→ Lv{after.level}</color>" : $" <color=#8EE07A>→ Lv{after.level} 최대</color>";
             }
             Label(new Rect(x, y + 51, w, 18), xpLine, FitSize(xpLine, 11, w, FontStyle.Normal), Paper);
             StageBar(new Rect(x, y + 71, w, 9), b, after);
@@ -1852,7 +1853,7 @@ namespace Cheonmyeongrok
             {
                 string goal = final ? $"최대 Lv{end}" : $"{TierName(b.species, b.tier + 1)} 진화(Lv{end})";
                 int afterLeft = after != null ? XpToNextStage(after, data) : left;
-                remain = $"{goal}까지 {left}" + (afterLeft != left ? $" <color=#8EE07A>→ {afterLeft}</color>" : "");
+                remain = $"{goal}까지 {left}레벨" + (afterLeft != left ? $" <color=#8EE07A>→ {afterLeft}</color>" : "");
             }
             Label(new Rect(x, y + 82, w, 16), remain, FitSize(remain, 10, w, FontStyle.Normal), Muted);
 
@@ -2101,7 +2102,7 @@ namespace Cheonmyeongrok
             if (owner != null)
             {
                 int need = run.XpNeed(owner, data);
-                string line = need > 0 ? $"Lv {owner.level} · 경험치 {owner.xp}/{need}" : IsSpecial(owner.species) ? "신수" : "최대 레벨";
+                string line = need > 0 ? $"Lv {owner.level}" : IsSpecial(owner.species) ? "신수" : "최대 레벨";
                 Label(new Rect(x, r.y + 92, w, 18), line, FitSize(line, 11, w, FontStyle.Normal), Paper);
             }
             // 조합 특성(맨 아래): 전투 능력치는 시작 때 정해지므로 보유 동물 기준으로 적용 여부를 본다.

@@ -20,10 +20,12 @@ namespace Cheonmyeongrok
         // 동물 하나를 골라 소환하는 권을 받는다. 값 = 등급 + 1(0 없음 · 1 새끼 · 2 성체 · 3 왕). 현상금 보스를 일찍 잡을수록 업적에 쓸 동물을 빨리 모은다.
         public int bossTicket = 2;
         public bool hordeElement;
-        // fodderRefund: 제물이 그 단계에서 더 쌓은 경험치 중 받는 쪽에 넘겨주는 비율
-        public double tick, zoneLeft, zoneRight, moveLeft, moveRight, sight, walkSpeed, fodderRefund;
+        public double tick, zoneLeft, zoneRight, moveLeft, moveRight, sight, walkSpeed;
         public double[] tierAttack, tierHealth, specialAttack, specialHealth, laneTop, laneBottom;
-        public int[] fodderXp, specialFodderXp;
+        public int[] specialFodderXp;
+        // 흡수 레벨(2026-12-17 사용자 결정, 슬롯바운드식): 합칠 때마다 받는 쪽 레벨 + absorbBase + absorbGrade[제물 등급] + 제물 레벨 ÷ absorbLevelDiv(내림)
+        public int absorbBase = 1, absorbLevelDiv = 3;
+        public int[] absorbGrade = { 1, 2, 3 };
         // ── 조합 시너지(2026-12-15 사용자 결정) ──
         // 오행 시너지: 같은 오행의 서로 다른 종 수(십이지 왕부터·사신·계절 동물)로 elementSynergy[오행].values[종 수]%. 그 오행 동물에게만.
         //   kind: health 체력·attack 공격·guard 방어(%p)·boss 보스 피해·speed 공격 속도. 목 체력, 화 공격, 토 방어, 금 보스 피해, 수 공격 속도.
@@ -42,10 +44,7 @@ namespace Cheonmyeongrok
         // 조합 특성 자형: selfPunish 종들(용·말·닭·돼지)은 같은 등급이 필드에 둘 이상이면 체력·공격 × selfPunishRate
         public int[] selfPunish;
         public double selfPunishRate = 1;
-        // sameSpeciesXp는 같은 종 제물 보너스 경험치. 처치 경험치(killXp·bossXp)는 2026-12-17 사용자 결정으로 폐기: 경험치는 합성으로만 얻는다.
-        public int sameSpeciesXp;
-        // 짝 진화(2026-12-17 사용자 결정): 같은 동물·같은 등급 둘을 합치면 받는 쪽이 바로 다음 단계로(새끼 → 성체, 성체 → 왕). 왕 → 영수는 승급으로만.
-        public bool pairEvolve = true;
+        // 처치 경험치(killXp·bossXp)·같은 종 제물 보너스(sameSpeciesXp)·짝 진화(pairEvolve)는 2026-12-17 사용자 결정으로 폐기: 레벨은 흡수로만 오른다.
         // 라운드 적 난도 배율(2026-12-01, 공명 기둥만 소환으로 아군이 약해져 낮춤): 십이지 무리·정규 보스의 체력 × enemyHealth, 공격 × enemyAttack
         public double enemyHealth = 1, enemyAttack = 1;
         // 적 등장 다양화(2026-12-14 사용자 요청): 이동 속도 × enemySpeed, 위아래로 퍼지는 정도 enemySpread
@@ -160,6 +159,8 @@ namespace Cheonmyeongrok
         // 경험치 배율 버전(2026-12-01 처치 경험치 1 기준으로 모든 경험치 ×5). 0이면 예전 저장 → Migrate에서 ×5로 옮긴다.
         public const int XpScale = 5;
         public int xpScale;
+        // 흡수 레벨 버전(2026-12-17). 0이면 경험치 막대 시절 저장 → Migrate에서 기본 동물의 남은 경험치를 비운다(레벨은 그대로).
+        public int absorbVersion;
         public bool challenge;
         // 대운: fortunes는 지금까지 고른 대운 번호, fortuneOffer는 지금 고를 후보 3개(없으면 null이나 빈 배열)
         public List<int> fortunes = new List<int>();
@@ -254,7 +255,7 @@ namespace Cheonmyeongrok
 
         public static DefenseRun New(DefenseData data, Func<int, int> draw) =>
             new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start, summoned = new int[5], gold = data.goldStart, goldVersion = 1, laneVersion = 1, lifeVersion = 1,
-                bountyReady = Enumerable.Repeat(data.bounty.start, data.bounty.hp.Length).ToArray(), challenges = new int[data.bounty.hp.Length], hordeSeed = draw(1000000), xpScale = XpScale };
+                bountyReady = Enumerable.Repeat(data.bounty.start, data.bounty.hp.Length).ToArray(), challenges = new int[data.bounty.hp.Length], hordeSeed = draw(1000000), xpScale = XpScale, absorbVersion = 1 };
 
         public double Level(DefenseData data) => 1 + (wave - 1) * 19.0 / Math.Max(1, data.waves - 1);
         public bool BossRound(DefenseData data) => wave % data.bossEvery == 0;
@@ -888,37 +889,15 @@ namespace Cheonmyeongrok
             attack = Round(nowAttack * ratio);
         }
 
-        // 제물 경험치 = 단계별 기본값(+같은 종 보너스) + 제물이 그 단계에 막 들어왔을 때보다 더 쌓은 경험치 × fodderRefund.
-        // 많이 키운 동물을 바칠수록 더 많이 준다(그대로 다 주지는 않는다).
+        // 흡수 레벨(2026-12-17 사용자 결정, 슬롯바운드식): 합칠 때마다 받는 쪽이 오르는 레벨 수
+        //   = absorbBase(1) + absorbGrade[제물 등급](새끼 1 · 성체 2 · 왕 3) + 제물 레벨 ÷ absorbLevelDiv(3, 내림).
+        //   기본 동물은 레벨당 경험치가 1이라 이 값이 곧 오르는 레벨이다(경험치 막대는 레벨 칸으로 그대로 보인다).
+        //   예: 새끼 Lv1 → +2, 성체 Lv5 → +4, 왕 Lv13 → +8. 종이 같든 다르든 같다.
         public int FeedGain(Beast target, Beast fodder, DefenseData data)
         {
-            int baseGain = IsSpecial(target.species)
-                ? data.specialFodderXp[fodder.tier]
-                : data.fodderXp[fodder.tier] + (fodder.species == target.species ? data.sameSpeciesXp : 0);
-            var growth = GrowthOf(fodder.species, data);
-            int cap = Math.Max(fodder.tier, XpTierCap);
-            int invested = TotalXp(fodder.level, fodder.xp, growth, cap) - TotalXp(growth.stageStart[fodder.tier], 0, growth, cap);
-            int gain = baseGain + Math.Max(0, Round(invested * data.fodderRefund));
-            // 짝 진화: 같은 동물·같은 등급(새끼·성체)이면 적어도 다음 단계까지 채운다(넘치는 경험치는 그대로 이어진다).
-            if (PairEvolves(target, fodder, data)) gain = Math.Max(gain, XpToNextStage(target, data));
-            return gain;
-        }
-
-        public static bool PairEvolves(Beast target, Beast fodder, DefenseData data) =>
-            data.pairEvolve && target != null && fodder != null && target.species == fodder.species && target.tier == fodder.tier
-            && target.species < 12 && target.tier < XpTierCap;
-
-        // Lv1·경험치 0에서 (level, xp)까지 쌓은 경험치 총량
-        static int TotalXp(int level, int xp, DefenseData.Growth growth, int tierCap = 99)
-        {
-            int total = xp;
-            for (int lv = 1; lv < level; lv++)
-            {
-                int tier = 0;
-                while (tier + 1 < growth.stageStart.Length && tier < tierCap && lv >= growth.stageStart[tier + 1]) tier++;
-                total += growth.xpPerLevel[tier];
-            }
-            return total;
+            if (IsSpecial(target.species)) return data.specialFodderXp[Math.Min(fodder.tier, data.specialFodderXp.Length - 1)];
+            int grade = data.absorbGrade != null && data.absorbGrade.Length > 0 ? data.absorbGrade[Math.Min(fodder.tier, data.absorbGrade.Length - 1)] : fodder.tier + 1;
+            return Math.Max(1, data.absorbBase + grade + fodder.level / Math.Max(1, data.absorbLevelDiv));
         }
 
         static void GainXp(Beast beast, int gain, DefenseData data)
@@ -1033,6 +1012,11 @@ namespace Cheonmyeongrok
                     beast.tier = GrowTier(beast, data);
                 }
                 beast.xp = beast.level >= growth.maxLevel ? 0 : xp;
+            }
+            if (absorbVersion == 0)
+            {
+                foreach (var beast in beasts.Where(b => !IsSpecial(b.species))) beast.xp = 0;
+                absorbVersion = 1;
             }
             // 예전 1–3단계 신수는 단계 없는 신수로 바꾼다.
             foreach (var beast in beasts.Where(b => IsSpecial(b.species)))
