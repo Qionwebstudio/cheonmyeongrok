@@ -1,0 +1,86 @@
+[
+  {
+    "id": "rat",
+    "name": "쥐",
+    "source": "원본-동물-쥐.png",
+    "file": "animal-rat.png",
+    "prompt": "Create ONE isolated production game UI animal icon on true transparent background. The provided image is a STYLE reference: look ONLY at the three tiny cute animal icons inside the lower cards (green dragon, white chicken, pink pig). Match THEIR simple adorable proportions, thick clean dark brown outline, minimal smooth colors, soft tiny highlight, friendly small black eyes, plump tiny body, large rounded head, short feet. Do NOT use big googly white eyes. No clothes, weapons, jewelry, scarves, symbols, letters, decorative background, card, frame, floor or ground shadow. Full body visible, facing LEFT in a consistent side/three-quarter view. Only one animal centered with ample transparent margin, no other objects. Keep details readable as an 80px UI icon. Species: tiny round soft gray mouse, oversized round pink inner ears, pink nose, little curved pink tail."
+  },
+  {
+    "id": "ox",
+    "name": "소",
+    "source": "원본-동물-소.png",
+    "file": "animal-ox.png",
+    "prompt": "Create ONE isolated production game UI animal icon on true transparent background. The provided image is a STYLE reference: look ONLY at the three tiny cute animal icons inside the lower cards (green dragon, white chicken, pink pig). Match THEIR simple adorable proportions, thick clean dark brown outline, minimal smooth colors, soft tiny highlight, friendly small black eyes, plump tiny body, large rounded head, short feet. Do NOT use big googly white eyes. No clothes, weapons, jewelry, scarves, symbols, letters, decorative background, card, frame, floor or ground shadow. Full body visible, facing LEFT in a consistent side/three-quarter view. Only one animal centered with ample transparent margin, no other objects. Keep details readable as an 80px UI icon. Species: tiny round warm tan ox, cream muzzle, two small ivory horns, little dark hooves."
+  },
+  {
+    "id": "tiger",
+    "name": "호랑이",
+    "source": "원본-동물-호랑이.png",
+    "file": "animal-tiger.png",
+    "prompt": "Create ONE isolated production game UI animal icon on true transparent background. The provided image is a STYLE reference: look ONLY at the three tiny cute animal icons inside the lower cards (green dragon, white chicken, pink pig). Match THEIR simple adorable proportions, thick clean dark brown outline, minimal smooth colors, soft tiny highlight, friendly small black eyes, plump tiny body, large rounded head, short feet. Do NOT use big googly white eyes. No clothes, weapons, jewelry, scarves, symbols, letters, decorative background, card, frame, floor or ground shadow. Full body visible, facing LEFT in a consistent side/three-quarter view. Only one animal centered with ample transparent margin, no other objects. Keep details readable as an 80px UI icon. Species: tiny round orange tiger cub, cream muzzle and tummy, just a few broad dark brown stripes, rounded ears."
+  },
+  {
+    "id": "rabbit",
+    "name": "토끼",
+    "source": "원본-동물-토끼.png",
+    "file": "animal-rabbit.png",
+    "prompt": "Create ONE isolated production game UI animal icon on true transparent background. The provided image is a STYLE reference: look ONLY at the three tiny cute animal icons inside the lower cards (green dragon, white chicken, pink pig). Match THEIR simple adorable proportions, thick clean dark brown outline, minimal smooth colors, soft tiny highlight, friendly small black eyes, plump tiny body, large rounded head, short feet. Do NOT use big googly white eyes. No clothes, weapons, jewelry, scarves, symbols, letters, decorative background, card, frame, floor or ground shadow. Full body visible, facing LEFT in a consistent side/three-quarter view. Only one animal centered with ample transparent margin, no other objects. Keep details readable as an 80px UI icon. Species: tiny plump white rabbit, long rounded ears with pink centers, tiny pink nose, fluffy round tail."
+  },
+  {
+    "id": "dragon",
+    "name": "용",
+    "source": "원본-동물-용.png",
+    "file": "animal-dragon.png",
+    "prompt": "Create ONE isolated production game UI animal icon on true transparent background. The provided image is a STYLE reference: look ONLY at the three tiny cute animal icons inside the lower cards (green dragon, white chicken, pink pig). Match THEIR simple adorable proportions, thick clean dark brown outline, minimal smooth colors, soft tiny highlight, friendly small black eyes, plump tiny body, large rounded head, short feet. Do NOT use big googly white eyes. No clothes, weapons, jewelry, scarves, symbols, letters, decorative background, card, frame, floor or ground shadow. Full body visible, facing LEFT in a consistent side/three-quarter view. Only one animal centered with ample transparent margin, no other objects. Keep details readable as an 80px UI icon. Species: the very same simple little green dragon from the reference UI: mint green face and body, yellow cream tummy, tiny golden antler horns, darker green back fins, curved tail, short legs."
+  },
+  {
+    "id": "snake",
+    "name": "뱀",
+    "source": "원본-동물-뱀.png",
+    "file": "animal-snake.png",
+    "prompt": "Create ONE isolated production game UI animal icon on true transparent background. The provided image is a STYLE reference: look ONLY at the three tiny cute animal icons inside the lower cards (green dragon, white chicken, pink pig). Match THEIR simple adorable proportions, thick clean dark brown outline, minimal smooth colors, soft tiny highlight, friendly small black eyes, plump tiny body, large rounded head, short feet. Do NOT use big googly white eyes. No clothes, weapons, jewelry, scarves, symbols, letters, decorative background, card, frame, floor or ground shadow. Full body visible, facing LEFT in a consistent side/three-quarter view. Only one animal centered with ample transparent margin, no other objects. Keep details readable as an 80px UI icon. Species: tiny friendly green snake, round large head, cream belly, simple single loose coil, tiny red forked tongue."
+  },
+  {
+    "id": "horse",
+    "name": "말",
+    "source": "원본-동물-말.png",
+    "file": "animal-horse.png",
+    "prompt": "Create ONE isolated production game UI animal icon on true transparent background. The provided image is a STYLE reference: look ONLY at the three tiny cute animal icons inside the lower cards (green dragon, white chicken, pink pig). Match THEIR simple adorable proportions, thick clean dark brown outline, minimal smooth colors, soft tiny highlight, friendly small black eyes, plump tiny body, large rounded head, short feet. Do NOT use big googly white eyes. No clothes, weapons, jewelry, scarves, symbols, letters, decorative background, card, frame, floor or ground shadow. Full body visible, facing LEFT in a consistent side/three-quarter view. Only one animal centered with ample transparent margin, no other objects. Keep details readable as an 80px UI icon. Species: tiny friendly chestnut brown pony, rounded cream muzzle, short dark chocolate mane and tail, small dark hooves."
+  },
+  {
+    "id": "goat",
+    "name": "양",
+    "source": "원본-동물-양.png",
+    "file": "animal-goat.png",
+    "prompt": "Create ONE isolated production game UI animal icon on true transparent background. The provided image is a STYLE reference: look ONLY at the three tiny cute animal icons inside the lower cards (green dragon, white chicken, pink pig). Match THEIR simple adorable proportions, thick clean dark brown outline, minimal smooth colors, soft tiny highlight, friendly small black eyes, plump tiny body, large rounded head, short feet. Do NOT use big googly white eyes. No clothes, weapons, jewelry, scarves, symbols, letters, decorative background, card, frame, floor or ground shadow. Full body visible, facing LEFT in a consistent side/three-quarter view. Only one animal centered with ample transparent margin, no other objects. Keep details readable as an 80px UI icon. Species: tiny white fluffy sheep, round simple scalloped wool body, cream face, two small curled tan horns, little dark hooves."
+  },
+  {
+    "id": "monkey",
+    "name": "원숭이",
+    "source": "원본-동물-원숭이.png",
+    "file": "animal-monkey.png",
+    "prompt": "Create ONE isolated production game UI animal icon on true transparent background. The provided image is a STYLE reference: look ONLY at the three tiny cute animal icons inside the lower cards (green dragon, white chicken, pink pig). Match THEIR simple adorable proportions, thick clean dark brown outline, minimal smooth colors, soft tiny highlight, friendly small black eyes, plump tiny body, large rounded head, short feet. Do NOT use big googly white eyes. No clothes, weapons, jewelry, scarves, symbols, letters, decorative background, card, frame, floor or ground shadow. Full body visible, facing LEFT in a consistent side/three-quarter view. Only one animal centered with ample transparent margin, no other objects. Keep details readable as an 80px UI icon. Species: tiny friendly brown monkey, rounded cream face and belly, round ears, short legs, a single simple curled tail."
+  },
+  {
+    "id": "rooster",
+    "name": "닭",
+    "source": "원본-동물-닭.png",
+    "file": "animal-rooster.png",
+    "prompt": "Create ONE isolated production game UI animal icon on true transparent background. The provided image is a STYLE reference: look ONLY at the three tiny cute animal icons inside the lower cards (green dragon, white chicken, pink pig). Match THEIR simple adorable proportions, thick clean dark brown outline, minimal smooth colors, soft tiny highlight, friendly small black eyes, plump tiny body, large rounded head, short feet. Do NOT use big googly white eyes. No clothes, weapons, jewelry, scarves, symbols, letters, decorative background, card, frame, floor or ground shadow. Full body visible, facing LEFT in a consistent side/three-quarter view. Only one animal centered with ample transparent margin, no other objects. Keep details readable as an 80px UI icon. Species: the same tiny white chicken from reference UI: plump white body, red rounded comb and small wattle, orange yellow beak and feet, little white tail feathers."
+  },
+  {
+    "id": "dog",
+    "name": "개",
+    "source": "원본-동물-개.png",
+    "file": "animal-dog.png",
+    "prompt": "Create ONE isolated production game UI animal icon on true transparent background. The provided image is a STYLE reference: look ONLY at the three tiny cute animal icons inside the lower cards (green dragon, white chicken, pink pig). Match THEIR simple adorable proportions, thick clean dark brown outline, minimal smooth colors, soft tiny highlight, friendly small black eyes, plump tiny body, large rounded head, short feet. Do NOT use big googly white eyes. No clothes, weapons, jewelry, scarves, symbols, letters, decorative background, card, frame, floor or ground shadow. Full body visible, facing LEFT in a consistent side/three-quarter view. Only one animal centered with ample transparent margin, no other objects. Keep details readable as an 80px UI icon. Species: tiny friendly tan puppy, floppy brown ears, cream muzzle and belly, little curved tail, tiny happy pink tongue."
+  },
+  {
+    "id": "pig",
+    "name": "돼지",
+    "source": "원본-동물-돼지.png",
+    "file": "animal-pig.png",
+    "prompt": "Create ONE isolated production game UI animal icon on true transparent background. The provided image is a STYLE reference: look ONLY at the three tiny cute animal icons inside the lower cards (green dragon, white chicken, pink pig). Match THEIR simple adorable proportions, thick clean dark brown outline, minimal smooth colors, soft tiny highlight, friendly small black eyes, plump tiny body, large rounded head, short feet. Do NOT use big googly white eyes. No clothes, weapons, jewelry, scarves, symbols, letters, decorative background, card, frame, floor or ground shadow. Full body visible, facing LEFT in a consistent side/three-quarter view. Only one animal centered with ample transparent margin, no other objects. Keep details readable as an 80px UI icon. Species: the same simple little pink pig from reference UI: plump pink body, oversized round pink snout, triangular rounded ears, tiny dark hooves, curled pink tail."
+  }
+]

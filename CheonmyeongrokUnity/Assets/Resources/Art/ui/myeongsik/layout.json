@@ -1,5 +1,5 @@
 {
-    "version":  1,
+    "version":  2,
     "coordinateSystem":  "왼쪽 위 원점, 오른쪽 +x, 아래 +y, 픽셀 단위",
     "source":  {
                    "file":  "시안-명식판조립-요소간격정리.png",
@@ -528,5 +528,37 @@
                                          48,
                                          48
                                      ]
-                  }
+                  },
+    "animals":  {
+                    "rat":  "animal-rat.png",
+                    "ox":  "animal-ox.png",
+                    "tiger":  "animal-tiger.png",
+                    "rabbit":  "animal-rabbit.png",
+                    "dragon":  "animal-dragon.png",
+                    "snake":  "animal-snake.png",
+                    "horse":  "animal-horse.png",
+                    "goat":  "animal-goat.png",
+                    "monkey":  "animal-monkey.png",
+                    "rooster":  "animal-rooster.png",
+                    "dog":  "animal-dog.png",
+                    "pig":  "animal-pig.png"
+                },
+    "animalImage":  {
+                        "w":  412,
+                        "h":  412,
+                        "direction":  "left",
+                        "contentMaxSide":  400,
+                        "padding":  6,
+                        "sizing":  "알파 가중 실제 면적 통일, 동물 간 면적 차이 1% 미만",
+                        "baseline":  405,
+                        "drawMode":  "종횡비 유지, 가로 가운데·발끝 아래 맞춤",
+                        "slot":  "pillars[].animal"
+                    },
+    "polarityStyle":  {
+                          "yang":  "밝은 오행색",
+                          "yin":  "깊고 어두운 오행색",
+                          "yangText":  "#382515",
+                          "yinText":  "#fff2d6",
+                          "note":  "양 칸의 글자는 어둡게, 음 칸은 밝게 표시. 알약 글자에도 같은 기준 적용."
+                      }
 }

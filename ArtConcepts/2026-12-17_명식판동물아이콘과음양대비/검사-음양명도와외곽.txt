@@ -1,0 +1,17 @@
+﻿tile-earth-yang.png: 크기·알파 완전 일치, 외곽 이동 0px
+tile-earth-yin.png: 크기·알파 완전 일치, 외곽 이동 0px
+tile-fire-yang.png: 크기·알파 완전 일치, 외곽 이동 0px
+tile-fire-yin.png: 크기·알파 완전 일치, 외곽 이동 0px
+tile-metal-yang.png: 크기·알파 완전 일치, 외곽 이동 0px
+tile-metal-yin.png: 크기·알파 완전 일치, 외곽 이동 0px
+tile-water-yang.png: 크기·알파 완전 일치, 외곽 이동 0px
+tile-water-yin.png: 크기·알파 완전 일치, 외곽 이동 0px
+tile-wood-yang.png: 크기·알파 완전 일치, 외곽 이동 0px
+tile-wood-yin.png: 크기·알파 완전 일치, 외곽 이동 0px
+pill-yang.png: 크기·알파 완전 일치, 외곽 이동 0px
+pill-yin.png: 크기·알파 완전 일치, 외곽 이동 0px
+wood 중앙 색면 대비: 이전 1.79:1 → 변경 7.03:1
+fire 중앙 색면 대비: 이전 1.72:1 → 변경 5.48:1
+earth 중앙 색면 대비: 이전 1.72:1 → 변경 7.26:1
+metal 중앙 색면 대비: 이전 1.91:1 → 변경 6.4:1
+water 중앙 색면 대비: 이전 1.65:1 → 변경 7.24:1

@@ -1,0 +1,12 @@
+﻿animal-rat.png: RGBA 412×412, 원본 범위 {X=449,Y=241,Width=640,Height=553}, 최종 범위 {X=6,Y=60,Width=400,Height=346}
+animal-ox.png: RGBA 412×412, 원본 범위 {X=427,Y=259,Width=627,Height=507}, 최종 범위 {X=6,Y=83,Width=400,Height=323}
+animal-tiger.png: RGBA 412×412, 원본 범위 {X=438,Y=251,Width=636,Height=549}, 최종 범위 {X=6,Y=61,Width=400,Height=345}
+animal-rabbit.png: RGBA 412×412, 원본 범위 {X=461,Y=161,Width=608,Height=681}, 최종 범위 {X=27,Y=6,Width=357,Height=400}
+animal-dragon.png: RGBA 412×412, 원본 범위 {X=231,Y=147,Width=818,Height=877}, 최종 범위 {X=19,Y=6,Width=373,Height=400}
+animal-snake.png: RGBA 412×412, 원본 범위 {X=384,Y=380,Width=493,Height=509}, 최종 범위 {X=12,Y=6,Width=387,Height=400}
+animal-horse.png: RGBA 412×412, 원본 범위 {X=462,Y=246,Width=617,Height=530}, 최종 범위 {X=6,Y=62,Width=400,Height=344}
+animal-goat.png: RGBA 412×412, 원본 범위 {X=304,Y=350,Width=679,Height=564}, 최종 범위 {X=6,Y=74,Width=400,Height=332}
+animal-monkey.png: RGBA 412×412, 원본 범위 {X=431,Y=231,Width=669,Height=564}, 최종 범위 {X=6,Y=69,Width=400,Height=337}
+animal-rooster.png: RGBA 412×412, 원본 범위 {X=247,Y=174,Width=809,Height=839}, 최종 범위 {X=13,Y=6,Width=386,Height=400}
+animal-dog.png: RGBA 412×412, 원본 범위 {X=390,Y=254,Width=694,Height=544}, 최종 범위 {X=6,Y=92,Width=400,Height=314}
+animal-pig.png: RGBA 412×412, 원본 범위 {X=386,Y=227,Width=760,Height=610}, 최종 범위 {X=6,Y=85,Width=400,Height=321}

@@ -31,3 +31,4 @@
 - `ArtConcepts/2026-12-17_오행성체화풍비교/` · Codex(imagegen 및 PNG 합성) · 성체 12마리 동일 배치의 좌진하게 우부드럽게 2열5행 비교 한 장, 배경·프롬프트 보관 · 게임 미적용
 - `ArtConcepts/2026-12-17_오행평지음양성체5종/` · Codex 내장 imagegen·PNG 합성 · 진한 화풍 유지, 평지 정돈·음양 명암 강화·성체 12종 좌측 배치 5장과 배경 원본, Claude 확인용 합본(`확인-게임용전장5종-1600x900-가운데선.png`) · 최종본 `Resources/Art/backgrounds/field-wood·fire·earth·metal·water.png`(배경 원본을 1600×900으로, 라운드 동물 오행별 전장)
 - `ArtConcepts/2026-12-17_명식판분리/` · Codex 내장 imagegen·System.Drawing · 명식판 투명 조각 28장, 위치표·재조립·원본겹침·외곽좌표 검사 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/`
+- `ArtConcepts/2026-12-17_명식판동물아이콘과음양대비/` · Codex 내장 imagegen·System.Drawing · 명식판 시안 화풍의 동물 12종(그림 면적·발끝 통일), 오행10칸·알약2종 음양 대비 강화, 합본·흑백비교·검사 · 최종본 `Resources/Art/ui/myeongsik/animal-*.png`, `tile-*.png`, `pill-*.png`, `layout.json`

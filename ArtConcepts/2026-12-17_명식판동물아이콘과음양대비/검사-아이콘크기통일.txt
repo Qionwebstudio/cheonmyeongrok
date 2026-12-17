@@ -1,0 +1,13 @@
+﻿animal-rat.png: RGBA 412×412, 실제 범위 {X=22,Y=88,Width=368,Height=318}, 알파 가중 면적 82158px, 발끝 405
+animal-ox.png: RGBA 412×412, 실제 범위 {X=6,Y=83,Width=399,Height=323}, 알파 가중 면적 82200px, 발끝 405
+animal-tiger.png: RGBA 412×412, 실제 범위 {X=20,Y=86,Width=371,Height=320}, 알파 가중 면적 82261px, 발끝 405
+animal-rabbit.png: RGBA 412×412, 실제 범위 {X=35,Y=24,Width=341,Height=382}, 알파 가중 면적 82254px, 발끝 405
+animal-dragon.png: RGBA 412×412, 실제 범위 {X=32,Y=34,Width=347,Height=372}, 알파 가중 면적 82290px, 발끝 405
+animal-snake.png: RGBA 412×412, 실제 범위 {X=37,Y=57,Width=338,Height=349}, 알파 가중 면적 82111px, 발끝 405
+animal-horse.png: RGBA 412×412, 실제 범위 {X=6,Y=62,Width=400,Height=344}, 알파 가중 면적 82297px, 발끝 405
+animal-goat.png: RGBA 412×412, 실제 범위 {X=15,Y=89,Width=382,Height=317}, 알파 가중 면적 82272px, 발끝 405
+animal-monkey.png: RGBA 412×412, 실제 범위 {X=6,Y=69,Width=399,Height=337}, 알파 가중 면적 82163px, 발끝 405
+animal-rooster.png: RGBA 412×412, 실제 범위 {X=29,Y=40,Width=353,Height=366}, 알파 가중 면적 82238px, 발끝 405
+animal-dog.png: RGBA 412×412, 실제 범위 {X=8,Y=95,Width=396,Height=311}, 알파 가중 면적 82232px, 발끝 405
+animal-pig.png: RGBA 412×412, 실제 범위 {X=17,Y=103,Width=377,Height=303}, 알파 가중 면적 82302px, 발끝 405
+12마리 실제 면적 최대 차이 0.233%, 동일 바닥선 y=405, 비율 유지, 긴 변 최대 400px
