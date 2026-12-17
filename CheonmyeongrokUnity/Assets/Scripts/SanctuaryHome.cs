@@ -1720,52 +1720,101 @@ namespace Cheonmyeongrok
             if (chimeSource == null) chimeSource = gameObject.AddComponent<AudioSource>();
             chimeSource.PlayOneShot(chimeClip, .6f);
         }
-            // ── 선택 소환권(2026-12-17): 보스를 잡고 받은 권이 있으면 정비 때 명식판 위에 칸이 열린다. 십이지 12마리 중 하나를 누르면
-        //    그 등급(성체·왕)으로 소환. '나중에'를 누르면 명식판 왼쪽 위 작은 단추로 접힌다(권은 남는다). ──
-        bool ticketOpen = true;
+        // ── 선택 소환권(2026-12-17): 보스·명성으로 받은 권(등급별). 2026-12-17 사용자 요청: 소환 버튼 오른쪽에 업그레이드·현상금처럼
+        //    등급마다 아이콘 버튼(등급 색 표 모양 + ✦ + 등급 이름 + 장 수). 누르면 명식판 위에 그 등급 칸이 열리고 십이지 12마리 중 하나를 고른다. ──
+        int ticketTier = -1;   // 열린 칸의 등급(-1이면 닫힘)
+        const float TicketButton = 58, TicketGap = 10;
         bool TicketShown => run != null && run.Editable && !run.FortunePending && run.tickets != null && run.tickets.Count > 0;
         static Rect TicketPanel => new Rect(Width / 2 - 206, BoardRect.y - 222, 412, 214);
-        static Rect TicketBadge => new Rect(BoardRect.x, BoardRect.y - 48, 120, 42);
+
+        // 등급 tier 버튼 자리(가진 등급만 왼쪽부터 차례로). 그 등급 권이 없으면 Rect.zero.
+        Rect TicketButtonRect(int tier)
+        {
+            if (!TicketShown || run.TicketCount(tier) == 0) return Rect.zero;
+            int order = 0;
+            for (int t = 0; t < tier; t++) if (run.TicketCount(t) > 0) order++;
+            return new Rect(SideCircle.xMax + 14 + order * (TicketButton + TicketGap), SideCircle.center.y - TicketButton / 2 - 6, TicketButton, TicketButton);
+        }
+
+        bool OverTickets(Vector2 screen)
+        {
+            if (!TicketShown) return false;
+            for (int t = 0; t < 4; t++) if (TicketButtonRect(t).Contains(screen)) return true;
+            return ticketTier >= 0 && TicketPanel.Contains(screen);
+        }
 
         void DrawTickets()
         {
-            if (!TicketShown) { ticketOpen = true; return; }
-            int tier = Mathf.Clamp(run.tickets[0], 0, 3), count = run.tickets.Count;
-            if (!ticketOpen)
+            if (!TicketShown) { ticketTier = -1; return; }
+            if (ticketTier >= 0 && run.TicketCount(ticketTier) == 0) ticketTier = -1;
+            for (int t = 0; t < 4; t++)
             {
-                var badge = TicketBadge;
-                float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 3);
-                Fill(badge, new Color(.30f, .22f, .08f, .92f), 10);
-                Outline(badge, new Color(Gold.r, Gold.g, Gold.b, .5f + .5f * pulse), 1.5f, 10);
-                Label(badge, $"{TierNames[tier]} 소환권 {count}", 14, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-                if (Hit(badge)) ticketOpen = true;
-                return;
+                var r = TicketButtonRect(t);
+                if (r.width <= 0) continue;
+                bool open = ticketTier == t, over = Hover(r);
+                Color tone = BasicTierColors[t];
+                Fill(r, open || over ? new Color(.12f, .17f, .24f, .96f) : new Color(.05f, .07f, .11f, .92f), 12);
+                Outline(r, open ? Gold : new Color(tone.r, tone.g, tone.b, .8f), open ? 2 : 1.5f, 12);
+                TicketGlyph(new Rect(r.x + 8, r.y + 9, r.width - 16, 26), tone);
+                // 등급 이름(두 장 이상이면 ×n). 쓸 수 있음은 업그레이드·현상금 아이콘처럼 오른쪽 위 금색 점으로만 알린다
+                // (2026-12-17 사용자 요청: 보스를 잡아도 칸이 저절로 열리지 않는다).
+                int count = run.TicketCount(t);
+                Label(new Rect(r.x, r.yMax - 22, r.width, 18), count > 1 ? $"{TierNames[t]}×{count}" : TierNames[t], 12, tone, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Fill(new Rect(r.xMax - 13, r.y + 5, 8, 8), Gold, 4);
+                if (Hit(r)) { ticketTier = open ? -1 : t; dock = Dock.None; }
             }
+            if (ticketTier >= 0) DrawTicketPanel(ticketTier);
+        }
+
+        // 표(티켓) 모양: 등급 색 몸통, 양옆 가운데 반원 홈, 가운데 ✦
+        void TicketGlyph(Rect r, Color tone)
+        {
+            Fill(r, Color.Lerp(tone, Color.black, .15f), 5);
+            Outline(r, Color.Lerp(tone, Color.white, .45f), 1.2f, 5);
+            float notch = r.height * .32f;
+            Fill(new Rect(r.x - notch, r.center.y - notch, notch * 2, notch * 2), Ink, notch);
+            Fill(new Rect(r.xMax - notch, r.center.y - notch, notch * 2, notch * 2), Ink, notch);
+            // 절취선
+            for (int k = 0; k < 4; k++) Block(new Rect(r.x + r.width * .72f, r.y + 3 + k * (r.height - 4) / 4, 1.2f, (r.height - 4) / 8), new Color(1, 1, 1, .55f));
+            Label(new Rect(r.x, r.y, r.width * .72f, r.height), "✦", 16, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+        }
+
+        void DrawTicketPanel(int tier)
+        {
+            int count = run.TicketCount(tier);
+            Color tone = BasicTierColors[tier];
             var r = TicketPanel;
             Fill(r, new Color(.07f, .09f, .13f, .96f), 12);
-            Outline(r, Gold, 1.5f, 12);
-            Label(new Rect(r.x + 14, r.y + 6, r.width - 120, 26), $"{TierNames[tier]} 선택 소환권" + (count > 1 ? $" · {count}장" : ""), 16, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            var later = new Rect(r.xMax - 96, r.y + 4, 88, 40);
-            Fill(later, CellFill(Hover(later)), 8);
-            Label(later, "나중에", 13, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            if (Hit(later)) { ticketOpen = false; return; }
-            // 12마리를 6×2로: 그림 + 이름(진영 마리 수를 넘으면 이름이 빨강)
+            Outline(r, tone, 2, 12);
+            TicketGlyph(new Rect(r.x + 14, r.y + 10, 40, 22), tone);
+            Label(new Rect(r.x + 62, r.y + 6, r.width - 170, 30), $"{TierNames[tier]} 소환권 · {count}장", 16, tone, TextAnchor.MiddleLeft, FontStyle.Bold);
+            var close = new Rect(r.xMax - 52, r.y + 4, 44, 40);
+            Fill(close, CellFill(Hover(close)), 8);
+            Label(close, "✕", 16, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (Hit(close)) { ticketTier = -1; return; }
+            // 12마리를 6×2로: 그 등급 그림 + 이름(진영 마리 수를 넘으면 이름이 빨강)
             const float cell = 62, gap = 4;
             float x0 = r.x + (r.width - (6 * cell + 5 * gap)) / 2, y0 = r.y + 48;
             for (int s = 0; s < 12; s++)
             {
                 var box = new Rect(x0 + s % 6 * (cell + gap), y0 + s / 6 * (cell + 18 + gap), cell, cell + 16);
                 bool over = Hover(box), full = run.LaneCount(s % 2) >= run.LaneLimit(data);
-                Color tone = Tones[BranchElements[s]];
-                Fill(box, over ? new Color(tone.r, tone.g, tone.b, .35f) : new Color(1, 1, 1, .06f), 8);
-                Outline(box, over ? tone : new Color(1, 1, 1, .14f), over ? 1.5f : 1, 8);
+                Color element = Tones[BranchElements[s]];
+                Fill(box, over ? new Color(element.r, element.g, element.b, .35f) : new Color(1, 1, 1, .06f), 8);
+                Outline(box, over ? element : new Color(1, 1, 1, .14f), over ? 1.5f : 1, 8);
                 var art = new Rect(box.x + 4, box.y + 2, cell - 8, cell - 8);
                 if (!DrawArt(art, ArtPath(s, tier), Color.white)) Label(art, Name(s).Substring(0, 1), 18, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
                 Label(new Rect(box.x, box.yMax - 18, box.width, 16), Name(s), 11, full ? Warn : Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-                if (Hit(box) && run.UseTicket(s, data, Draw))
+                int firstId = run.nextId;
+                if (Hit(box) && run.UseTicket(s, data, Draw, tier))
                 {
+                    // 소환 버튼과 같은 소환 연출
+                    float now = Time.unscaledTime;
+                    foreach (var b in run.beasts) if (b.id >= firstId) summonFx[b.id] = now;
                     Save();
                     Notify($"{Name(s)} {TierNames[tier]} 소환" + (full ? " · 진영 마리 수 초과" : ""), full);
+                    if (run.TicketCount(tier) == 0) ticketTier = -1;
+                    return;
                 }
             }
         }

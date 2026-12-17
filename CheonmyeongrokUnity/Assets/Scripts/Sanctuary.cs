@@ -631,7 +631,7 @@ namespace Cheonmyeongrok
             if (practicing && run.Editable && PracticeRect.Contains(screen)) return true;
             foreach (var r in TopRects) if (r.Contains(screen)) return true;
             if (DockButton(Dock.Upgrade).Contains(screen) || DockButton(Dock.Bounty).Contains(screen)) return true;
-            if (TicketShown && (ticketOpen ? TicketPanel : TicketBadge).Contains(screen)) return true;
+            if (OverTickets(screen)) return true;
             return dock != Dock.None && DockPanel(dock).Contains(screen);
         }
 

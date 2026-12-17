@@ -1631,12 +1631,21 @@ namespace Cheonmyeongrok
             return true;
         }
 
-        // 선택 소환권을 쓴다: 첫 권의 등급으로 고른 십이지 한 마리를 소환한다(진영 마리 수를 넘으면 합성으로 줄여야 싸울 수 있다).
-        public bool UseTicket(int species, DefenseData data, Func<int, int> draw)
+        // 선택 소환권을 쓴다: 그 등급(tier, -1이면 첫 권) 권 한 장으로 고른 십이지 한 마리를 소환한다(진영 마리 수를 넘으면 합성으로 줄여야 싸울 수 있다).
+        public int TicketCount(int tier)
+        {
+            int count = 0;
+            if (tickets != null) foreach (int t in tickets) if (t == tier) count++;
+            return count;
+        }
+
+        public bool UseTicket(int species, DefenseData data, Func<int, int> draw, int tier = -1)
         {
             if (!Editable || FortunePending || tickets == null || tickets.Count == 0 || species < 0 || species >= 12) return false;
-            int tier = Math.Max(0, Math.Min(3, tickets[0]));
-            tickets.RemoveAt(0);
+            int index = tier < 0 ? 0 : tickets.IndexOf(tier);
+            if (index < 0) return false;
+            tier = Math.Max(0, Math.Min(3, tickets[index]));
+            tickets.RemoveAt(index);
             var beast = new Beast { id = nextId++, species = species, tier = tier, lane = species % 2, level = GrowthOf(species, data).stageStart[tier] };
             Place(beast, data, draw);
             beasts.Add(beast);
