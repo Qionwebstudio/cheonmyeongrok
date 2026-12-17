@@ -106,7 +106,7 @@ namespace Cheonmyeongrok
         // 이어지는 업적(2026-12-17 사용자 결정): path는 묶음 이름(spirit 영수 · divine 신수, 업적 창에서 함께 보임), after는 바로 앞 단계 id
         // (앞 단계를 달성해야 이어서 달성). 길을 나눠 막지는 않는다: 둘 다 해내면 둘 다 깬다.
         // kind는 DefenseRun.AchievementProgress 참고(비어 있으면 own). exact면 그 등급만 센다. tiers·counts가 있으면 members마다 등급·마리 수를 따로 둔다(예: 용두사미 = 용 왕 1 · 뱀 새끼 2).
-        [Serializable] public sealed class Achievement { public string id, name, goal, kind, path, after; public int[] members, tiers, counts; public int tier, count, gold, essence, missions, ticket; public bool exact; }
+        [Serializable] public sealed class Achievement { public string id, name, goal, kind, path, after; public int[] members, tiers, counts; public int tier, count, gold, essence, missions, ticket, ticketCount; public bool exact; }
         // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
         // 놓쳤을 때 잃는 라이프 penalty(마지막 보스는 놓치면 바로 실패). 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
         // unlock[k-1]: 보스 k를 열려면 달성해야 하는 업적 수(2026-12-17 사용자 결정, 어떤 업적이든 개수로 센다).
@@ -750,7 +750,8 @@ namespace Cheonmyeongrok
             rewarded.Add(a.id);
             gold += a.gold;
             essence += a.essence;
-            if (a.ticket > 0) (tickets ??= new List<int>()).Add(a.ticket - 1);
+            // 선택 소환권 ticketCount장(없으면 1장)
+            if (a.ticket > 0) for (int k = 0; k < Math.Max(1, a.ticketCount); k++) (tickets ??= new List<int>()).Add(a.ticket - 1);
             freshAchievements ??= new List<DefenseData.Achievement>();
             freshAchievements.Add(a);
         }

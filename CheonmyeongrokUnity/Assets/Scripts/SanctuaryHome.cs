@@ -1337,7 +1337,7 @@ namespace Cheonmyeongrok
             Label(new Rect(chip.x + 26, chip.y, chip.width - 30, chip.height), a.gold.ToString(), 14, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
             if (a.essence > 0) IconAmount(new Rect(chip.x, chip.yMax + 1, chip.width, 17), 3, a.essence.ToString(), 13, Paper);
             // 선택 소환권 보상(명성 업적 등)
-            if (a.ticket > 0) Label(new Rect(chip.x - 6, chip.yMax + 18, chip.width + 12, 14), $"+{TierNames[a.ticket - 1]} 소환권", 10, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (a.ticket > 0) Label(new Rect(chip.x - 6, chip.yMax + 18, chip.width + 12, 14), $"+{TierNames[a.ticket - 1]} 소환권" + (a.ticketCount > 1 ? $" {a.ticketCount}" : ""), 10, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             var take = new Rect(r.xMax - 84, r.y + 46, 76, 42);
             if (done) Label(take, "✔ 완료", 14, new Color(.6f, .88f, .6f), TextAnchor.MiddleCenter, FontStyle.Bold);
             else Label(take, waiting ? "잠김" : "진행 중", 12, Muted, TextAnchor.MiddleCenter);
@@ -1445,7 +1445,7 @@ namespace Cheonmyeongrok
                 Label(new Rect(rx + 9, r.y + 41, 40, 18), $"+{toastNow.essence}", 13, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
                 rx += 46;
             }
-            if (toastNow.ticket > 0) Label(new Rect(rx - 6, r.y + 41, r.xMax - rx, 18), $"{TierNames[toastNow.ticket - 1]}권", 12, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            if (toastNow.ticket > 0) Label(new Rect(rx - 6, r.y + 41, r.xMax - rx, 18), $"{TierNames[toastNow.ticket - 1]}권" + (toastNow.ticketCount > 1 ? $" ×{toastNow.ticketCount}" : ""), 12, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
             GUI.color = keep;
         }
 
