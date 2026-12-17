@@ -1343,7 +1343,7 @@ namespace Cheonmyeongrok
         //    명성 업적은 업적 칸에서 빼고 트로피 오른쪽 '명성' 버튼의 칸으로 따로 보여 준다. ──
         bool showAchievements, showFame;
         const int AchievementColumns = 6;
-        const float AchievementCardWidth = 132, AchievementCardHeight = 134, AchievementGap = 8, AchievementHead = 38, AchievementMaxHeight = 460;   // 2026-12-17 사용자 요청: 150 → 132로 조금 줄임
+        const float AchievementCardWidth = 106, AchievementCardHeight = 108, AchievementGap = 6, AchievementHead = 32, AchievementMaxHeight = 368;   // 2026-12-17 사용자 요청: 150 → 132 → 106(80%)
         float achievementScroll, achievementDragY, achievementDragFrom;
         bool achievementDragging, achievementMoved;
         static readonly Color EssenceTone = new Color32(196, 150, 255, 255), DoneTone = new Color32(140, 224, 140, 255);
@@ -1408,10 +1408,10 @@ namespace Cheonmyeongrok
             var panel = AchievementsPanel(area);
             Fill(panel, new Color(.05f, .07f, .10f, .96f), 10);
             Outline(panel, new Color(.92f, .79f, .51f, .45f), 1.5f, 10);
-            Trophy(new Vector2(panel.x + 24, panel.y + 21), Gold);
-            Label(new Rect(panel.x + 42, panel.y + 5, 200, 30), $"업적  <color=#9AA0A6>{done}/{list.Length}</color>", 17, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            GoldIcon(new Vector2(panel.xMax - 90, panel.y + 20), 8);
-            Label(new Rect(panel.xMax - 78, panel.y + 5, 64, 30), run.gold.ToString(), 16, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Trophy(new Vector2(panel.x + 22, panel.y + 17), Gold);
+            Label(new Rect(panel.x + 40, panel.y + 3, 200, 26), $"업적  <color=#9AA0A6>{done}/{list.Length}</color>", 15, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            GoldIcon(new Vector2(panel.xMax - 84, panel.y + 17), 7);
+            Label(new Rect(panel.xMax - 73, panel.y + 3, 60, 26), run.gold.ToString(), 14, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             // 목록: 휠이나 위아래 끌기(터치 포함)로 넘긴다. 짧게 누르면 '받기' 버튼이 눌린다(끌면 버튼은 눌리지 않음).
             var view = new Rect(panel.x + 4, panel.y + AchievementHead, panel.width - 8, panel.height - AchievementHead - 4);
@@ -1481,7 +1481,7 @@ namespace Cheonmyeongrok
                 bool twoRows = n > 4;
                 int perRow = twoRows ? (n + 1) / 2 : n;
                 float gap = twoRows ? 2 : 4;
-                float slot = Mathf.Min(twoRows ? 18 : 34, (inner - (perRow - 1) * gap) / perRow);
+                float slot = Mathf.Min(twoRows ? 14 : 27, (inner - (perRow - 1) * gap) / perRow);
                 float rowWidth = perRow * slot + (perRow - 1) * gap;
                 for (int k = 0; k < n; k++)
                 {
@@ -1490,42 +1490,42 @@ namespace Cheonmyeongrok
                     bool enough = done || have >= need;
                     Color tone = Tones[s < 12 ? BranchElements[s] : data.ElementOf(s)];
                     int row = twoRows ? k / perRow : 0, col = twoRows ? k % perRow : k;
-                    var box = new Rect(r.center.x - rowWidth / 2 + col * (slot + gap), r.y + 7 + row * (slot + 3), slot, slot);
+                    var box = new Rect(r.center.x - rowWidth / 2 + col * (slot + gap), r.y + 6 + row * (slot + 2), slot, slot);
                     Fill(box, enough ? new Color(tone.r, tone.g, tone.b, .38f) : new Color(0, 0, 0, .35f), 6);
                     Outline(box, enough ? tone : new Color(1, 1, 1, .16f), enough ? 1.5f : 1, 6);
                     int tier = Mathf.Clamp(a.tiers != null && k < a.tiers.Length ? a.tiers[k] : a.tier, 0, 3);
                     if (!DrawArt(Grow(box, -2), ArtPath(s, tier), enough ? Color.white : new Color(.5f, .5f, .53f, .85f)))
                         Label(box, Name(s).Substring(0, 1), 12, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
                     // 종마다 모은 수(한 줄일 때만, 두 줄이면 아래 진행 막대로)
-                    if (!twoRows) Label(new Rect(box.x - 4, box.yMax, slot + 8, 13), $"{Mathf.Min(have, need)}/{need}", 10, enough ? Gold : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    if (!twoRows) Label(new Rect(box.x - 4, box.yMax, slot + 8, 11), $"{Mathf.Min(have, need)}/{need}", 9, enough ? Gold : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
             }
-            else AchievementIcon(new Rect(r.center.x - 19, r.y + 7, 38, 38), a, done);
+            else AchievementIcon(new Rect(r.center.x - 15, r.y + 6, 30, 30), a, done);
 
             // 완료 ✔ / 잠김
-            if (done) Label(new Rect(r.xMax - 24, r.y + 3, 20, 18), "✔", 14, DoneTone, TextAnchor.MiddleCenter, FontStyle.Bold);
-            else if (waiting) Label(new Rect(r.x + 5, r.y + 3, 40, 16), "잠김", 10, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            if (done) Label(new Rect(r.xMax - 19, r.y + 2, 16, 15), "✔", 12, DoneTone, TextAnchor.MiddleCenter, FontStyle.Bold);
+            else if (waiting) Label(new Rect(r.x + 4, r.y + 2, 34, 14), "잠김", 9, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             // 이름 · 조건(두 줄까지)
-            var nameRect = new Rect(r.x + 6, r.y + 56, inner, 18);
-            Label(nameRect, a.name, FitSize(a.name, 13, inner, FontStyle.Bold), done ? DoneTone : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var nameRect = new Rect(r.x + 4, r.y + 45, r.width - 8, 15);
+            Label(nameRect, a.name, FitSize(a.name, 11, r.width - 8, FontStyle.Bold), done ? DoneTone : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             string condition = waiting ? $"{a.goal}\n앞 단계 먼저" : a.goal;
-            Label(new Rect(r.x + 5, r.y + 74, inner + 2, 28), condition, 10, done || waiting ? Muted : Cream, TextAnchor.UpperCenter, FontStyle.Normal, true);
+            Label(new Rect(r.x + 3, r.y + 60, r.width - 6, 24), condition, 9, done || waiting ? Muted : Cream, TextAnchor.UpperCenter, FontStyle.Normal, true);
 
             // 진행 막대(동물 한 줄 조건은 초상화 아래 숫자로 보이므로 생략)
             bool showBar = !members || a.members.Length > 4;
             if (showBar)
             {
-                var bar = new Rect(r.x + 8, r.y + 104, inner - 40, 5);
+                var bar = new Rect(r.x + 7, r.y + 85, r.width - 14 - 32, 4);
                 Fill(bar, new Color(1, 1, 1, .10f), 2.5f);
                 Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(goal > 0 ? (float)now / goal : 0), bar.height), done ? DoneTone : Gold, 2.5f);
-                Label(new Rect(bar.xMax + 2, r.y + 99, 36, 14), $"{Mathf.Min(now, goal)}/{goal}", 10, done ? DoneTone : Cream, TextAnchor.MiddleRight, FontStyle.Bold);
+                Label(new Rect(bar.xMax + 1, r.y + 80, 32, 13), $"{Mathf.Min(now, goal)}/{goal}", 9, done ? DoneTone : Cream, TextAnchor.MiddleRight, FontStyle.Bold);
             }
 
             // 보상 줄: 금전(금색) · 정수(보라) · 소환권(하늘색)
-            var reward = new Rect(r.x + 4, r.yMax - 23, r.width - 8, 20);
-            Fill(reward, new Color(.96f, .84f, .43f, done ? .05f : .10f), 7);
-            RewardLine(reward, a.gold, a.essence, a.ticket, a.ticketCount, 11, done ? .55f : 1);
+            var reward = new Rect(r.x + 3, r.yMax - 19, r.width - 6, 16);
+            Fill(reward, new Color(.96f, .84f, .43f, done ? .05f : .10f), 6);
+            RewardLine(reward, a.gold, a.essence, a.ticket, a.ticketCount, 10, done ? .55f : 1);
         }
 
         // 보상을 색으로 한 줄에 가운데 정렬: 엽전 +금전 · 보석 +정수 · 등급 소환권
@@ -1562,45 +1562,88 @@ namespace Cheonmyeongrok
             GUI.color = keep;
         }
 
-        // ── 명성(2026-12-17 사용자 요청): 업적 칸이 아니라 트로피 오른쪽 '名' 버튼의 칸. 다섯 단계를 가로로 늘어놓는다.
+        // ── 명성(2026-12-17 사용자 요청): 업적 칸이 아니라 트로피 오른쪽 '名' 버튼의 칸.
+        //    위에 나의 현재 명성(이룬 가장 높은 단계, 없으면 무명), 아래에 단계 카드 한 장을 ◀ ▶로 넘겨 본다(열면 다음 목표 단계).
         //    단계마다 업적 수·임무(현상금 보스 처치) 수 두 막대와 색 보상. ──
-        const float FameCardWidth = 176, FameCardHeight = 168;
+        const float FameCardWidth = 236, FameCardHeight = 168, FameArrow = 44, FameNow = 46;
+        int famePage;
 
         Rect FamePanel(Rect area)
         {
             SplitAchievements();
-            int n = Mathf.Max(1, fameAchievements.Length);
-            return new Rect(area.x + 10, area.y + 56, n * (FameCardWidth + AchievementGap) + AchievementGap, AchievementHead + FameCardHeight + AchievementGap);
+            float w = AchievementGap * 4 + FameArrow * 2 + FameCardWidth;
+            return new Rect(area.x + 10, area.y + 56, w, AchievementHead + FameNow + AchievementGap + FameCardHeight + 26);
         }
 
         void DrawFame(Rect area)
         {
             if (fameAchievements == null || fameAchievements.Length == 0) return;
+            int n = fameAchievements.Length;
             var button = FameButton(area);
             bool over = Hover(button);
-            int done = 0;
-            foreach (var a in fameAchievements)
-                if (run.achieved != null && run.achieved.Contains(a.id)) done++;
+            // 이룬 단계 수와 가장 높은 단계(현재 명성)
+            int done = 0, highest = -1;
+            for (int k = 0; k < n; k++)
+                if (run.achieved != null && run.achieved.Contains(fameAchievements[k].id)) { done++; highest = k; }
             Fill(button, over || showFame ? new Color32(44, 58, 70, 240) : new Color32(16, 20, 28, 235), 8);
             Outline(button, showFame ? Gold : new Color(.92f, .79f, .51f, .35f), 1.5f, 8);
             Label(new Rect(button.x, button.y + 1, button.width, button.height - 10), "名", 20, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            // 단계 표시: 버튼 아래쪽 작은 점 다섯 개(이룬 단계는 금색)
-            for (int k = 0; k < fameAchievements.Length; k++)
-                Fill(new Rect(button.center.x - fameAchievements.Length * 3.5f + k * 7 + 1, button.yMax - 8, 5, 5), k < done ? Gold : new Color(1, 1, 1, .18f), 2.5f);
+            // 단계 표시: 버튼 아래쪽 작은 점(이룬 단계는 금색)
+            for (int k = 0; k < n; k++)
+                Fill(new Rect(button.center.x - n * 3.5f + k * 7 + 1, button.yMax - 8, 5, 5), k < done ? Gold : new Color(1, 1, 1, .18f), 2.5f);
             if (Hit(button))
             {
                 showFame = !showFame;
-                if (showFame) showAchievements = showCombos = false;
+                if (showFame) { showAchievements = showCombos = false; famePage = Mathf.Min(highest + 1, n - 1); }
             }
             if (!showFame) return;
 
             var panel = FamePanel(area);
             Fill(panel, new Color(.05f, .07f, .10f, .96f), 10);
             Outline(panel, new Color(.92f, .79f, .51f, .45f), 1.5f, 10);
-            Label(new Rect(panel.x + 14, panel.y + 5, 260, 30), $"명성  <color=#9AA0A6>{done}/{fameAchievements.Length}</color>", 17, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(panel.xMax - 300, panel.y + 5, 286, 30), $"업적 <color=#F3E8CE>{run.AchievedPlain(data)}</color> · 임무 <color=#F3E8CE>{run.bountyTotal}</color>", 13, Muted, TextAnchor.MiddleRight, FontStyle.Bold);
-            for (int k = 0; k < fameAchievements.Length; k++)
-                FameCard(new Rect(panel.x + AchievementGap + k * (FameCardWidth + AchievementGap), panel.y + AchievementHead, FameCardWidth, FameCardHeight), fameAchievements[k], k, k == done);
+            Label(new Rect(panel.x + 14, panel.y + 5, 160, 30), $"명성  <color=#9AA0A6>{done}/{n}</color>", 17, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(panel.xMax - 200, panel.y + 5, 186, 30), $"업적 <color=#F3E8CE>{run.AchievedPlain(data)}</color> · 임무 <color=#F3E8CE>{run.bountyTotal}</color>", 13, Muted, TextAnchor.MiddleRight, FontStyle.Bold);
+
+            // 나의 현재 명성: 단계 원 + 이름(없으면 무명)
+            var now = new Rect(panel.x + AchievementGap, panel.y + AchievementHead, panel.width - AchievementGap * 2, FameNow);
+            Fill(now, new Color(.96f, .84f, .43f, highest >= 0 ? .12f : .05f), 10);
+            Outline(now, new Color(.92f, .79f, .51f, highest >= 0 ? .7f : .25f), 1.2f, 10);
+            Label(new Rect(now.x + 12, now.y, 70, now.height), "현재 명성", 12, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            var medal = new Rect(now.x + 84, now.center.y - 15, 30, 30);
+            Fill(medal, highest >= 0 ? Gold : new Color(1, 1, 1, .08f), 15);
+            Label(medal, highest >= 0 ? (highest + 1).ToString() : "–", 16, highest >= 0 ? Ink : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            string title = highest >= 0 ? fameAchievements[highest].name : "무명";
+            float tw = now.xMax - 10 - (medal.xMax + 10);
+            Label(new Rect(medal.xMax + 10, now.y, tw, now.height), title, FitSize(title, 19, tw, FontStyle.Bold), highest >= 0 ? Gold : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+
+            // 단계 카드 한 장 + 좌우 화살표
+            famePage = Mathf.Clamp(famePage, 0, n - 1);
+            float cardY = now.yMax + AchievementGap;
+            var left = new Rect(panel.x + AchievementGap, cardY + (FameCardHeight - 60) / 2, FameArrow, 60);
+            var right = new Rect(panel.xMax - AchievementGap - FameArrow, left.y, FameArrow, 60);
+            if (FameArrowButton(left, "◀", famePage > 0)) famePage--;
+            if (FameArrowButton(right, "▶", famePage < n - 1)) famePage++;
+            FameCard(new Rect(left.xMax + AchievementGap, cardY, FameCardWidth, FameCardHeight), fameAchievements[famePage], famePage, famePage == highest + 1);
+            // 쪽 표시: 아래 점(지금 보는 단계는 크게, 이룬 단계는 금색)
+            for (int k = 0; k < n; k++)
+            {
+                float size = k == famePage ? 9 : 6;
+                float cx = panel.center.x + (k - (n - 1) / 2f) * 16;
+                Fill(new Rect(cx - size / 2, cardY + FameCardHeight + 9 - size / 2, size, size), k <= highest ? Gold : new Color(1, 1, 1, k == famePage ? .6f : .2f), size / 2);
+            }
+        }
+
+        bool FameArrowButton(Rect r, string glyph, bool enabled)
+        {
+            bool on = GUI.enabled;
+            GUI.enabled = on && enabled;
+            bool over = Hover(r);
+            Fill(r, over ? new Color(.12f, .17f, .24f, .96f) : new Color(1, 1, 1, enabled ? .06f : .02f), 10);
+            Outline(r, new Color(.92f, .79f, .51f, enabled ? (over ? .9f : .45f) : .12f), 1.5f, 10);
+            Label(r, glyph, 18, enabled ? Gold : new Color(1, 1, 1, .2f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            bool hit = Hit(r);
+            GUI.enabled = on;
+            return hit;
         }
 
         void FameCard(Rect r, DefenseData.Achievement a, int step, bool next)
