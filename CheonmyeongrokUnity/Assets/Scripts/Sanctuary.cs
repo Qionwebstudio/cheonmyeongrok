@@ -114,7 +114,9 @@ namespace Cheonmyeongrok
         {
             Save();
             practicing = !practicing;
+            int keepMap = run.map;
             run = LoadRun(practicing ? PracticeKey : SaveKey);
+            if (run.map < 0) run.map = keepMap;   // 맵이 없던 판이면 지금 맵을 이어 쓴다
             selected = dragging = pendingTarget = pendingFodder = -1;
             paused = false; elapsed = 0; notice = ""; confirmReset = false; codex = false;
             Save();
@@ -175,7 +177,15 @@ namespace Cheonmyeongrok
             GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - Width * scale) / 2 + shake.x, (Screen.height - Height * scale) / 2 + shake.y),
                 Quaternion.identity, new Vector3(scale, scale, 1));
             // 시작 화면(생년월일·내 명식·홈)
-            if (view != View.Game || run == null) { DrawFront(); return; }
+            // 장면 전환(페이드) 중에는 누르기를 막고, 화면이 다 어두워진 순간에 다음 장면으로 바꾼다.
+            FadeInput();
+            if (view != View.Game || run == null) DrawFront();
+            else DrawGame();
+            DrawFade();
+        }
+
+        void DrawGame()
+        {
             // 대운을 고르는 동안에는 대운 화면만 입력을 받는다(다른 버튼보다 먼저 이벤트를 가져간다).
             if (run.FortunePending) FortuneInput();
             else fortuneAt = -1;
@@ -946,8 +956,9 @@ namespace Cheonmyeongrok
             lastBoss = boss;
             float fx = bossFxStart < 0 ? -1 : Time.unscaledTime - bossFxStart;
             split = SplitAmount(fx);
-            // 전장 배경: 이번 라운드 동물의 오행 전장(2026-12-17 Codex 오행 평지 시안). 없으면 수정 동굴 → 예전 배경. 등장 연출 중에는 위아래 반쪽이 벌어진다.
-            string background = run.wave >= 1 ? FieldBackgrounds[DefenseRun.BranchElements[run.HordeAnimal()]] : null;
+            // 전장 배경: 판을 시작할 때 고른 맵(맵 이전 저장이면 라운드 동물의 오행 전장). 없으면 수정 동굴 → 예전 배경. 등장 연출 중에는 위아래 반쪽이 벌어진다.
+            string background = run.map >= 0 && run.map < FieldBackgrounds.Length ? FieldBackgrounds[run.map]
+                : run.wave >= 1 ? FieldBackgrounds[DefenseRun.BranchElements[run.HordeAnimal()]] : null;
             if (background == null || Load(background) == null)
                 background = Load("backgrounds/crystal-cave") != null ? "backgrounds/crystal-cave" : "battlefield";
             if (split <= 0) Paint(r, background, ScaleMode.ScaleAndCrop);
@@ -2913,7 +2924,8 @@ namespace Cheonmyeongrok
             {
                 // 저장을 지우고 다시 읽으면 새 판(원정이면 띠 동물 새끼 선물까지)
                 PlayerPrefs.DeleteKey(practicing ? PracticeKey : SaveKey);
-                run = LoadRun(practicing ? PracticeKey : SaveKey); paused = false; selected = dragging = -1; elapsed = 0; confirmReset = false; notice = ""; Save();
+                int keepMap = run.map;   // 새로 시작해도 같은 맵
+                run = LoadRun(practicing ? PracticeKey : SaveKey); run.map = keepMap; paused = false; selected = dragging = -1; elapsed = 0; confirmReset = false; notice = ""; Save();
             }
         }
 

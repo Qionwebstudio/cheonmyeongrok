@@ -192,6 +192,8 @@ namespace Cheonmyeongrok
         // 선택 소환권: 받은 권마다 소환할 등급(1 성체 · 2 왕). 정비 때 십이지 중 하나를 골라 쓴다.
         public List<int> tickets = new List<int>();
         public List<string> achieved = new List<string>(), rewarded = new List<string>();
+        // 맵(2026-12-17 사용자 요청): 판을 시작할 때 고른 전장(0–4, 목화토금수 순 배경). 그 판은 끝까지 그 맵. -1은 맵 이전 저장(라운드 동물 오행 배경).
+        public int map = -1;
         public List<string> log = new List<string>();
         public List<Beast> beasts = new List<Beast>();
         public List<Ally> allies = new List<Ally>();

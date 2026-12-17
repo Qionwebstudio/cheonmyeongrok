@@ -10,7 +10,7 @@ namespace Cheonmyeongrok
     // 규칙(명식 계산·띠 선물)은 Saju·DefenseRun에 있고, 여기서는 그리고 호출만 한다.
     public sealed partial class Sanctuary
     {
-        enum View { Birth, Reading, Home, Game }
+        enum View { Birth, Reading, Home, Maps, Game }
         View view;
         // 생년월일 입력에서 '취소'로 돌아갈 화면(홈의 '명식 바꾸기'로 왔으면 홈, 풀이의 '다시 입력'이면 풀이)
         View birthBack = View.Reading;
@@ -57,11 +57,13 @@ namespace Cheonmyeongrok
         }
 
         // 판에 들어간다. fresh면 그 저장을 지우고 새 판(원정이면 띠 동물 새끼 선물, LoadRun 참고).
-        void EnterGame(bool practice, bool fresh)
+        // map: 맵 선택 화면에서 고른 맵(0–4). -1이면 저장된 판의 맵 그대로(이어하기).
+        void EnterGame(bool practice, bool fresh, int map = -1)
         {
             practicing = practice;
             if (fresh) PlayerPrefs.DeleteKey(practice ? PracticeKey : SaveKey);
             run = LoadRun(practice ? PracticeKey : SaveKey);
+            if (map >= 0) run.map = map;
             selected = dragging = pendingTarget = pendingFodder = -1;
             paused = confirmQuit = confirmReset = codex = false;
             elapsed = 0; notice = ""; speed = 1;
@@ -74,6 +76,7 @@ namespace Cheonmyeongrok
             FrontBackground();
             if (view == View.Birth) DrawBirth();
             else if (view == View.Reading) DrawReading();
+            else if (view == View.Maps) DrawMaps();
             else DrawHome();
         }
 
@@ -903,14 +906,14 @@ namespace Cheonmyeongrok
             if (continueWave > 0)
             {
                 var r = new Rect(cx - bw / 2, y, bw, bh);
-                if (GoldButton(r, "이어하기", 26)) { EnterGame(false, false); return; }
+                if (GoldButton(r, "이어하기", 26)) { FadeTo(() => EnterGame(false, false)); return; }
                 Label(new Rect(r.xMax - 92, r.y, 76, bh), $"⚔ {continueWave}", 18, new Color32(90, 66, 34, 255), TextAnchor.MiddleRight, FontStyle.Bold);
                 y += bh + 18;
-                if (DarkButton(new Rect(cx - bw / 2, y, bw, bh), "새 원정", 24)) confirmNewRun = true;
+                if (DarkButton(new Rect(cx - bw / 2, y, bw, bh), "게임 시작", 24)) confirmNewRun = true;
             }
-            else if (GoldButton(new Rect(cx - bw / 2, y, bw, bh), "새 원정", 26)) { EnterGame(false, true); return; }
+            else if (GoldButton(new Rect(cx - bw / 2, y, bw, bh), "게임 시작", 26)) { OpenMaps(false); return; }
             y += bh + 18;
-            if (DarkButton(new Rect(cx - bw / 2, y, bw, bh), "연습", 24)) { EnterGame(true, false); return; }
+            if (DarkButton(new Rect(cx - bw / 2, y, bw, bh), "연습", 24)) { OpenMaps(true); return; }
 
             // 내 명식 카드(왼쪽 위): 띠 새끼 + 한 줄 정의. 누르면 풀이 화면.
             if (profile != null)
@@ -955,9 +958,97 @@ namespace Cheonmyeongrok
             var r = new Rect(Width / 2 - 210, Height / 2 - 120, 420, 240);
             FrontPanel(r);
             Label(new Rect(r.x, r.y + 26, r.width, 40), "새 원정", 28, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(r.x, r.y + 72, r.width, 28), $"진행 중 원정(⚔ {continueWave}) 삭제", 17, Cream, TextAnchor.MiddleCenter);
+            Label(new Rect(r.x, r.y + 72, r.width, 28), $"진행 중 원정(⚔ {continueWave}) 삭제 · 맵 선택", 17, Cream, TextAnchor.MiddleCenter);
             if (DarkButton(new Rect(r.x + 30, r.yMax - 92, 170, 60), "취소")) confirmNewRun = false;
-            if (GoldButton(new Rect(r.xMax - 200, r.yMax - 92, 170, 60), "시작")) { confirmNewRun = false; EnterGame(false, true); }
+            if (GoldButton(new Rect(r.xMax - 200, r.yMax - 92, 170, 60), "시작")) { confirmNewRun = false; OpenMaps(false); }
+        }
+
+        // ── 맵 선택(2026-12-17 사용자 요청): 홈 '게임 시작'·'연습' → 페이드 → 맵 5개 격자 → 고르면 페이드 → 그 맵으로 판 시작.
+        //    일시정지 '나가기'도 이 화면으로 온다. 판을 시작하면 끝까지 그 맵(DefenseRun.map).
+        //    순서는 FieldBackgrounds와 같다(목화토금수 그림). 이름은 오행이 드러나지 않게 풍경에서 따왔다. ──
+        static readonly string[] MapNames = { "이끼마루", "노을재", "선돌벌", "해무리언덕", "윤슬여울" };
+        bool mapPractice;   // 맵을 고르면 연습 판으로 들어가는지
+
+        void OpenMaps(bool practice) => FadeTo(() => OpenMapsNow(practice));
+
+        void OpenMapsNow(bool practice)
+        {
+            mapPractice = practice;
+            confirmNewRun = confirmQuit = false;
+            view = View.Maps;
+        }
+
+        void DrawMaps()
+        {
+            float t = Time.unscaledTime;
+            Label(new Rect(0, 34, Width, 50), "맵 선택", 34, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(0, 82, Width, 26), mapPractice ? "연습" : "원정", 16, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            // 뒤로(홈)
+            if (DarkButton(new Rect(24, 24, 120, 52), "← 홈", 18)) { FadeTo(() => EnterHome(false)); return; }
+
+            // 격자: 위 3칸 · 아래 2칸(가운데 맞춤), 칸은 전장 그림 16:9
+            const float w = 400, h = 225, gap = 26, top = 134;
+            for (int i = 0; i < MapNames.Length; i++)
+            {
+                int row = i < 3 ? 0 : 1, col = i < 3 ? i : i - 3, count = row == 0 ? 3 : MapNames.Length - 3;
+                float left = (Width - (count * w + (count - 1) * gap)) / 2;
+                var r = new Rect(left + col * (w + gap), top + row * (h + gap), w, h);
+                bool over = Hover(r) && !FadeBusy;
+                if (over) r = Grow(r, 6);
+                Fill(Grow(r, 3), new Color(0, 0, 0, .45f), 14);
+                if (!Paint(r, FieldBackgrounds[i], ScaleMode.ScaleAndCrop)) Fill(r, Tones[i], 12);
+                // 아래쪽 이름 띠(그림 위에 어둡게 깔고 금빛 이름)
+                var band = new Rect(r.x, r.yMax - 52, r.width, 52);
+                Block(band, new Color(.03f, .04f, .07f, over ? .78f : .66f));
+                Label(new Rect(band.x + 2, band.y + 2, band.width, band.height), MapNames[i], 26, new Color(0, 0, 0, .6f), TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(band, MapNames[i], 26, over ? new Color(1, .93f, .72f) : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+                float glow = .5f + .5f * Mathf.Sin(t * 4);
+                Outline(r, over ? new Color(Gold.r, Gold.g, Gold.b, .75f + .25f * glow) : new Color(.92f, .79f, .51f, .45f), over ? 3 : 1.5f, 12);
+                if (Hit(r))
+                {
+                    int map = i;
+                    bool practice = mapPractice;
+                    // 원정은 새 판(띠 동물 선물부터), 연습은 연습 판을 이어 쓰며 맵만 바꾼다.
+                    FadeTo(() => EnterGame(practice, !practice, map));
+                }
+            }
+        }
+
+        // ── 장면 전환: FadeTime 동안 검게 덮이고(페이드 아웃), 그 순간 장면을 바꾼 뒤 FadeTime 동안 걷힌다(페이드 인). ──
+        const float FadeTime = .35f;
+        float fadeAt = -10;
+        System.Action fadeAction;
+
+        bool FadeBusy => Time.unscaledTime - fadeAt < FadeTime * 2;
+
+        void FadeTo(System.Action action)
+        {
+            if (FadeBusy) return;
+            fadeAt = Time.unscaledTime;
+            fadeAction = action;
+        }
+
+        void FadeInput()
+        {
+            // 다 어두워지면 장면을 바꾼다.
+            if (fadeAction != null && Time.unscaledTime - fadeAt >= FadeTime)
+            {
+                var action = fadeAction;
+                fadeAction = null;
+                action();
+            }
+            // 전환 중 누르기는 먹는다(두 번 눌러 겹쳐 넘어가지 않게).
+            var e = Event.current;
+            if (FadeBusy && (e.type == EventType.MouseDown || e.type == EventType.MouseUp || e.type == EventType.MouseDrag)) e.Use();
+        }
+
+        void DrawFade()
+        {
+            float t = Time.unscaledTime - fadeAt;
+            if (t < 0 || t > FadeTime * 2 || Event.current.type != EventType.Repaint) return;
+            float alpha = t < FadeTime ? t / FadeTime : 1 - (t - FadeTime) / FadeTime;
+            alpha = Mathf.SmoothStep(0, 1, Mathf.Clamp01(alpha));
+            Block(new Rect(-Width, -Height, Width * 3, Height * 3), new Color(0, 0, 0, alpha));
         }
 
         // ── 일시정지: 오른쪽 위 ㅣㅣ 버튼 → 가운데 창(계속하기 · 나가기). 원정에서 나가면 포기(기록 삭제), 연습은 저장하고 나간다. ──
@@ -990,23 +1081,25 @@ namespace Cheonmyeongrok
             if (!confirmQuit)
             {
                 Label(new Rect(r.x, r.y + 44, r.width, 44), "일시정지", 30, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-                Label(new Rect(r.x, r.y + 86, r.width, 26), practicing ? "연습" : $"원정 · ⚔ {run.wave}", 16, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                string mapName = run.map >= 0 && run.map < MapNames.Length ? " · " + MapNames[run.map] : "";
+                Label(new Rect(r.x, r.y + 86, r.width, 26), (practicing ? "연습" : $"원정 · ⚔ {run.wave}") + mapName, 16, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 if (GoldButton(new Rect(r.x + 50, r.y + 132, r.width - 100, 66), "▶ 계속하기", 24)) paused = false;
                 if (DarkButton(new Rect(r.x + 50, r.y + 218, r.width - 100, 66), "나가기", 22))
                 {
-                    if (practicing) EnterHome(true);
+                    // 2026-12-17 사용자 요청: 나가면 맵 선택 화면으로(연습은 저장하고 나감)
+                    if (practicing) { Save(); FadeTo(() => { run = null; paused = false; OpenMapsNow(true); }); }
                     else confirmQuit = true;
                 }
             }
             else
             {
                 Label(new Rect(r.x, r.y + 50, r.width, 44), "원정 포기", 30, Warn, TextAnchor.MiddleCenter, FontStyle.Bold);
-                Label(new Rect(r.x, r.y + 96, r.width, 26), "기록 삭제 · 홈으로", 17, Cream, TextAnchor.MiddleCenter);
+                Label(new Rect(r.x, r.y + 96, r.width, 26), "기록 삭제 · 맵 선택", 17, Cream, TextAnchor.MiddleCenter);
                 if (DarkButton(new Rect(r.x + 30, r.y + 200, 170, 66), "포기", 22, Warn))
                 {
                     PlayerPrefs.DeleteKey(SaveKey);
                     PlayerPrefs.Save();
-                    EnterHome(false);
+                    FadeTo(() => { run = null; paused = confirmQuit = false; OpenMapsNow(false); });
                 }
                 else if (GoldButton(new Rect(r.xMax - 200, r.y + 200, 170, 66), "취소", 22)) confirmQuit = false;
             }
