@@ -93,8 +93,8 @@ namespace Cheonmyeongrok
         [Serializable] public sealed class EnemyTypes { public EnemyType wisp, imp, boar, warden, bounty; }
         [Serializable] public sealed class Quest { public string id, name; public int[] members; public bool elements; public int bonus, repair; }
         // 업적(2026-12-15 사용자 요청): members 동물을 종마다 tier 등급으로 count마리씩 동시에 가지면 달성, 업적 칸에서 받으면 금전 gold.
-        // kind는 DefenseRun.AchievementProgress 참고(비어 있으면 own). exact면 그 등급만 센다.
-        [Serializable] public sealed class Achievement { public string id, name, goal, kind; public int[] members; public int tier, count, gold; public bool exact; }
+        // kind는 DefenseRun.AchievementProgress 참고(비어 있으면 own). exact면 그 등급만 센다. tiers가 있으면 members마다 등급을 따로 둔다(예: 용두사미 = 용 왕 · 뱀 새끼).
+        [Serializable] public sealed class Achievement { public string id, name, goal, kind; public int[] members, tiers; public int tier, count, gold; public bool exact; }
         // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
         // 놓쳤을 때 성문 피해 penalty. 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
         // unlock[k-1]: 보스 k를 열려면 달성해야 하는 업적 수(2026-12-17 사용자 결정, 어떤 업적이든 개수로 센다).
@@ -134,7 +134,7 @@ namespace Cheonmyeongrok
         public Phase phase;
         public Bounty bounty;
         public int wave = 1, gate, essence, soul, rolls, buff, tickCount, spawned, defeated, leaks, nextId, bossTicks, difficulty = 1, nextBounty;
-        // 현상금 보스 1–7에 각각 다시 도전할 수 있는 라운드(nextBounty는 예전 저장 호환용)
+        // 현상금 보스 1–6에 각각 다시 도전할 수 있는 라운드(nextBounty는 예전 저장 호환용)
         public int[] bountyReady;
         // 현상금 보스 중복 도전(2026-12-01 사용자 결정): challenges[k-1] = 1이면 이번 라운드에 보스 k에 도전한다(여럿 가능).
         // bountyBosses는 이번 전투에 나올 보스 번호들, bountyKills는 이번 전투에서 잡은 수. challenge·difficulty는 예전 저장 호환용.
@@ -598,10 +598,21 @@ namespace Cheonmyeongrok
         //   divine: 신수(members가 있으면 그 종만) count마리 / gold: 금전 count / wave: 막은 라운드 count
         //   kills: 이번 원정 처치 count / bounty: 현상금 보스 처치 count / summon: 한 번에 tier 등급 이상 소환
         //   lanes: 양진·음진 모두 count마리 / level: 한 동물이 Lv count
+        //   start: 원정을 시작하면 바로 달성 / selfpunish: 자형(같은 등급 둘 이상)이 걸린 동물이 있다 / gate: 성문 체력이 count 이하로 떨어진 채 버틴다
         // 원정 누적 기록(업적용): 처치 수, 현상금 보스 처치 수, 소환한 가장 높은 등급 + 1(0이면 아직 없음)
         public int totalKills, bountyTotal, bestSummon;
 
-        bool Counts(DefenseData.Achievement a, Beast b) => a.exact ? b.tier == a.tier : b.tier >= a.tier;
+        static int TierFor(DefenseData.Achievement a, int species)
+        {
+            if (a.tiers != null && a.members != null)
+            {
+                int k = Array.IndexOf(a.members, species);
+                if (k >= 0 && k < a.tiers.Length) return a.tiers[k];
+            }
+            return a.tier;
+        }
+
+        bool Counts(DefenseData.Achievement a, Beast b) => a.exact ? b.tier == TierFor(a, b.species) : b.tier >= TierFor(a, b.species);
 
         public int AchievementHave(DefenseData.Achievement a, int species) => beasts.Count(b => b.species == species && Counts(a, b));
 
@@ -633,6 +644,9 @@ namespace Cheonmyeongrok
                 case "summon": goal = a.tier + 1; now = bestSummon; break;
                 case "lanes": now = Math.Min(LaneCount(0), LaneCount(1)); break;
                 case "level": now = beasts.Where(b => b.species < 12).Select(b => b.level).DefaultIfEmpty(0).Max(); break;
+                case "start": goal = 1; now = 1; break;
+                case "selfpunish": goal = 1; now = beasts.Any(b => SelfPunished(b, data)) ? 1 : 0; break;
+                case "gate": goal = 1; now = gate > 0 && gate <= count ? 1 : 0; break;
                 default:   // own
                     goal = a.members.Length * count;
                     now = a.members.Sum(s => Math.Min(count, AchievementHave(a, s)));
@@ -898,6 +912,8 @@ namespace Cheonmyeongrok
                 challenges = Enumerable.Range(0, bossCount).Select(k => challenges != null && k < challenges.Length ? challenges[k] : 0).ToArray();
             if (challenge && !challenges.Contains(1)) challenges[difficulty - 1] = 1;
             bountyBosses ??= new List<int>();
+            // 보스 수가 줄면(7 → 6, 2026-12-17) 없어진 보스 도전은 지운다.
+            bountyBosses.RemoveAll(b => b > bossCount);
             if ((bounty == Bounty.Waiting || bounty == Bounty.Active) && bountyBosses.Count == 0) bountyBosses.Add(difficulty);
             // 소환 오행 기록이 없던 예전 저장은 지금 보유한 동물로 대신 채운다.
             if (summoned == null || summoned.Length != 5)
