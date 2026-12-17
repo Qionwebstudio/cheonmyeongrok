@@ -59,16 +59,20 @@ namespace Cheonmyeongrok
         // 유료 리롤 비용 증가분: 정수 rerollEssence, +step, +2step …
         public int rerollEssenceStep = 1;
         // 라운드 무리 마리 수: 첫 라운드 hordeFirst(+0~1)에서 마지막 라운드 hordeLast까지 고르게 늘어난다(2026-12-15 사용자 요청).
-        public int hordeFirst = 1, hordeLast = 30;
+        // 2026-12-17 사용자 요청: 금전을 처치로 받게 되어 첫 라운드부터 금전 100쯤 나오게 1 → 10마리(마지막 30마리 = 금전 300이 상한).
+        public int hordeFirst = 10, hordeLast = 30;
         // 초반 라운드 무리 난도 배율(2026-12-15 사용자 요청: 1라운드 적 1마리는 새끼 1마리보다 약하게).
         // hordeEarly[k]는 k+1라운드 무리의 체력·공격 합에 곱한다. 배열 밖 라운드는 1.
         public double[] hordeEarly;
         // 금전(2026-12-15 사용자 결정): 명식판 소환 비용은 한 라운드 안에서 summonGold부터 한 번마다 summonGoldStep씩 오른다(100 → 150 → 200…, 라운드마다 처음부터).
-        // 판 시작 goldStart(2026-12-17 사용자 결정: 명식마다 다르던 재성 금전을 없애고 누구나 250으로 시작). 다음 라운드마다 goldPerRound + 이자(남은 금전 interestStep마다 interestGold, 최대 interestMax).
+        // 판 시작 goldStart(2026-12-17 사용자 결정: 명식마다 다르던 재성 금전을 없애고 누구나 250으로 시작). 다음 라운드마다 goldPerRound(2026-12-17부터 0) + 이자(남은 금전 interestStep마다 interestGold, 최대 interestMax).
         // 2026-12-17 사용자 요청: 업적 보상을 빼면 한 라운드에 1~2번만 소환하게 시작 금전 250 → 100, 선물 50+50×재성(최대 250) → 50+25×재성(최대 150),
         // 이자 최대 50 → 20, 현상금 보스 금전 200~650 → 100~300으로 줄였다(라운드 수입 100 ≈ 소환 1번, 한 라운드 모으면 2번).
         // 라운드 수입·이자는 테스트값(금전을 모으는 의미). 업적 보상도 금전이다.
-        public int summonGold = 100, summonGoldStep = 50, goldStart = 250, goldPerRound = 100, interestStep = 100, interestGold = 10, interestMax = 20;
+        // 처치 금전(2026-12-17 사용자 요청): 라운드 수입 대신 십이지 무리 한 마리를 잡을 때마다 killGold.
+        //   무리 10~30마리라 한 라운드 금전 100(초반)~300(마지막, 상한). 흘린 적은 금전을 주지 않는다. 보스는 따로(부적·현상금 보상).
+        public int killGold = 10;
+        public int summonGold = 100, summonGoldStep = 50, goldStart = 250, goldPerRound = 0, interestStep = 100, interestGold = 10, interestMax = 20;
         // 명식의 선물(2026-12-15 사용자 요청, 테스트값): 새 원정 시작 때 ① 띠 동물 새끼 1마리 ② 일간(나) 오행 강화 birthElementUpgrade단계
         //   ③ 일간 음양 진영 강화: 일간이 양이면 양진(위), 음이면 음진(아래) 동물 공격·체력 +birthLaneBonus%.
         //   (2026-12-17 사용자 결정: 명식마다 금액이 달라 좋은 명식을 고르게 되던 재성 금전을 없애고, 누구나 같은 크기로 받는 선물로 바꿈)
@@ -1417,6 +1421,7 @@ namespace Cheonmyeongrok
                         defeated++;
                         totalKills++;
                         soul += (IsHorde(enemy.type) ? enemy.soul : card.soul) * (Has(Fortune.Fee) ? 2 : 1);
+                        if (IsHorde(enemy.type)) gold += data.killGold;
                     }
                     enemies.RemoveAt(i);
                     continue;
@@ -1750,7 +1755,7 @@ namespace Cheonmyeongrok
             // 금전: 라운드 수입 + 이자(남은 금전 기준), 소환 비용은 처음부터
             int interest = Interest(data);
             gold += data.goldPerRound + interest;
-            log.Add($"금전 +{data.goldPerRound}" + (interest > 0 ? $" · 이자 +{interest}" : ""));
+            if (data.goldPerRound + interest > 0) log.Add((data.goldPerRound > 0 ? $"금전 +{data.goldPerRound}" : "") + (interest > 0 ? (data.goldPerRound > 0 ? " · " : "") + $"이자 +{interest}" : ""));
             summons = 0;
             CheckAchievements(data);
             wave++;
