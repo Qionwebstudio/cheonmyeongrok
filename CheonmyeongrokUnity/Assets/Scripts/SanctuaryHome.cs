@@ -1343,7 +1343,7 @@ namespace Cheonmyeongrok
         //    명성 업적은 업적 칸에서 빼고 트로피 오른쪽 '명성' 버튼의 칸으로 따로 보여 준다. ──
         bool showAchievements, showFame;
         const int AchievementColumns = 6;
-        const float AchievementCardWidth = 150, AchievementCardHeight = 150, AchievementGap = 8, AchievementHead = 40, AchievementMaxHeight = 524;
+        const float AchievementCardWidth = 132, AchievementCardHeight = 134, AchievementGap = 8, AchievementHead = 38, AchievementMaxHeight = 460;   // 2026-12-17 사용자 요청: 150 → 132로 조금 줄임
         float achievementScroll, achievementDragY, achievementDragFrom;
         bool achievementDragging, achievementMoved;
         static readonly Color EssenceTone = new Color32(196, 150, 255, 255), DoneTone = new Color32(140, 224, 140, 255);
@@ -1481,7 +1481,7 @@ namespace Cheonmyeongrok
                 bool twoRows = n > 4;
                 int perRow = twoRows ? (n + 1) / 2 : n;
                 float gap = twoRows ? 2 : 4;
-                float slot = Mathf.Min(twoRows ? 21 : 40, (inner - (perRow - 1) * gap) / perRow);
+                float slot = Mathf.Min(twoRows ? 18 : 34, (inner - (perRow - 1) * gap) / perRow);
                 float rowWidth = perRow * slot + (perRow - 1) * gap;
                 for (int k = 0; k < n; k++)
                 {
@@ -1490,7 +1490,7 @@ namespace Cheonmyeongrok
                     bool enough = done || have >= need;
                     Color tone = Tones[s < 12 ? BranchElements[s] : data.ElementOf(s)];
                     int row = twoRows ? k / perRow : 0, col = twoRows ? k % perRow : k;
-                    var box = new Rect(r.center.x - rowWidth / 2 + col * (slot + gap), r.y + 8 + row * (slot + 3), slot, slot);
+                    var box = new Rect(r.center.x - rowWidth / 2 + col * (slot + gap), r.y + 7 + row * (slot + 3), slot, slot);
                     Fill(box, enough ? new Color(tone.r, tone.g, tone.b, .38f) : new Color(0, 0, 0, .35f), 6);
                     Outline(box, enough ? tone : new Color(1, 1, 1, .16f), enough ? 1.5f : 1, 6);
                     int tier = Mathf.Clamp(a.tiers != null && k < a.tiers.Length ? a.tiers[k] : a.tier, 0, 3);
@@ -1500,32 +1500,32 @@ namespace Cheonmyeongrok
                     if (!twoRows) Label(new Rect(box.x - 4, box.yMax, slot + 8, 13), $"{Mathf.Min(have, need)}/{need}", 10, enough ? Gold : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
             }
-            else AchievementIcon(new Rect(r.center.x - 22, r.y + 8, 44, 44), a, done);
+            else AchievementIcon(new Rect(r.center.x - 19, r.y + 7, 38, 38), a, done);
 
             // 완료 ✔ / 잠김
             if (done) Label(new Rect(r.xMax - 24, r.y + 3, 20, 18), "✔", 14, DoneTone, TextAnchor.MiddleCenter, FontStyle.Bold);
             else if (waiting) Label(new Rect(r.x + 5, r.y + 3, 40, 16), "잠김", 10, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             // 이름 · 조건(두 줄까지)
-            var nameRect = new Rect(r.x + 6, r.y + 64, inner, 20);
-            Label(nameRect, a.name, FitSize(a.name, 14, inner, FontStyle.Bold), done ? DoneTone : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var nameRect = new Rect(r.x + 6, r.y + 56, inner, 18);
+            Label(nameRect, a.name, FitSize(a.name, 13, inner, FontStyle.Bold), done ? DoneTone : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             string condition = waiting ? $"{a.goal}\n앞 단계 먼저" : a.goal;
-            Label(new Rect(r.x + 6, r.y + 84, inner, 30), condition, 11, done || waiting ? Muted : Cream, TextAnchor.UpperCenter, FontStyle.Normal, true);
+            Label(new Rect(r.x + 5, r.y + 74, inner + 2, 28), condition, 10, done || waiting ? Muted : Cream, TextAnchor.UpperCenter, FontStyle.Normal, true);
 
             // 진행 막대(동물 한 줄 조건은 초상화 아래 숫자로 보이므로 생략)
             bool showBar = !members || a.members.Length > 4;
             if (showBar)
             {
-                var bar = new Rect(r.x + 8, r.y + 116, inner - 40, 5);
+                var bar = new Rect(r.x + 8, r.y + 104, inner - 40, 5);
                 Fill(bar, new Color(1, 1, 1, .10f), 2.5f);
                 Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(goal > 0 ? (float)now / goal : 0), bar.height), done ? DoneTone : Gold, 2.5f);
-                Label(new Rect(bar.xMax + 2, r.y + 111, 36, 14), $"{Mathf.Min(now, goal)}/{goal}", 10, done ? DoneTone : Cream, TextAnchor.MiddleRight, FontStyle.Bold);
+                Label(new Rect(bar.xMax + 2, r.y + 99, 36, 14), $"{Mathf.Min(now, goal)}/{goal}", 10, done ? DoneTone : Cream, TextAnchor.MiddleRight, FontStyle.Bold);
             }
 
             // 보상 줄: 금전(금색) · 정수(보라) · 소환권(하늘색)
-            var reward = new Rect(r.x + 4, r.yMax - 26, r.width - 8, 22);
+            var reward = new Rect(r.x + 4, r.yMax - 23, r.width - 8, 20);
             Fill(reward, new Color(.96f, .84f, .43f, done ? .05f : .10f), 7);
-            RewardLine(reward, a.gold, a.essence, a.ticket, a.ticketCount, 12, done ? .55f : 1);
+            RewardLine(reward, a.gold, a.essence, a.ticket, a.ticketCount, 11, done ? .55f : 1);
         }
 
         // 보상을 색으로 한 줄에 가운데 정렬: 엽전 +금전 · 보석 +정수 · 등급 소환권

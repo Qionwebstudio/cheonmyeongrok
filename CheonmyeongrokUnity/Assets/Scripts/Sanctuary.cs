@@ -984,7 +984,8 @@ namespace Cheonmyeongrok
             for (int lane = 0; lane < 2 && !IntroHiding; lane++)
             {
                 int count = run.LaneCount(lane);
-                var tag = new Rect(10, (float)data.laneTop[lane] * area.height - (lane == 0 ? 30 : 20) + Shift(lane), 92, 24);
+                // 2026-12-17 사용자 요청: 양진은 구분선 바로 위, 음진은 바로 아래(선 기준 위아래 대칭, 선에서 LaneTagGap)
+                var tag = new Rect(10, (lane == 0 ? divider - LaneTagGap - 24 : divider + LaneTagGap) + Shift(lane), 92, 24);
                 Fill(tag, new Color(.04f, .06f, .09f, .7f), 12);
                 Label(tag, $"{LaneNames[lane]} {count}/{run.LaneLimit(data)}", 14, count > run.LaneLimit(data) ? Warn : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
@@ -1524,18 +1525,20 @@ namespace Cheonmyeongrok
         static readonly Color DealtColor = new Color32(240, 128, 96, 255);
         static readonly Color TakenColor = new Color32(110, 160, 230, 255);
 
-        // ── 진영 늘리기 버튼(2026-12-17 사용자 결정): 전장 왼쪽 음양 구분선 위(두 진영 사이 빈 줄). 금전으로 양진·음진 마리 수 제한 +1.
+        // ── 진영 늘리기 버튼(2026-12-17 사용자 결정): 전장 왼쪽 음진 표시 바로 아래(양진 표시는 구분선 바로 위, 음진은 바로 아래). 금전으로 양진·음진 마리 수 제한 +1.
         //    잘못 눌러 금전을 쓰지 않게 두 번 눌러 산다(처음 누르면 금테 · "한 번 더", LaneBuyArm초 안에 다시 누르면 구매). ──
         Rect laneBuyRect;
         float laneBuyArmed = -10;
         const float LaneBuyArm = 2;
 
+        const float LaneTagGap = 6;   // 음양 구분선과 양진·음진 표시 사이
+
         void LaneBuyButton(float divider)
         {
             laneBuyRect = default;
             if (!run.Editable || run.FortunePending || !run.LaneBuyLeft(data)) return;
-            // 음진 맨 위 동물과 겹치지 않게 구분선보다 조금 위(2026-12-17 사용자 요청: 가운데 → 16px 위)
-            var r = new Rect(10, divider - 36, 92, 40);
+            // 음진 표시 바로 아래, 살짝 띄워서(2026-12-17 사용자 요청)
+            var r = new Rect(10, divider + LaneTagGap + 24 + 10, 92, 40);
             laneBuyRect = r;
             int cost = run.LaneBuyCost(data);
             bool afford = run.gold >= cost, armed = Time.unscaledTime - laneBuyArmed < LaneBuyArm;
