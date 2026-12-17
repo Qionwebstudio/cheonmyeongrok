@@ -179,6 +179,8 @@ namespace Cheonmyeongrok
         public int lifeVersion;
         // 병맛 업적 기록: peeked = 업적 창을 열어 봤다, pets = 띠 동물을 쓰다듬은(누른) 횟수, birthAnimal = 선물로 받은 띠 동물(-1이면 모든 동물)
         public bool peeked;
+        // 꽝 업적: 공명 없이 소환해 빈손이었다(한 판에 한 번만 달성)
+        public bool blanked;
         // 이번에 새로 달성한 업적(화면이 '업적 달성' 알림을 띄우고 비운다, 저장하지 않음)
         [NonSerialized] public List<DefenseData.Achievement> freshAchievements = new List<DefenseData.Achievement>();
         public int pets, birthAnimal = -1;
@@ -599,7 +601,7 @@ namespace Cheonmyeongrok
                 Add(animal, tier, animal % 2);
                 log.Add($"{AnimalNames[animal]} {TierNames[tier]}" + (counts[animal] >= 2 ? $" (공명 ×{counts[animal]})" : ""));
             }
-            if (counts.Sum() == 0) log.Add("공명 없음 · 빈손");
+            if (counts.Sum() == 0) { log.Add("공명 없음 · 빈손"); blanked = true; }
 
             // 별도 판정 대상. 보상은 미결정이라 표시만 한다.
             var elements = new int[5];
@@ -636,6 +638,7 @@ namespace Cheonmyeongrok
         //   tier: 십이지 중 tier 등급 이상 count마리(종 상관없이) / group: 삼합·방합 하나의 세 동물을 모두(등급 상관없이) 보유
         //   fame(명성): 업적 count개(명성 제외) + 임무(현상금 보스 처치) missions회를 모두 채운다(둘 다 해야 큰 보상)
         //   start: 원정을 시작하면 바로 달성 / peek: 업적 창을 열어 본다 / pet: 띠 동물을 count번 누른다(쓰다듬기)
+        //   blank(꽝): 공명 없는 명식으로 소환해 아무것도 얻지 못한다
         // 원정 누적 기록(업적용): 처치 수, 현상금 보스 처치 수, 소환한 가장 높은 등급 + 1(0이면 아직 없음)
         public int totalKills, bountyTotal, bestSummon;
         // 명성 업적을 뺀 달성 업적 수(명성은 업적 수 + 임무(현상금 보스 처치) 횟수 bountyTotal을 함께 본다)
@@ -710,6 +713,7 @@ namespace Cheonmyeongrok
                     break;
                 case "peek": goal = 1; now = peeked ? 1 : 0; break;
                 case "pet": now = Math.Min(pets, count); break;
+                case "blank": goal = 1; now = blanked ? 1 : 0; break;
                 default:   // own
                     goal = a.members.Sum(s => CountFor(a, s));
                     now = a.members.Sum(s => Math.Min(CountFor(a, s), AchievementHave(a, s)));
