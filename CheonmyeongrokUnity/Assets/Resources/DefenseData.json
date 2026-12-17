@@ -21,8 +21,8 @@
   "interestGold": 10,
   "interestMax": 50,
   "achievements": [
-    {"id": "just-breathing", "name": "숨만 쉬어도 업적", "goal": "원정 시작", "kind": "start", "gold": 50},
-    {"id": "my-zodiac", "name": "내 띠는 내가 챙김", "goal": "동물 1마리", "kind": "any", "tier": 0, "count": 1, "gold": 50},
+    {"id": "peek", "name": "업적을 찾아서", "goal": "업적 창 열어 보기", "kind": "peek", "gold": 50},
+    {"id": "pet", "name": "쓰다듬기 장인", "goal": "내 띠 동물 3번 누르기", "kind": "pet", "count": 3, "gold": 50},
     {"id": "rooster-ox", "name": "계구우후", "goal": "닭 · 소 새끼", "members": [9, 1], "tier": 0, "count": 1, "gold": 100},
     {"id": "hundred-ghosts", "name": "백귀 퇴치", "goal": "적 처치", "kind": "kills", "count": 100, "gold": 150},
     {"id": "tenth-pass", "name": "열 고개", "goal": "라운드 방어", "kind": "wave", "count": 10, "gold": 150},
@@ -132,7 +132,7 @@
     "warden": {"name": "산문귀", "hp": 189, "attack": 33, "period": 1.25, "speed": 0.16, "breach": 18, "soul": 10},
     "bounty": {"name": "금두꺼비", "hp": 1, "attack": 0, "period": 1, "speed": 0.16, "breach": 0}
   },
-  "bounty": {"start": 1, "cooldown": 3, "limit": 12, "x": 0.9, "stop": 0.5, "hp": [2900, 7100, 11400, 16500, 22600, 29900], "attack": [140, 245, 290, 335, 385, 440], "reward": [0, 0, 0, 5, 6, 7], "gold": [150, 250, 350, 450, 550, 650], "cooldowns": [3, 4, 5, 6, 7, 8], "penalty": [1, 2, 2, 3, 3, 10], "unlock": [3, 5, 7, 10, 13, 16]},
+  "bounty": {"start": 1, "cooldown": 3, "limit": 12, "x": 0.9, "stop": 0.5, "hp": [2900, 7100, 11400, 16500, 22600, 29900], "attack": [140, 245, 290, 335, 385, 440], "reward": [0, 0, 0, 5, 6, 7], "gold": [150, 250, 350, 450, 550, 650], "cooldowns": [3, 4, 5, 6, 7, 8], "penalty": [2, 3, 4, 5, 6, 10], "unlock": [3, 5, 7, 10, 13, 16]},
   "quests": [
     {"id": "wood","name": "녹림의 벗","goal": "목 동물 2종 수집","members": [2,3],"bonus": 2,"repair": 1},
     {"id": "fire","name": "불꽃의 벗","goal": "화 동물 2종 수집","members": [5,6],"bonus": 2,"repair": 1},

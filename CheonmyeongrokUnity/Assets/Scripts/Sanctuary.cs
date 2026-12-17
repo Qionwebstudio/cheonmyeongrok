@@ -1580,7 +1580,12 @@ namespace Cheonmyeongrok
             else if (e.type == EventType.MouseDrag && dragging >= 0) e.Use();
             else if (e.type == EventType.MouseUp && dragging >= 0)
             {
-                if ((e.mousePosition - dragFrom).magnitude < 6) { selected = selected == dragging ? -1 : dragging; notice = ""; }
+                if ((e.mousePosition - dragFrom).magnitude < 6)
+                {
+                    selected = selected == dragging ? -1 : dragging; notice = "";
+                    // 쓰다듬기 업적: 띠 동물을 누른 횟수를 센다(업적 달성 전까지만 저장).
+                    if (run.pets < 3 && run.Pet(dragging)) Save();
+                }
                 else Drop(dragging, e.mousePosition, area);
                 dragging = -1;
                 e.Use();

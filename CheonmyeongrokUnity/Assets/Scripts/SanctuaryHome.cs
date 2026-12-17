@@ -1227,7 +1227,13 @@ namespace Cheonmyeongrok
                 Fill(new Rect(button.xMax - 12, button.y - 3, 14, 14), new Color(Gold.r, Gold.g, Gold.b, .3f + .4f * pulse), 7);
                 Fill(new Rect(button.xMax - 9, button.y, 8, 8), Gold, 4);
             }
-            if (Hit(button)) { showAchievements = !showAchievements; if (showAchievements) showCombos = false; }
+            if (Hit(button))
+            {
+                showAchievements = !showAchievements;
+                if (showAchievements) showCombos = false;
+                // '업적을 찾아서' 업적: 업적 창을 연 것 자체가 업적
+                if (showAchievements && !run.peeked) { run.peeked = true; Save(); }
+            }
             if (!showAchievements) return;
 
             var panel = AchievementsPanel(area);
@@ -1380,6 +1386,10 @@ namespace Cheonmyeongrok
                 case "lanes": glyph = "☯"; break;
                 case "level": glyph = "Lv"; break;
                 case "start": glyph = "▶"; break;
+                case "peek": glyph = "?"; break;
+                case "pet":
+                    if (run.birthAnimal >= 0 && DrawArt(Grow(r, -3), ArtPath(run.birthAnimal, 0), shade)) return;
+                    glyph = "♥"; break;
                 case "any":
                     if (DrawArt(Grow(r, -3), ArtPath(a.members != null && a.members.Length > 0 ? a.members[0] : 4, Mathf.Clamp(a.tier, 0, 3)), shade)) return;
                     break;

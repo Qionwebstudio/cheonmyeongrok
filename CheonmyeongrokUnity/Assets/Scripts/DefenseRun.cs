@@ -168,6 +168,9 @@ namespace Cheonmyeongrok
         public int laneBought, laneVersion;
         // gate는 라이프 개수다. lifeVersion 0은 성문 체력(100) 시절 저장(Migrate에서 10분의 1로 바꾼다).
         public int lifeVersion;
+        // 병맛 업적 기록: peeked = 업적 창을 열어 봤다, pets = 띠 동물을 쓰다듬은(누른) 횟수, birthAnimal = 선물로 받은 띠 동물(-1이면 모든 동물)
+        public bool peeked;
+        public int pets, birthAnimal = -1;
         public List<string> achieved = new List<string>(), rewarded = new List<string>();
         public List<string> log = new List<string>();
         public List<Beast> beasts = new List<Beast>();
@@ -383,6 +386,14 @@ namespace Cheonmyeongrok
             return true;
         }
         public int LaneCount(int lane) => beasts.Count(b => b.lane == lane);
+        // 쓰다듬기(병맛 업적): 띠 동물을 누르면 1번 센다. 셌으면 true.
+        public bool Pet(int id)
+        {
+            var b = Find(id);
+            if (b == null || (birthAnimal >= 0 && b.species != birthAnimal)) return false;
+            pets++;
+            return true;
+        }
         // 진영마다 둘 수 있는 마리 수 = 기본 laneLimit + 금전으로 늘린 수
         public int LaneLimit(DefenseData data) => data.laneLimit + laneBought;
         public bool LaneCrowded(DefenseData data) => LaneCount(0) > LaneLimit(data) || LaneCount(1) > LaneLimit(data);
@@ -603,7 +614,7 @@ namespace Cheonmyeongrok
         //   divine: 신수(members가 있으면 그 종만) count마리 / gold: 금전 count / wave: 막은 라운드 count
         //   kills: 이번 원정 처치 count / bounty: 현상금 보스 처치 count / summon: 한 번에 tier 등급 이상 소환
         //   lanes: 양진·음진 모두 count마리 / level: 한 동물이 Lv count
-        //   start: 원정을 시작하면 바로 달성
+        //   start: 원정을 시작하면 바로 달성 / peek: 업적 창을 열어 본다 / pet: 띠 동물을 count번 누른다(쓰다듬기)
         // 원정 누적 기록(업적용): 처치 수, 현상금 보스 처치 수, 소환한 가장 높은 등급 + 1(0이면 아직 없음)
         public int totalKills, bountyTotal, bestSummon;
 
@@ -650,6 +661,8 @@ namespace Cheonmyeongrok
                 case "lanes": now = Math.Min(LaneCount(0), LaneCount(1)); break;
                 case "level": now = beasts.Where(b => b.species < 12).Select(b => b.level).DefaultIfEmpty(0).Max(); break;
                 case "start": goal = 1; now = 1; break;
+                case "peek": goal = 1; now = peeked ? 1 : 0; break;
+                case "pet": now = Math.Min(pets, count); break;
                 default:   // own
                     goal = a.members.Length * count;
                     now = a.members.Sum(s => Math.Min(count, AchievementHave(a, s)));
@@ -1579,7 +1592,8 @@ namespace Cheonmyeongrok
         public void Blessing(int[] pillars, DefenseData data, Func<int, int> draw)
         {
             if (pillars == null || pillars.Length < 4) return;
-            Gift(Branch(pillars[0]), data, draw);
+            birthAnimal = Branch(pillars[0]);
+            Gift(birthAnimal, data, draw);
             elementUpgrades[DayElement(pillars)] += data.birthElementUpgrade;
             gold += BlessingGold(pillars, data);
         }
