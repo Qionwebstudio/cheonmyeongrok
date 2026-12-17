@@ -1822,7 +1822,7 @@ namespace Cheonmyeongrok
             TraitSection(x, y + body, w, b.species, punished);
         }
 
-        // ── 조합 특성 칸(정보창 맨 아래): 자형 동물(용·말·닭·돼지)만. 같은 종·같은 등급이 필드에 둘 이상일 때만 적용(빨강), 아니면 회색. ──
+        // ── 조합 특성 칸(정보창 맨 아래): 자형 동물(용·말·닭·돼지)만. 같은 종·같은 등급이 필드에 둘 이상일 때만 적용(진한 빨강), 아니면 회색. ──
         float TraitHeight(int species) => HasSelfPunish(species, data) ? 52 : 0;
 
         void TraitSection(float x, float y, float w, int species, bool punished)
@@ -1830,7 +1830,8 @@ namespace Cheonmyeongrok
             if (!HasSelfPunish(species, data)) return;
             Block(new Rect(x, y, w, 1), new Color(1, 1, 1, .12f));
             Label(new Rect(x, y + 4, w, 16), "조합 특성", 11, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Color c = punished ? (Color)new Color32(240, 120, 100, 255) : Muted;
+            // 자형이 켜지면 진한 빨강(체력 막대와 함께 적용 중임을 알림), 꺼지면 회색으로 되돌린다.
+            Color c = punished ? (Color)new Color32(215, 30, 30, 255) : Muted;
             Label(new Rect(x, y + 20, w, 15), "자형(自刑)" + (punished ? " · 적용 중" : ""), 11, c, TextAnchor.MiddleLeft, FontStyle.Bold);
             Label(new Rect(x, y + 34, w, 15), $"같은 등급 {Name(species)} 2+ → 체력·공격 ×{data.selfPunishRate:0.##}", 10, c);
         }
