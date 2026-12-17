@@ -42,8 +42,8 @@ namespace Cheonmyeongrok
         // 조합 특성 자형: selfPunish 종들(용·말·닭·돼지)은 같은 등급이 필드에 둘 이상이면 체력·공격 × selfPunishRate
         public int[] selfPunish;
         public double selfPunishRate = 1;
-        // 처치 경험치(막타): 일반 적 killXp, 정규·현상금 보스 bossXp. sameSpeciesXp는 같은 종 제물 보너스 경험치
-        public int killXp, bossXp, sameSpeciesXp;
+        // sameSpeciesXp는 같은 종 제물 보너스 경험치. 처치 경험치(killXp·bossXp)는 2026-12-17 사용자 결정으로 폐기: 경험치는 합성으로만 얻는다.
+        public int sameSpeciesXp;
         // 짝 진화(2026-12-17 사용자 결정): 같은 동물·같은 등급 둘을 합치면 받는 쪽이 바로 다음 단계로(새끼 → 성체, 성체 → 왕). 왕 → 영수는 승급으로만.
         public bool pairEvolve = true;
         // 라운드 적 난도 배율(2026-12-01, 공명 기둥만 소환으로 아군이 약해져 낮춤): 십이지 무리·정규 보스의 체력 × enemyHealth, 공격 × enemyAttack
@@ -155,7 +155,7 @@ namespace Cheonmyeongrok
         public int[] challenges = new int[5];
         public List<int> bountyBosses = new List<int>();
         public int bountyKills;
-        // 이번 전투에서 처치로 얻은 경험치 합(라운드 끝 기록용)
+        // 예전 처치 경험치 합(2026-12-17 처치 경험치 폐기, 저장 호환용으로만 남김)
         public int trainedXp;
         // 경험치 배율 버전(2026-12-01 처치 경험치 1 기준으로 모든 경험치 ×5). 0이면 예전 저장 → Migrate에서 ×5로 옮긴다.
         public const int XpScale = 5;
@@ -1379,8 +1379,7 @@ namespace Cheonmyeongrok
                 }
                 if (enemy.hp <= 0)
                 {
-                    // 현상금 보스는 경험치 대신 금전(+정수)을 준다(2026-12-15 사용자 결정).
-                    if (enemy.type != "bounty") KillXp(enemy, enemy.type == "warden" ? data.bossXp : data.killXp, data);
+                    // 처치 경험치는 없다(2026-12-17 폐기). 현상금 보스는 금전(+정수·소환권)을 준다.
                     if (enemy.type == "bounty")
                     {
                         int boss = enemy.boss > 0 ? enemy.boss : difficulty;
@@ -1505,7 +1504,6 @@ namespace Cheonmyeongrok
             if (cleared && bounty != Bounty.Active)
             {
                 phase = wave == data.waves ? Phase.Won : Phase.Clear;
-                if (trainedXp > 0) log.Add($"처치 경험치 +{trainedXp}");
             }
         }
 
@@ -1622,30 +1620,6 @@ namespace Cheonmyeongrok
             foe.hp = Math.Max(0, foe.hp - damage);
             ally.dealt += before - foe.hp;
             if (before > 0 && foe.hp <= 0) foe.killer = allies.IndexOf(ally);
-        }
-
-        // ── 처치 경험치(2026-12-01 사용자 결정, 막타): 적을 쓰러뜨린 아군(막타, 화상 포함)의 보유 동물이 경험치를 받는다
-        //    (일반 적 killXp 1, 정규·현상금 보스 bossXp). 신수·최대 레벨은 받지 않는다.
-        //    화면에는 "+1exp"가 쓰러진 적 몸에서 떠올라 잡은 아군 쪽으로 날아간다(누가 많이 먹는지 보이게). ──
-        void KillXp(Enemy foe, int amount, DefenseData data)
-        {
-            int who = foe.killer;
-            if (amount <= 0 || who < 0 || who >= allies.Count) return;
-            var ally = allies[who];
-            var beast = Find(ally.owner);
-            if (beast == null || IsSpecial(beast.species) || beast.level >= GrowthOf(beast.species, data).maxLevel) return;
-            int before = beast.level, tier0 = beast.tier;
-            StatsOf(beast, data, out int health0, out int attack0, out _);
-            GainXp(beast, amount, data);
-            // 처치 경험치로 진화해도 그 단계 합성분의 2배 이상 오르게 진화 보너스를 채운다.
-            if (beast.tier > tier0)
-            {
-                StatsOf(beast, data, out int health1, out int attack1, out _);
-                EvolveBoost(beast, health1 - health0, attack1 - attack0, 0, 0, data);
-            }
-            trainedXp += amount;
-            Bursts.Add(new Burst { kind = "exp", x = foe.x, lane = foe.lane, tx = ally.x, ty = ally.y, amount = amount });
-            if (beast.level > before) Bursts.Add(new Burst { kind = "levelup", x = ally.x, y = ally.y });
         }
 
         // ── 연습 모드(2026-12-02 사용자 요청): 원정과 따로 저장되는 연습 판에서, 아무 동물·등급이나 바로 소환하고

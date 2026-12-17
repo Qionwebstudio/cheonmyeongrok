@@ -82,8 +82,6 @@
   "evolveBoost": 2,
   "selfPunish": [4, 6, 9, 11],
   "selfPunishRate": 0.5,
-  "killXp": 1,
-  "bossXp": 25,
   "sameSpeciesXp": 5,
   "pairEvolve": true,
   "enemyHealth": 0.55,
