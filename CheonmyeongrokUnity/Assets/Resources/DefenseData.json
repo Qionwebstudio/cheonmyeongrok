@@ -14,15 +14,15 @@
   "hordeEarly": [0.4, 0.7, 0.85],
   "summonGold": 100,
   "summonGoldStep": 50,
-  "goldStart": 250,
+  "goldStart": 100,
   "birthElementUpgrade": 1,
   "birthGoldBase": 50,
-  "birthGoldPer": 50,
-  "birthGoldMax": 250,
+  "birthGoldPer": 25,
+  "birthGoldMax": 150,
   "goldPerRound": 100,
   "interestStep": 100,
   "interestGold": 10,
-  "interestMax": 50,
+  "interestMax": 20,
   "achievements": [
     {"id": "blank", "name": "꽝", "goal": "공명 없이 소환해 빈손", "kind": "blank", "gold": 250},
     {"id": "pet", "name": "쓰다듬기 장인", "goal": "내 띠 동물 3번 누르기", "kind": "pet", "count": 3, "gold": 50},
@@ -142,7 +142,7 @@
     "warden": {"name": "산문귀", "hp": 189, "attack": 33, "period": 1.25, "speed": 0.16, "breach": 18, "soul": 10},
     "bounty": {"name": "금두꺼비", "hp": 1, "attack": 0, "period": 1, "speed": 0.16, "breach": 0}
   },
-  "bounty": {"start": 1, "cooldown": 3, "limit": 12, "x": 0.9, "stop": 0.5, "hp": [2900, 7100, 11400, 16500, 22600, 29900], "attack": [140, 245, 290, 335, 385, 440], "reward": [0, 0, 0, 5, 6, 7], "gold": [200, 350, 500, 450, 550, 650], "cooldowns": [3, 4, 5, 6, 7, 8], "penalty": [2, 3, 4, 5, 6, 10], "ticket": [0, 0, 0, 2, 3, 3], "ticketCount": [0, 0, 0, 1, 1, 2]},
+  "bounty": {"start": 1, "cooldown": 3, "limit": 12, "x": 0.9, "stop": 0.5, "hp": [2900, 7100, 11400, 16500, 22600, 29900], "attack": [140, 245, 290, 335, 385, 440], "reward": [0, 0, 0, 5, 6, 7], "gold": [100, 150, 200, 200, 250, 300], "cooldowns": [3, 4, 5, 6, 7, 8], "penalty": [2, 3, 4, 5, 6, 10], "ticket": [0, 0, 0, 2, 3, 3], "ticketCount": [0, 0, 0, 1, 1, 2]},
   "quests": [
     {"id": "wood","name": "녹림의 벗","goal": "목 동물 2종 수집","members": [2,3],"bonus": 2,"repair": 1},
     {"id": "fire","name": "불꽃의 벗","goal": "화 동물 2종 수집","members": [5,6],"bonus": 2,"repair": 1},

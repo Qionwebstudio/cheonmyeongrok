@@ -933,6 +933,8 @@ namespace Cheonmyeongrok
         static readonly string[] FieldBackgrounds =
             { "backgrounds/field-wood", "backgrounds/field-fire", "backgrounds/field-earth", "backgrounds/field-metal", "backgrounds/field-water" };
 
+        static readonly Color EnemyHealth = new Color32(226, 38, 38, 255);
+
         void DrawField(Rect area)
         {
             // 전장은 항상 화면 전체(0,0 기준)라 그룹을 쓰지 않는다. 그룹 안에서는 글씨 선명화가 꺼져 흐려지기 때문이다.
@@ -984,10 +986,13 @@ namespace Cheonmyeongrok
                     bool giant = enemy.type == "warden" || enemy.type == "bounty";
                     float size = (giant ? BossSize : (enemy.lane == Center ? 132 : 92) * (float)enemy.Scale) * CharacterScale;
                     var box = new Rect(x - size / 2, y - size * (giant ? .78f : .55f), size, size);
-                    if (!Paint(box, "enemies/" + (string.IsNullOrEmpty(enemy.art) ? enemy.type : enemy.art))) Placeholder(box, enemy.type == "bounty" ? "賞" : "鬼", new Color32(120, 60, 60, 255));
-                    float bar = size * .6f;
-                    Meter(new Rect(x - bar / 2, box.yMax + 2, bar, enemy.lane == Center ? 7 : 5), (float)(enemy.hp / enemy.maxHp),
-                        enemy.type == "bounty" ? Gold : new Color(.91f, .34f, .28f));
+                    string enemyArt = "enemies/" + (string.IsNullOrEmpty(enemy.art) ? enemy.type : enemy.art);
+                    if (!Paint(box, enemyArt)) Placeholder(box, enemy.type == "bounty" ? "賞" : "鬼", new Color32(120, 60, 60, 255));
+                    // 체력 막대: 보스·무리 모두 머리 위, 빨간색(2026-12-17 사용자 요청. 아군은 초록)
+                    var enemyTexture = Load(enemyArt);
+                    float head = enemyTexture != null ? Fit(box, enemyTexture).y : box.y;
+                    float bar = size * (giant ? .45f : .6f), barHeight = giant ? 7 : 5;
+                    Meter(new Rect(x - bar / 2, Mathf.Max(4, head - barHeight - 3), bar, barHeight), (float)(enemy.hp / enemy.maxHp), EnemyHealth);
                 }
                 DrawSkillFx(area);
                 // 전투 중에도 마우스를 올린 아군의 능력치를 보여준다(체력은 현재값).
@@ -1050,7 +1055,7 @@ namespace Cheonmyeongrok
             Fill(new Rect(a.x - 4, a.y - 4, 8, 8), TrioTone, 4);
             Fill(new Rect(b.x - 4, b.y - 4, 8, 8), SeasonTone, 4);
             Fill(new Rect(c.x - 4, c.y - 4, 8, 8), Tones[1], 4);
-            if (Hit(button)) { showCombos = !showCombos; if (showCombos) showAchievements = false; }
+            if (Hit(button)) { showCombos = !showCombos; if (showCombos) showAchievements = showFame = false; }
             DrawCodexButton(area);
             DrawAchievements(area);
             if (!showCombos) return;
@@ -1510,7 +1515,8 @@ namespace Cheonmyeongrok
         {
             laneBuyRect = default;
             if (!run.Editable || run.FortunePending || !run.LaneBuyLeft(data)) return;
-            var r = new Rect(10, divider - 20, 92, 40);
+            // 음진 맨 위 동물과 겹치지 않게 구분선보다 조금 위(2026-12-17 사용자 요청: 가운데 → 16px 위)
+            var r = new Rect(10, divider - 36, 92, 40);
             laneBuyRect = r;
             int cost = run.LaneBuyCost(data);
             bool afford = run.gold >= cost, armed = Time.unscaledTime - laneBuyArmed < LaneBuyArm;
@@ -1537,6 +1543,7 @@ namespace Cheonmyeongrok
                 || CombosButton(area).Contains(screen) || showCombos && CombosPanel(area).Contains(screen)
                 || CodexButton(area).Contains(screen) || SynergyButton(area).Contains(screen) || showSynergy && SynergyRect(area).Contains(screen) || trackerShown && trackerRect.Contains(screen)
                 || AchievementsButton(area).Contains(screen) || showAchievements && AchievementsPanel(area).Contains(screen)
+                || FameButton(area).Contains(screen) || showFame && FamePanel(area).Contains(screen)
                 || WheelRect(area).Contains(screen) || OverInterface(screen);
         }
 

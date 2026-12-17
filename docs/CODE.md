@@ -23,7 +23,7 @@
 - 화면 흐름(`View`): 처음이면 `Birth`(생년월일 돌림판 입력(`DrawWheel`, 기둥 미끄러짐 `DrawPillars` slide), 오른쪽에 명식 바로 세움) → `Reading`(내 명식 풀이, `ReadingScrollInput` 스크롤, 오각형 `DrawElementPentagon`/`RadarTexture`, 글 `DrawStories`, 선물 `DrawBlessings`) → `Home`(이어하기·새 원정·연습, 내 명식 카드, 십이지 새끼 행렬) → `Game`. `EnterGame`/`EnterHome`이 판을 읽고 비운다(홈에서는 `run == null`).
 - 새 원정은 저장을 지우고 `LoadRun`으로 새 판을 만들며, 새 판이면 명식의 선물을 준다(`DefenseRun.Blessing` = 띠 새끼 `Gift` + 일간 오행 강화 + 재성 금전 `BlessingGold`).
 - 일시정지: 오른쪽 위 ㅣㅣ(`PauseRect`) → `DrawPauseMenu`(계속하기·나가기). 원정에서 나가기 = 포기(확인 뒤 저장 삭제), 연습은 저장하고 홈으로.
-- 업적(`DrawAchievements`·`AchievementRow`): 왼쪽 위 트로피 버튼(도감 오른쪽)과 업적 칸. 규칙은 `DefenseRun.CheckAchievements`(동물이 늘 때)·`Claim`(금전), 데이터는 `achievements`.
+- 업적(`DrawAchievements`·`AchievementCard`, 6열 격자)·명성(`DrawFame`·`FameCard`, 트로피 오른쪽 名 버튼)·달성 알림(`DrawAchievementToast`, 소환 버튼 밑)·보상 색 줄(`RewardLine`): 왼쪽 위 트로피 버튼(도감 오른쪽)과 업적 칸. 규칙은 `DefenseRun.CheckAchievements`(동물이 늘 때)·`Claim`(금전), 데이터는 `achievements`.
 - 금전 소환: `DefenseRun.SummonCost`(라운드 안에서 오름)·`CanSummon`, 소환하면 `hand`를 새로 받는다. `Advance`에서 라운드 수입·이자(`Interest`).
 - 조합 시너지 현황(`DrawSynergyTracker`): 효과가 켜진 오행·삼합·방합만 오른쪽 위에 세로로(최대 7줄). 누르면 시너지 표를 연다.
 

@@ -1,11 +1,9 @@
 ﻿# HANDOFF
 
 - 날짜: 2026-12-17
-- 작업한 도구: Codex(내장 imagegen·System.Drawing)
-- 한 일: 명식판 요소 분리 완료. 게임용 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/`에 RGBA PNG 28장과 `layout.json` 추가. 게임 코드는 수정하지 않음.
-- 파일: `board`, `pillar-label`, `pill-yang/yin`, `tile-{wood,fire,earth,metal,water}-{yang,yin}`, `tile-glow`, `badge-resonance/tier`, `button-wood`, `button-wood-square`, `label-myeongsik`, `summon`, `summon-off`, `tag-free`, `icon-{reroll,swap,column,star,taegeuk}` 각 `.png`.
-- 좌표: board 1584×801, 원본에서 원점 (37,7). 칸 281×151 공용, glowPad 2. 아이콘만 128×128에서 표시 슬롯 크기로 축소. 오행 글자 바탕은 원본에 없어 생략.
-- 확인: `ArtConcepts/2026-12-17_명식판분리/`에 원본·복원 중간본·전체조각·조각재조립·원본50%겹침·검사 기록 보관. 34개 배치의 외곽 범위 차이 최대 3px, PNG 형식·위치표 크기 일치.
-- 다음 할 일(Claude): `layout.json`으로 DrawBoard 연결, 글자·동물·아이콘 얹기, 전장 아래 여백·터치 크기 확인. 상세는 작업 폴더 `작업기록.md`.
-- 알려진 문제: 원본에 가려진 내부 질감은 복원본. 외곽 범위 검사는 곡선 전체의 픽셀 동일성 검사가 아님. Unity 화면·컴파일 확인 안 함.
-- 알려진 문제(기존): 호랑이왕 공격 모션 재제작, pixelfx 상업 라이선스 확인 필요.
+- 작업한 도구: Codex(명식판 분리) → Claude(전투·업적 UI, 금전)
+- 한 일(Codex): 명식판 요소 RGBA PNG 28장 + `layout.json`을 `Resources/Art/ui/myeongsik/`에(board 1584×801, 칸 281×151, glowPad 2). 확인 그림은 `ArtConcepts/2026-12-17_명식판분리/`.
+- 한 일(Claude): 적·보스 체력 막대를 머리 위 빨간색으로(`EnemyHealth`). 진영 +1 버튼 16px 위로. 업적 칸 6열 격자 카드(`AchievementCard`·`RewardLine`), 명성은 트로피 오른쪽 "名" 버튼의 따로 칸(`DrawFame`). 업적 알림은 소환 버튼 밑(전투 중 배속 버튼 오른쪽), 붉은 밤색 + 밝은 금테 + 색 글씨.
+- 한 일(Claude): 금전 줄임(시작 250 → 100, 선물 최대 250 → 150, 이자 최대 50 → 20, 현상금 보스 금전 100/150/200/200/250/300). 업적 빼면 라운드당 소환 1~2번 목표. AGENTS·RULES·CODE 문서 반영.
+- 다음 할 일(Claude): `layout.json`으로 `DrawBoard` 다시 그리기(명식판이 세로로 길어짐 → 전장 아래 여백 확인). 진영 +1 비용(300부터)이 새 금전에 비해 비싼지 플레이로 확인.
+- 알려진 문제: 이번 UI 수정은 Unity 동봉 컴파일러로 컴파일만 확인, 게임 화면은 못 봄(업적 카드 글자 넘침·알림 위치 확인 필요). 명식판 원본에 가려진 내부 질감은 Codex 복원본. 호랑이왕 공격 모션 재제작, pixelfx 상업 라이선스 확인 필요.

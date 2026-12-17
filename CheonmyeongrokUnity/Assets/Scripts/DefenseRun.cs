@@ -64,12 +64,14 @@ namespace Cheonmyeongrok
         // hordeEarly[k]는 k+1라운드 무리의 체력·공격 합에 곱한다. 배열 밖 라운드는 1.
         public double[] hordeEarly;
         // 금전(2026-12-15 사용자 결정): 명식판 소환 비용은 한 라운드 안에서 summonGold부터 한 번마다 summonGoldStep씩 오른다(100 → 150 → 200…, 라운드마다 처음부터).
-        // 판 시작 goldStart(첫 라운드 2번 소환 = 100 + 150). 다음 라운드마다 goldPerRound + 이자(남은 금전 interestStep마다 interestGold, 최대 interestMax).
+        // 판 시작 goldStart + 명식의 선물(재성 금전). 다음 라운드마다 goldPerRound + 이자(남은 금전 interestStep마다 interestGold, 최대 interestMax).
+        // 2026-12-17 사용자 요청: 업적 보상을 빼면 한 라운드에 1~2번만 소환하게 시작 금전 250 → 100, 선물 50+50×재성(최대 250) → 50+25×재성(최대 150),
+        // 이자 최대 50 → 20, 현상금 보스 금전 200~650 → 100~300으로 줄였다(라운드 수입 100 ≈ 소환 1번, 한 라운드 모으면 2번).
         // 라운드 수입·이자는 테스트값(금전을 모으는 의미). 업적 보상도 금전이다.
-        public int summonGold = 100, summonGoldStep = 50, goldStart = 250, goldPerRound = 100, interestStep = 100, interestGold = 10, interestMax = 50;
+        public int summonGold = 100, summonGoldStep = 50, goldStart = 100, goldPerRound = 100, interestStep = 100, interestGold = 10, interestMax = 20;
         // 명식의 선물(2026-12-15 사용자 요청, 테스트값): 새 원정 시작 때 ① 띠 동물 새끼 1마리 ② 일간(나) 오행 강화 birthElementUpgrade단계
         //   ③ 재성(일간이 이기는 오행 = 재물) 글자 수만큼 금전: birthGoldBase + 글자마다 birthGoldPer, 최대 birthGoldMax.
-        public int birthElementUpgrade = 1, birthGoldBase = 50, birthGoldPer = 50, birthGoldMax = 250;
+        public int birthElementUpgrade = 1, birthGoldBase = 50, birthGoldPer = 25, birthGoldMax = 150;
         public Achievement[] achievements;
         public Growth basicGrowth, specialGrowth;
         public UpgradeRule upgrade;
