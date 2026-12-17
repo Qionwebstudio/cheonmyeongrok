@@ -29,4 +29,4 @@
 - `2026-12-17_오행전장지형수정4종/` · Codex 내장 imagegen · 목·토 화풍맞춤 PNG와 원본·겹침 비교, 화·금 수정 시안 · 게임 적용 없음
 - `2026-12-17_글꼴교체/` · Claude · 글꼴 후보 5종 비교, 합본 글꼴(고운바탕 Bold + Noto) 한자·기호 확인 그림 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Cheonmyeongrok.otf`
 - `ArtConcepts/2026-12-17_오행성체화풍비교/` · Codex(imagegen 및 PNG 합성) · 성체 12마리 동일 배치의 좌진하게 우부드럽게 2열5행 비교 한 장, 배경·프롬프트 보관 · 게임 미적용
-- `ArtConcepts/2026-12-17_오행평지음양성체5종/` · Codex 내장 imagegen·PNG 합성 · 진한 화풍 유지, 평지 정돈·음양 명암 강화·성체 12종 좌측 배치 5장과 배경 원본 · 게임 미적용
+- `ArtConcepts/2026-12-17_오행평지음양성체5종/` · Codex 내장 imagegen·PNG 합성 · 진한 화풍 유지, 평지 정돈·음양 명암 강화·성체 12종 좌측 배치 5장과 배경 원본, Claude 확인용 합본(`확인-게임용전장5종-1600x900-가운데선.png`) · 최종본 `Resources/Art/backgrounds/field-wood·fire·earth·metal·water.png`(배경 원본을 1600×900으로, 라운드 동물 오행별 전장)

@@ -929,6 +929,10 @@ namespace Cheonmyeongrok
         }
 
         // ── 전장 ──
+        // 오행(목화토금수) 순서의 전장 배경. 위는 양, 아래는 음 진영 바닥이다.
+        static readonly string[] FieldBackgrounds =
+            { "backgrounds/field-wood", "backgrounds/field-fire", "backgrounds/field-earth", "backgrounds/field-metal", "backgrounds/field-water" };
+
         void DrawField(Rect area)
         {
             // 전장은 항상 화면 전체(0,0 기준)라 그룹을 쓰지 않는다. 그룹 안에서는 글씨 선명화가 꺼져 흐려지기 때문이다.
@@ -940,8 +944,10 @@ namespace Cheonmyeongrok
             lastBoss = boss;
             float fx = bossFxStart < 0 ? -1 : Time.unscaledTime - bossFxStart;
             split = SplitAmount(fx);
-            // 전장 배경: 새 세계 시안 5번 수정 동굴(없으면 예전 배경). 등장 연출 중에는 위아래 반쪽이 벌어진다.
-            string background = Load("backgrounds/crystal-cave") != null ? "backgrounds/crystal-cave" : "battlefield";
+            // 전장 배경: 이번 라운드 동물의 오행 전장(2026-12-17 Codex 오행 평지 시안). 없으면 수정 동굴 → 예전 배경. 등장 연출 중에는 위아래 반쪽이 벌어진다.
+            string background = run.wave >= 1 ? FieldBackgrounds[DefenseRun.BranchElements[run.HordeAnimal()]] : null;
+            if (background == null || Load(background) == null)
+                background = Load("backgrounds/crystal-cave") != null ? "backgrounds/crystal-cave" : "battlefield";
             if (split <= 0) Paint(r, background, ScaleMode.ScaleAndCrop);
             else
             {
