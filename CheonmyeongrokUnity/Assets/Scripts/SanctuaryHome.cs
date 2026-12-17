@@ -1366,7 +1366,7 @@ namespace Cheonmyeongrok
 
         // ── 업적(2026-12-15 사용자 요청): 왼쪽 위 트로피 버튼(도감 오른쪽) → 업적 칸.
         //    2026-12-17 사용자 요청: 1열 목록이 위아래로 너무 길어 격자(6열 카드)로. 카드마다 초상화·조건·색 보상이 잘 보이게.
-        //    명성 업적은 업적 칸에서 빼고 트로피 오른쪽 '명성' 버튼의 칸으로 따로 보여 준다. ──
+        //    명성은 업적이 아니라 따로 있는 개념(데이터 fame)으로, 트로피 오른쪽 '명성' 버튼의 칸에 보여 준다. ──
         bool showAchievements, showFame;
         const int AchievementColumns = 8;
         const float AchievementCardWidth = 98, AchievementCardHeight = 94, AchievementGap = 6, AchievementHead = 32, AchievementMaxHeight = 368;   // 2026-12-17 사용자 요청: 150 → 132 → 106 → 98×94(8열, 조건 한 줄이라 낮게, 24개가 스크롤 없이 3줄)
@@ -1374,7 +1374,7 @@ namespace Cheonmyeongrok
         bool achievementDragging, achievementMoved;
         static readonly Color EssenceTone = new Color32(196, 150, 255, 255), DoneTone = new Color32(140, 224, 140, 255);
 
-        // 명성(kind "fame")과 나머지 업적을 나눠 기억한다(매 프레임 새로 만들지 않게).
+        // 업적(achievements)과 명성(fame) 목록을 기억한다.
         DefenseData.Achievement[] achievementSource, plainAchievements, fameAchievements;
 
         void SplitAchievements()
@@ -1382,8 +1382,8 @@ namespace Cheonmyeongrok
             if (achievementSource == data.achievements && plainAchievements != null) return;
             achievementSource = data.achievements;
             var all = data.achievements ?? new DefenseData.Achievement[0];
-            plainAchievements = all.Where(a => a.kind != "fame").ToArray();
-            fameAchievements = all.Where(a => a.kind == "fame").ToArray();
+            plainAchievements = all;
+            fameAchievements = data.fame ?? new DefenseData.Achievement[0];
         }
 
         Rect AchievementsButton(Rect area) => new Rect(area.x + 10 + (44 + 8) * 2, area.y + 8, 44, 40);
@@ -1511,8 +1511,8 @@ namespace Cheonmyeongrok
                 float rowWidth = perRow * slot + (perRow - 1) * gap;
                 for (int k = 0; k < n; k++)
                 {
-                    int s = a.members[k], have = run.AchievementHave(a, s);
-                    int need = DefenseRun.CountFor(a, s);
+                    int s = a.members[k], have = run.HaveAt(a, k);
+                    int need = DefenseRun.CountAt(a, k);
                     bool enough = done || have >= need;
                     Color tone = Tones[s < 12 ? BranchElements[s] : data.ElementOf(s)];
                     int row = twoRows ? k / perRow : 0, col = twoRows ? k % perRow : k;
@@ -1566,7 +1566,7 @@ namespace Cheonmyeongrok
             var parts = new List<string>();
             for (int k = 0; k < a.members.Length; k++)
             {
-                int s = a.members[k], need = DefenseRun.CountFor(a, s);
+                int s = a.members[k], need = DefenseRun.CountAt(a, k);
                 int tier = Mathf.Clamp(a.tiers != null && k < a.tiers.Length ? a.tiers[k] : a.tier, 0, 3);
                 string name = Name(s) + (need > 1 ? $"×{need}" : "");
                 Color tone = s >= 12 ? Gold : TierColor(s, tier);
@@ -1633,7 +1633,7 @@ namespace Cheonmyeongrok
             // 이룬 단계 수와 가장 높은 단계(현재 명성)
             int done = 0, highest = -1;
             for (int k = 0; k < n; k++)
-                if (run.achieved != null && run.achieved.Contains(fameAchievements[k].id)) { done++; highest = k; }
+                if (run.FameDone(fameAchievements[k])) { done++; highest = k; }
             Fill(button, over || showFame ? new Color32(44, 58, 70, 240) : new Color32(16, 20, 28, 235), 8);
             Outline(button, showFame ? Gold : new Color(.92f, .79f, .51f, .35f), 1.5f, 8);
             Label(new Rect(button.x, button.y + 1, button.width, button.height - 10), "名", 20, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -1651,7 +1651,7 @@ namespace Cheonmyeongrok
             Fill(panel, new Color(.05f, .07f, .10f, .96f), 10);
             Outline(panel, new Color(.92f, .79f, .51f, .45f), 1.5f, 10);
             Label(new Rect(panel.x + 14, panel.y + 5, 160, 30), $"명성  <color=#9AA0A6>{done}/{n}</color>", 17, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(panel.xMax - 200, panel.y + 5, 186, 30), $"업적 <color=#F3E8CE>{run.AchievedPlain(data)}</color> · 임무 <color=#F3E8CE>{run.bountyTotal}</color>", 13, Muted, TextAnchor.MiddleRight, FontStyle.Bold);
+            Label(new Rect(panel.xMax - 200, panel.y + 5, 186, 30), $"업적 <color=#F3E8CE>{run.AchievedCount(data)}</color> · 임무 <color=#F3E8CE>{run.bountyTotal}</color>", 13, Muted, TextAnchor.MiddleRight, FontStyle.Bold);
 
             // 나의 현재 명성: 단계 원 + 이름(없으면 무명)
             var now = new Rect(panel.x + AchievementGap, panel.y + AchievementHead, panel.width - AchievementGap * 2, FameNow);
@@ -1697,7 +1697,7 @@ namespace Cheonmyeongrok
 
         void FameCard(Rect r, DefenseData.Achievement a, int step, bool next)
         {
-            bool done = run.achieved != null && run.achieved.Contains(a.id);
+            bool done = run.FameDone(a);
             Fill(r, done ? new Color(.07f, .12f, .09f, .95f) : new Color(.09f, .12f, .17f, .97f), 10);
             Outline(r, done ? DoneTone : next ? Gold : new Color(1, 1, 1, .12f), done || next ? 2 : 1.2f, 10);
             // 단계 원 + 이름
@@ -1708,7 +1708,7 @@ namespace Cheonmyeongrok
             if (done) Label(new Rect(r.xMax - 24, r.y + 3, 20, 18), "✔", 14, DoneTone, TextAnchor.MiddleCenter, FontStyle.Bold);
             Label(new Rect(r.x + 6, r.y + 46, r.width - 12, 20), a.name, FitSize(a.name, 14, r.width - 12, FontStyle.Bold), done ? DoneTone : next ? Gold : Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
             // 두 막대: 업적 수 · 임무 수
-            FameBar(new Rect(r.x + 10, r.y + 74, r.width - 20, 18), "업적", done ? a.count : run.AchievedPlain(data), a.count, done);
+            FameBar(new Rect(r.x + 10, r.y + 74, r.width - 20, 18), "업적", done ? a.count : run.AchievedCount(data), a.count, done);
             FameBar(new Rect(r.x + 10, r.y + 100, r.width - 20, 18), "임무", done ? a.missions : run.bountyTotal, a.missions, done);
             var reward = new Rect(r.x + 4, r.yMax - 30, r.width - 8, 24);
             Fill(reward, new Color(.96f, .84f, .43f, done ? .05f : .10f), 7);
@@ -1820,7 +1820,7 @@ namespace Cheonmyeongrok
             Outline(r, ToastRim, 2.5f, 10);
             Trophy(new Vector2(r.x + 26, r.center.y - 2), ToastRim);
             float tx = r.x + 50, tw = r.width - 58;
-            Label(new Rect(tx, r.y + 4, tw, 16), "✦ 업적 달성", 12, ToastRim, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(tx, r.y + 4, tw, 16), data.fame != null && System.Array.IndexOf(data.fame, toastNow) >= 0 ? "✦ 명성 상승" : "✦ 업적 달성", 12, ToastRim, TextAnchor.MiddleLeft, FontStyle.Bold);
             Label(new Rect(tx, r.y + 20, tw, 22), toastNow.name, FitSize(toastNow.name, 16, tw, FontStyle.Bold), Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
             // 보상: 금전(금색) · 정수(보라) · 소환권(하늘색)
             var reward = new Rect(tx - 4, r.y + 42, tw + 4, 18);

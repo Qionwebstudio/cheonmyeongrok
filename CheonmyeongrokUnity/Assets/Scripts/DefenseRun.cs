@@ -74,6 +74,8 @@ namespace Cheonmyeongrok
         //   (2026-12-17 사용자 결정: 명식마다 금액이 달라 좋은 명식을 고르게 되던 재성 금전을 없애고, 누구나 같은 크기로 받는 선물로 바꿈)
         public int birthElementUpgrade = 1, birthLaneBonus = 10;
         public Achievement[] achievements;
+        // 명성(2026-12-17 사용자 결정: 업적과 다른 독립 개념): 단계마다 업적 count개 + 임무(현상금 보스 처치) missions회. 보상 칸은 업적과 같은 꼴.
+        public Achievement[] fame;
         public Growth basicGrowth, specialGrowth;
         public UpgradeRule upgrade;
         public Unit[] animals, divine, seasonal, spirits;
@@ -195,6 +197,8 @@ namespace Cheonmyeongrok
         // 선택 소환권: 받은 권마다 소환할 등급(1 성체 · 2 왕). 정비 때 십이지 중 하나를 골라 쓴다.
         public List<int> tickets = new List<int>();
         public List<string> achieved = new List<string>(), rewarded = new List<string>();
+        // 이룬 명성 단계 id(업적과 따로 센다). 예전 저장은 achieved에 섞여 있던 명성 id를 Migrate에서 이리로 옮긴다.
+        public List<string> fameReached = new List<string>();
         // 맵(2026-12-17 사용자 요청): 판을 시작할 때 고른 전장(0–4, 목화토금수 순 배경). 그 판은 끝까지 그 맵. -1은 맵 이전 저장(라운드 동물 오행 배경).
         public int map = -1;
         public List<string> log = new List<string>();
@@ -646,38 +650,38 @@ namespace Cheonmyeongrok
         //   lanes: 양진·음진 모두 count마리 / level: 한 동물이 Lv count
         //   yinyang: 양진 동물로 다섯 오행 + 음진 동물로 다섯 오행, 10칸 모두(tier 이상)
         //   tier: 십이지 중 tier 등급 이상 count마리(종 상관없이) / group: 삼합·방합 하나의 세 동물을 모두(등급 상관없이) 보유
-        //   fame(명성): 업적 count개(명성 제외) + 임무(현상금 보스 처치) missions회를 모두 채운다(둘 다 해야 큰 보상)
         //   start: 원정을 시작하면 바로 달성 / peek: 업적 창을 열어 본다 / pet: 띠 동물을 count번 누른다(쓰다듬기)
         //   blank(꽝): 공명 없는 명식으로 소환해 아무것도 얻지 못한다
         // 원정 누적 기록(업적용): 처치 수, 현상금 보스 처치 수, 소환한 가장 높은 등급 + 1(0이면 아직 없음)
         public int totalKills, bountyTotal, bestSummon;
-        // 명성 업적을 뺀 달성 업적 수(명성은 업적 수 + 임무(현상금 보스 처치) 횟수 bountyTotal을 함께 본다)
-        public int AchievedPlain(DefenseData data) => achieved == null || data.achievements == null ? 0 : data.achievements.Count(a => a.kind != "fame" && achieved.Contains(a.id));
-
-        // own 업적에서 종마다 모아야 할 마리 수(counts가 없으면 count)
-        public static int CountFor(DefenseData.Achievement a, int species)
+        // 명성은 업적이 아니다: 업적 수(AchievedCount) + 임무(현상금 보스 처치 bountyTotal)를 함께 본다.
+        public void FameProgress(DefenseData.Achievement f, DefenseData data, out int now, out int goal)
         {
-            if (a.counts != null && a.members != null)
-            {
-                int k = Array.IndexOf(a.members, species);
-                if (k >= 0 && k < a.counts.Length) return Math.Max(1, a.counts[k]);
-            }
-            return Math.Max(1, a.count);
+            int count = Math.Max(0, f.count), missions = Math.Max(0, f.missions);
+            goal = count + missions;
+            now = Math.Min(count, AchievedCount(data)) + Math.Min(missions, bountyTotal);
         }
 
-        static int TierFor(DefenseData.Achievement a, int species)
+        public bool FameDone(DefenseData.Achievement f) => fameReached != null && fameReached.Contains(f.id);
+
+        // own 업적은 members의 칸(k)마다 센다: 칸마다 종(members[k]) · 등급(tiers[k], 없으면 tier) · 마리 수(counts[k], 없으면 count).
+        // 같은 종이 여러 칸에 다른 등급으로 들어갈 수 있다(예: 아기 돼지 삼 형제 = 돼지 새끼·성체·왕, exact로 칸마다 그 등급만).
+        public static int CountAt(DefenseData.Achievement a, int k) =>
+            Math.Max(1, a.counts != null && k < a.counts.Length ? a.counts[k] : a.count);
+
+        public static int TierAt(DefenseData.Achievement a, int k) =>
+            a.tiers != null && k < a.tiers.Length ? a.tiers[k] : a.tier;
+
+        public int HaveAt(DefenseData.Achievement a, int k)
         {
-            if (a.tiers != null && a.members != null)
-            {
-                int k = Array.IndexOf(a.members, species);
-                if (k >= 0 && k < a.tiers.Length) return a.tiers[k];
-            }
-            return a.tier;
+            int species = a.members[k], tier = TierAt(a, k), n = 0;
+            foreach (var b in beasts)
+                if (b.species == species && (a.exact ? b.tier == tier : b.tier >= tier)) n++;
+            return n;
         }
 
-        bool Counts(DefenseData.Achievement a, Beast b) => a.exact ? b.tier == TierFor(a, b.species) : b.tier >= TierFor(a, b.species);
-
-        public int AchievementHave(DefenseData.Achievement a, int species) => beasts.Count(b => b.species == species && Counts(a, b));
+        // "any" 업적용: 종 하나가 조건 등급(tier) 이상(exact면 그 등급만)으로 몇 마리인지
+        int AnyHave(DefenseData.Achievement a, int species) => beasts.Count(b => b.species == species && (a.exact ? b.tier == a.tier : b.tier >= a.tier));
 
         public void AchievementProgress(DefenseData.Achievement a, DefenseData data, out int now, out int goal)
         {
@@ -687,7 +691,7 @@ namespace Cheonmyeongrok
             {
                 case "any":
                     var pool = a.members != null && a.members.Length > 0 ? a.members : Enumerable.Range(0, 12).ToArray();
-                    now = pool.Max(s => AchievementHave(a, s));
+                    now = pool.Max(s => AnyHave(a, s));
                     break;
                 case "elements":
                     now = beasts.Where(b => b.species < SynergySpecies && b.tier >= a.tier).Select(b => data.ElementOf(b.species)).Distinct().Count();
@@ -708,10 +712,6 @@ namespace Cheonmyeongrok
                 case "lanes": now = Math.Min(LaneCount(0), LaneCount(1)); break;
                 case "level": now = beasts.Where(b => b.species < 12).Select(b => b.level).DefaultIfEmpty(0).Max(); break;
                 case "start": goal = 1; now = 1; break;
-                case "fame":
-                    goal = count + Math.Max(0, a.missions);
-                    now = Math.Min(count, AchievedPlain(data)) + Math.Min(Math.Max(0, a.missions), bountyTotal);
-                    break;
                 case "yinyang":
                     goal = 10;
                     now = beasts.Where(b => b.species < 12 && b.tier >= a.tier).Select(b => b.species % 2 * 5 + BranchElements[b.species]).Distinct().Count();
@@ -725,8 +725,8 @@ namespace Cheonmyeongrok
                 case "pet": now = Math.Min(pets, count); break;
                 case "blank": goal = 1; now = blanked ? 1 : 0; break;
                 default:   // own
-                    goal = a.members.Sum(s => CountFor(a, s));
-                    now = a.members.Sum(s => Math.Min(CountFor(a, s), AchievementHave(a, s)));
+                    goal = 0; now = 0;
+                    for (int k = 0; k < a.members.Length; k++) { int need = CountAt(a, k); goal += need; now += Math.Min(need, HaveAt(a, k)); }
                     break;
             }
         }
@@ -745,6 +745,20 @@ namespace Cheonmyeongrok
                 achieved.Add(a.id);
                 Reward(a);
                 fresh++;
+            }
+            // 명성은 업적을 다 센 뒤에 따로 확인한다.
+            if (data.fame != null)
+            {
+                fameReached ??= new List<string>();
+                foreach (var f in data.fame)
+                {
+                    if (fameReached.Contains(f.id)) continue;
+                    FameProgress(f, data, out int now, out int goal);
+                    if (now < goal) continue;
+                    fameReached.Add(f.id);
+                    Reward(f);
+                    fresh++;
+                }
             }
             return fresh;
         }
@@ -772,6 +786,9 @@ namespace Cheonmyeongrok
             if (data.achievements == null || achieved == null) return;
             foreach (var a in data.achievements)
                 if (achieved.Contains(a.id) && (rewarded == null || !rewarded.Contains(a.id))) Reward(a);
+            if (data.fame != null && fameReached != null)
+                foreach (var f in data.fame)
+                    if (fameReached.Contains(f.id) && (rewarded == null || !rewarded.Contains(f.id))) Reward(f);
             freshAchievements?.Clear();
         }
 
@@ -974,6 +991,11 @@ namespace Cheonmyeongrok
             if (laneVersion == 0) { laneBought = Math.Max(laneBought, Math.Max(0, 8 - data.laneLimit)); laneVersion = 1; }
             achieved ??= new List<string>();
             rewarded ??= new List<string>();
+            // 예전 저장: achieved에 섞여 있던 명성 단계를 fameReached로 옮긴다(업적 수에서 빠진다).
+            fameReached ??= new List<string>();
+            if (achieved != null && data.fame != null)
+                foreach (var f in data.fame)
+                    if (achieved.Remove(f.id) && !fameReached.Contains(f.id)) fameReached.Add(f.id);
             RewardPending(data);
             tickets ??= new List<int>();
             if (upgrades == null || upgrades.Length != 4) upgrades = new int[4];
