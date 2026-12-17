@@ -457,10 +457,11 @@ namespace Cheonmyeongrok
         public int FreeRolls(DefenseData data) => data.rerolls + (Has(Fortune.LeapMonth) ? 1 : 0);
         public bool FreeRoll(DefenseData data) => rolls < FreeRolls(data);
         public int FreeRollsLeft(DefenseData data) => Math.Max(0, FreeRolls(data) - rolls);
-        // 다음 리롤 정수 비용(2026-12-15 사용자 요청): 무료를 다 쓴 뒤 rerollEssence부터 한 번마다 rerollEssenceStep씩 늘어난다(라운드 시작·소환하면 처음부터).
+        // 다음 리롤 정수 비용(2026-12-15 사용자 요청): 무료를 다 쓴 뒤 rerollEssence부터 한 번마다 rerollEssenceStep씩 늘어난다(라운드 시작·돌리기하면 처음부터).
         public int RollCost(DefenseData data) => FreeRoll(data) ? 0 : data.rerollEssence + (rolls - FreeRolls(data)) * data.rerollEssenceStep;
-        // 명식 단계와 정비 단계는 하나처럼 쓴다(2026-12-15): 소환 뒤에도 새 명식으로 리롤·전환·다시 소환(금전)할 수 있다.
-        public bool CanRoll(DefenseData data) => Editable && !FortunePending && essence >= RollCost(data);
+        // 명식 단계와 정비 단계는 하나처럼 쓴다(2026-12-15). 리롤·전환은 돌리기 뒤에만(2026-12-18).
+        // 돌리기(spun) 뒤에만 리롤·음양 전환을 할 수 있다(2026-12-18 사용자 결정).
+        public bool CanRoll(DefenseData data) => Editable && !FortunePending && spun && essence >= RollCost(data);
 
         // column -1이면 행 전체, Part.All은 기둥(또는 네 기둥) 전체. 천간·지지 리롤은 상대 글자의 음양에 맞는 후보에서 균등 추첨한다.
         public bool Roll(int column, Part part, DefenseData data, Func<int, int> draw)
@@ -485,7 +486,7 @@ namespace Cheonmyeongrok
         // 음양 전환(무료, 리롤 횟수에 세지 않음): 천간의 음양을 뒤집고 지지를 같은 오행의 반대 음양으로 바꾼다.
         public bool Flip(int column)
         {
-            if (!Editable || column < 0 || column >= hand.Length) return false;
+            if (!Editable || !spun || FortunePending || column < 0 || column >= hand.Length) return false;
             int stem = Stem(hand[column]) ^ 1, branch = OppositeBranch[Branch(hand[column])];
             for (int candidate = stem; candidate < 60; candidate += 10)
                 if (Branch(candidate) == branch) { hand[column] = candidate; return true; }
@@ -590,9 +591,24 @@ namespace Cheonmyeongrok
             return true;
         }
 
-        // ── 소환(2026-12-15 금전 소환): 비용 SummonCost(라운드 안에서 한 번마다 오름). 소환하면 새 명식을 받아 같은 라운드에 또 소환할 수 있다. ──
+        // ── 돌리기 → 소환(2026-12-18 사용자 결정): 돌리기에 금전 SummonCost(라운드 안에서 한 번마다 오름)를 내면 명식판 전체가 새로 나오고
+        //    무료 리롤이 처음부터 주어진다. 원하는 명식이 되면 소환(추가 비용 없음)하고, 소환은 명식을 바꾸지 않는다.
+        //    돌리고 소환하지 않은 채 라운드를 시작하면 돌린 것은 사라진다(리롤을 다음 라운드로 쌓지 못하게). ──
+        public bool spun;
         public int SummonCost(DefenseData data) => data.summonGold + summons * data.summonGoldStep;
-        public bool CanSummon(DefenseData data) => Editable && !FortunePending && gold >= SummonCost(data);
+        public bool CanSpin(DefenseData data) => Editable && !FortunePending && !spun && gold >= SummonCost(data);
+        public bool CanSummon(DefenseData data) => Editable && !FortunePending && spun;
+
+        public bool Spin(DefenseData data, Func<int, int> draw)
+        {
+            if (!CanSpin(data)) return false;
+            gold -= SummonCost(data);
+            summons++;
+            hand = Deal(draw);
+            rolls = 0;
+            spun = true;
+            return true;
+        }
 
         // 다음 라운드에 받을 이자(남은 금전 기준)
         public int Interest(DefenseData data) => data.interestStep <= 0 ? 0 : Math.Min(data.interestMax, gold / data.interestStep * data.interestGold);
@@ -600,8 +616,7 @@ namespace Cheonmyeongrok
         public void Summon(DefenseData data, Func<int, int> draw)
         {
             if (!CanSummon(data)) return;
-            gold -= SummonCost(data);
-            summons++;
+            spun = false;
             log.Clear();
             void Add(int species, int tier, int lane)
             {
@@ -643,9 +658,7 @@ namespace Cheonmyeongrok
                 gate = Math.Max(gate, Math.Min(data.gateHp, gate + quest.repair));   // repair는 라이프 개수(천을귀인으로 넘친 라이프는 깎지 않음)
             }
             CheckAchievements(data);
-            hand = Deal(draw);
-            // 새 명식은 무료 리롤과 리롤 비용을 처음부터 다시 센다(2026-12-15 사용자 결정).
-            rolls = 0;
+            // 소환은 명식을 바꾸지 않는다(2026-12-18). 새 명식·무료 리롤은 다음 돌리기에서.
             phase = Phase.Arrange;
         }
 
@@ -1300,6 +1313,7 @@ namespace Cheonmyeongrok
         public bool Start(DefenseData data)
         {
             if (FortunePending || !CanFight(data)) return false;
+            spun = false;
             var haste = new double[2];
             var quicken = new int[2];
             chill = new double[2];

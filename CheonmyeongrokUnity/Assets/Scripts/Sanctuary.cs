@@ -204,9 +204,14 @@ namespace Cheonmyeongrok
             DrawIntroCaption(new Rect(0, 0, Width, Height));
             if (intro) { GUI.enabled = enabled; return; }
             DrawNotice();
-            DrawBoard(new Rect(BoardRect.x, BoardRect.y, BoardRect.width, 0));
-            DrawDock();
-            DrawTickets();
+            // 전투 중에는 배속 버튼만 남기고 명식판과 아래 버튼(업그레이드·임무·부적)을 모두 숨긴다(2026-12-18 사용자 요청).
+            if (run.phase == Phase.Fight) DrawBoardSide();
+            else
+            {
+                DrawBoard(new Rect(BoardRect.x, BoardRect.y, BoardRect.width, 0));
+                DrawDock();
+                DrawTickets();
+            }
             DrawAchievementToast();
             GUI.enabled = enabled && !paused;
             if (TopButton(TopRects[0], practicing ? "연습 초기화" : "새 원정")) { confirmReset = !confirmReset; codex = false; }
@@ -2265,7 +2270,7 @@ namespace Cheonmyeongrok
         {
             if (Event.current.type != EventType.Repaint) return;
             Color old = GUI.color;
-            GUI.color = color;
+            GUI.color = new Color(color.r, color.g, color.b, color.a * Fade);
             GUI.DrawTextureWithTexCoords(rect, texture, flip ? new Rect(uv.xMax, uv.y, -uv.width, uv.height) : uv, true);
             GUI.color = old;
         }
@@ -2528,7 +2533,7 @@ namespace Cheonmyeongrok
             float s = area.width / BoardWidth;
             Matrix4x4 screen = GUI.matrix;
             GUI.matrix = screen * Matrix4x4.TRS(area.position, Quaternion.identity, new Vector3(s, s, 1));
-            // 명식·정비 단계 모두 명식을 고칠 수 있다(소환 뒤 새 명식으로 다시 소환, 2026-12-15).
+            // 명식·정비 단계 모두 명식을 고칠 수 있다. 단 리롤·전환은 돌리기를 누른 뒤에만(2026-12-18).
             bool prepare = run.Editable && !run.FortunePending;
             bool afford = run.CanRoll(data);
             bool on = GUI.enabled;
@@ -2558,22 +2563,15 @@ namespace Cheonmyeongrok
                 Fill(pill, yin ? new Color32(34, 46, 62, 255) : new Color32(104, 80, 44, 255), 22);
                 Outline(pill, Hover(pill) ? Gold : yin ? new Color(.7f, .78f, .9f, .35f) : new Color(.92f, .79f, .51f, .7f), Hover(pill) ? 2.5f : 1.5f, 22);
                 Label(pill, yin ? "☯ 음" : "양 ☯", 27, GUI.enabled ? (yin ? Cream : new Color32(250, 226, 170, 255)) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-                if (Hit(pill) && run.Flip(i)) Save();
+                if (Hit(pill)) { var before = (int[])run.hand.Clone(); if (run.Flip(i)) { StartTileFx(before, TileFx.Flip, i, 0, 0); StartTileFx(before, TileFx.Flip, i, 1, .05f); Save(); } }
 
                 GUI.enabled = on && afford;
-                int stemElement = StemElement(card), branchElement = BranchElements[branch];
-                BoardTile(top, stemElement, stem % 2 == 0, true);
-                Label(new Rect(top.x + 14, top.y + 8, 124, 96), Stems[stem].ToString(), 84, HanjaTone(stemElement, stem % 2 == 0), TextAnchor.MiddleCenter);
-                Label(new Rect(top.x + 14, top.y + 98, 124, 34), StemNames[stem].ToString(), 28, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-                Badge(top, stemElement);
+                // 칸 그림(리롤·전환 연출 중이면 예전 칸과 새 칸을 움직여 그린다)
+                bool moving = AnimatedTile(top, i, 0, card) | AnimatedTile(bottom, i, 1, card);
                 if (Icon(new Rect(top.xMax - 42, top.yMax - 42, 32, 32), "↻", 28, new Color(1, 1, 1, .75f))) Reroll(i, Part.Stem);
-
-                BoardTile(bottom, branchElement, branch % 2 == 0, false);
-                Paint(new Rect(bottom.x + 116, bottom.y + 8, 130, 116), "animals/animal-" + branch);
-                Label(new Rect(bottom.x + 14, bottom.y + 8, 124, 96), Branches[branch].ToString(), 84, HanjaTone(branchElement, branch % 2 == 0), TextAnchor.MiddleCenter);
-                Label(new Rect(bottom.x + 24, bottom.yMax - 52, 170, 36), $"{BranchNames[branch]} · {AnimalNames[branch]}", 28, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
-                Badge(bottom, branchElement);
                 if (Icon(new Rect(bottom.xMax - 42, bottom.yMax - 42, 32, 32), "↻", 28, new Color(1, 1, 1, .75f))) Reroll(i, Part.Branch);
+                // 연출 중에는 공명 표시를 잠깐 숨긴다(칸이 자리에 들어온 뒤 뜬다).
+                if (moving) { lit = false; focus = false; same = 0; }
 
                 // 강조: 공명·마우스 올림(금색 테두리)
                 if (lit || focus)
@@ -2629,40 +2627,60 @@ namespace Cheonmyeongrok
                 var r = SideCircle;
                 // 빈손 소환 폭발 직후에는 버튼이 잠깐 덜덜 떨린다.
                 r.position += BombJitter();
-                // 리롤 비용 표: 소환 버튼 바로 위. 무료가 남으면 "↻ 무료 n", 다 쓰면 다음 리롤 정수 "↻ ◆ n"(모자라면 빨강).
+                // 리롤 비용 표: 버튼 바로 위, 돌리기 뒤에만(그때부터 무료 리롤이 주어진다). 무료가 남으면 "무료 n회", 다 쓰면 다음 리롤 정수(모자라면 빨강).
                 int freeLeft = run.FreeRollsLeft(data), cost = run.RollCost(data);
-                // 2026-12-15 사용자 요청: 위에 "리롤 비용", 아래에 "무료 n회"(한글) 또는 정수 아이콘 + 숫자(모자라면 빨강)
                 // 2026-12-15 사용자 요청: 106×52 → 64×32(너무 작아 안 보임) → 84×42(처음의 약 80%)
                 var tag = new Rect(r.center.x - 42, r.y - 48, 84, 42);
-                bool paid = freeLeft == 0, poor = paid && run.essence < cost;
-                Fill(tag, new Color(.04f, .06f, .09f, .9f), 8);
-                Outline(tag, paid ? (poor ? Warn : Gold) : new Color(1, 1, 1, .18f), paid ? 1.5f : 1, 8);
-                Label(new Rect(tag.x, tag.y + 2, tag.width, 15), "리롤 비용", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-                if (paid)
+                if (run.spun)
                 {
-                    string rollPrice = cost.ToString();
-                    text.fontSize = 17; text.fontStyle = FontStyle.Bold;
-                    float tw = text.CalcSize(new GUIContent(rollPrice)).x, left = tag.center.x - (14 + 5 + tw) / 2;
-                    EssenceIcon(new Vector2(left + 7, tag.y + 29), 7);
-                    Label(new Rect(left + 19, tag.y + 18, tw + 6, 22), rollPrice, 17, poor ? Warn : Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    bool paid = freeLeft == 0, poor = paid && run.essence < cost;
+                    Fill(tag, new Color(.04f, .06f, .09f, .9f), 8);
+                    Outline(tag, paid ? (poor ? Warn : Gold) : new Color(1, 1, 1, .18f), paid ? 1.5f : 1, 8);
+                    Label(new Rect(tag.x, tag.y + 2, tag.width, 15), "리롤 비용", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    if (paid)
+                    {
+                        string rollPrice = cost.ToString();
+                        text.fontSize = 17; text.fontStyle = FontStyle.Bold;
+                        float tw = text.CalcSize(new GUIContent(rollPrice)).x, left = tag.center.x - (14 + 5 + tw) / 2;
+                        EssenceIcon(new Vector2(left + 7, tag.y + 29), 7);
+                        Label(new Rect(left + 19, tag.y + 18, tw + 6, 22), rollPrice, 17, poor ? Warn : Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    }
+                    else Label(new Rect(tag.x, tag.y + 18, tag.width, 22), $"무료 {freeLeft}회", 14, new Color32(142, 224, 122, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
-                else Label(new Rect(tag.x, tag.y + 18, tag.width, 22), $"무료 {freeLeft}회", 14, new Color32(142, 224, 122, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
-                // 소환 버튼: 안에 이번 소환 금전 비용(라운드 안에서 한 번마다 오름). 모자라면 어둡게, 비용은 빨강.
-                bool can = run.CanSummon(data), on = GUI.enabled;
+                // 버튼(2026-12-18 사용자 결정): 처음에는 '돌리기' + 금전 비용 → 누르면 명식판 전체가 새로 나오고 '소환'(금전 표시 없음)으로 바뀐다.
+                // 소환하면 명식은 그대로 두고 다시 '돌리기'(오른 비용)로 돌아간다. 금전이 모자라면 어둡게, 비용은 빨강.
+                bool spin = !run.spun;
+                bool can = spin ? run.CanSpin(data) : run.CanSummon(data), on = GUI.enabled;
                 int price = run.SummonCost(data);
                 bool over = Hover(r) && can;
                 Fill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), new Color(.92f, .79f, .51f, !can ? .06f : over ? .35f : .18f), r.width / 2 + 4);
+                if (!spin && can)
+                {
+                    // 소환 차례: 바깥 고리가 천천히 숨 쉬어 누를 차례임을 알린다.
+                    float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 4);
+                    Outline(new Rect(r.x - 7, r.y - 7, r.width + 14, r.height + 14), new Color(1, .85f, .5f, .25f + .45f * pulse), 2.5f, r.width / 2 + 7);
+                }
                 Fill(r, !can ? new Color32(96, 90, 78, 255) : over ? new Color32(245, 219, 160, 255) : new Color32(228, 199, 135, 255), r.width / 2, Vertical);
                 Outline(r, new Color32(176, 140, 80, 255), 2, r.width / 2);
-                Label(new Rect(r.x, r.y + 12, r.width, 26), "소환", 19, can ? new Color32(42, 33, 20, 255) : new Color32(40, 36, 30, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
-                text.fontSize = 16; text.fontStyle = FontStyle.Bold;
-                float pw = text.CalcSize(new GUIContent(price.ToString())).x, px = r.center.x - (14 + 4 + pw) / 2;
-                GoldIcon(new Vector2(px + 7, r.y + 50), 7);
-                Label(new Rect(px + 18, r.y + 38, pw + 6, 24), price.ToString(), 16, can ? new Color32(110, 70, 20, 255) : (Color32)Warn, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Color ink = can ? new Color32(42, 33, 20, 255) : new Color32(40, 36, 30, 255);
+                if (spin)
+                {
+                    Label(new Rect(r.x, r.y + 12, r.width, 26), "돌리기", 18, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    text.fontSize = 16; text.fontStyle = FontStyle.Bold;
+                    float pw = text.CalcSize(new GUIContent(price.ToString())).x, px = r.center.x - (14 + 4 + pw) / 2;
+                    GoldIcon(new Vector2(px + 7, r.y + 50), 7);
+                    Label(new Rect(px + 18, r.y + 38, pw + 6, 24), price.ToString(), 16, can ? new Color32(110, 70, 20, 255) : (Color32)Warn, TextAnchor.MiddleLeft, FontStyle.Bold);
+                }
+                else Label(r, "소환", 22, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
                 GUI.enabled = on && can;
                 bool pressed = Hit(r);
                 GUI.enabled = on;
-                if (pressed)
+                if (pressed && spin)
+                {
+                    var before = (int[])run.hand.Clone();
+                    if (run.Spin(data, Draw)) { SwapAll(before); Save(); }
+                }
+                else if (pressed)
                 {
                     selected = -1; notice = "";
                     int firstId = run.nextId;
@@ -2923,7 +2941,141 @@ namespace Cheonmyeongrok
             Outline(r, c, 3, 6);
         }
 
-        void Reroll(int column, Part part) { if (run.Roll(column, part, data, Draw)) Save(); }
+        void Reroll(int column, Part part)
+        {
+            var before = (int[])run.hand.Clone();
+            if (!run.Roll(column, part, data, Draw)) return;
+            if (column >= 0 && part != Part.All) StartTileFx(before, TileFx.Swap, column, part == Part.Stem ? 0 : 1, 0);
+            else if (column >= 0) { StartTileFx(before, TileFx.Swipe, column, 0, 0); StartTileFx(before, TileFx.Swipe, column, 1, .03f); }
+            else if (part != Part.All) for (int i = 0; i < before.Length; i++) StartTileFx(before, TileFx.Swipe, i, part == Part.Stem ? 0 : 1, (before.Length - 1 - i) * .06f);
+            else SwapAll(before);
+            Save();
+        }
+
+        // 전체가 바뀔 때(전체 리롤·돌리기): 여덟 칸이 오른쪽 기둥부터 차례로 굴러 들어온다.
+        void SwapAll(int[] before)
+        {
+            for (int i = 0; i < before.Length; i++)
+                for (int row = 0; row < 2; row++) StartTileFx(before, TileFx.Swap, i, row, (before.Length - 1 - i) * .06f + row * .03f);
+        }
+
+        // ── 명식 칸 연출(2026-12-18 사용자 요청) ──
+        //   Swipe(행·기둥 리롤): 새 칸이 오른쪽에서 왼쪽으로 '촥' 밀고 들어오고 예전 칸은 왼쪽으로 밀려난다(칸 안에서만).
+        //   Swap(한 칸·전체 리롤, 돌리기): 굴러온 돌이 박힌 돌을 빼내듯 새 칸이 오른쪽 위 대각선에서 들어오고 예전 칸은 왼쪽 위 대각선으로 빠져나간다.
+        //   Flip(음양 전환): 칸이 세로축으로 뒤집히며(빛이 왼쪽 → 오른쪽으로 지나감) 반쯤에서 새 칸으로 바뀐다.
+        enum TileFx { None, Swipe, Swap, Flip }
+        const float SwipeTime = .32f, SwapTime = .42f, FlipTime = .38f;
+        readonly TileFx[] tileFx = new TileFx[8];
+        readonly float[] tileFxAt = new float[8];
+        readonly int[] tileFxOld = new int[8];
+        // 칸 연출에서 Fill·Outline·Block·DrawTexture에 곱하는 투명도(GUI.color가 닿지 않는 그리기용)
+        static float Fade = 1;
+
+        void StartTileFx(int[] before, TileFx fx, int column, int row, float delay)
+        {
+            int k = column * 2 + row;
+            if (k < 0 || k >= tileFx.Length) return;
+            tileFx[k] = fx;
+            tileFxAt[k] = Time.unscaledTime + delay;
+            tileFxOld[k] = before[column];
+        }
+
+        // 칸 하나(천간 row 0 · 지지 row 1)의 내용
+        void TileFace(Rect r, int row, int card)
+        {
+            if (row == 0)
+            {
+                int stem = Stem(card), element = StemElement(card);
+                BoardTile(r, element, stem % 2 == 0, true);
+                Label(new Rect(r.x + 14, r.y + 8, 124, 96), Stems[stem].ToString(), 84, HanjaTone(element, stem % 2 == 0), TextAnchor.MiddleCenter);
+                Label(new Rect(r.x + 14, r.y + 98, 124, 34), StemNames[stem].ToString(), 28, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Badge(r, element);
+            }
+            else
+            {
+                int branch = Branch(card), element = BranchElements[branch];
+                BoardTile(r, element, branch % 2 == 0, false);
+                Paint(new Rect(r.x + 116, r.y + 8, 130, 116), "animals/animal-" + branch);
+                Label(new Rect(r.x + 14, r.y + 8, 124, 96), Branches[branch].ToString(), 84, HanjaTone(element, branch % 2 == 0), TextAnchor.MiddleCenter);
+                Label(new Rect(r.x + 24, r.yMax - 52, 170, 36), $"{BranchNames[branch]} · {AnimalNames[branch]}", 28, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Badge(r, element);
+            }
+        }
+
+        // 투명도 alpha로 칸 내용을 그린다(글자·그림은 GUI.color, 바탕은 Fade).
+        void FadedFace(Rect r, int row, int card, float alpha)
+        {
+            if (alpha <= .01f) return;
+            Color color = GUI.color;
+            GUI.color = new Color(color.r, color.g, color.b, color.a * alpha);
+            Fade = alpha;
+            TileFace(r, row, card);
+            Fade = 1;
+            GUI.color = color;
+        }
+
+        // 칸을 그린다. 연출 중이면 true.
+        bool AnimatedTile(Rect r, int column, int row, int card)
+        {
+            int k = column * 2 + row;
+            var fx = tileFx[k];
+            if (fx == TileFx.None) { TileFace(r, row, card); return false; }
+            float time = fx == TileFx.Swipe ? SwipeTime : fx == TileFx.Swap ? SwapTime : FlipTime;
+            float p = (Time.unscaledTime - tileFxAt[k]) / time;
+            int old = tileFxOld[k];
+            if (p >= 1) { tileFx[k] = TileFx.None; TileFace(r, row, card); return false; }
+            if (p < 0) { TileFace(r, row, old); return true; }
+            if (Event.current.type != EventType.Repaint) return true;
+            float e = 1 - (1 - p) * (1 - p) * (1 - p);   // 처음 빠르고 끝에 느리게
+            if (fx == TileFx.Swipe)
+            {
+                // 칸 안에서만 보이게 자르고, 새 칸이 오른쪽에서 밀고 들어오며 예전 칸을 왼쪽으로 밀어낸다.
+                BeginClipAt(r);
+                clipDepth++;
+                var local = new Rect(0, 0, r.width, r.height);
+                float shift = e * r.width;
+                TileFace(new Rect(-shift, 0, r.width, r.height), row, old);
+                TileFace(new Rect(r.width - shift, 0, r.width, r.height), row, card);
+                // 새 칸 앞머리를 따라가는 빛줄기
+                float edge = r.width - shift;
+                Fill(new Rect(edge - 6, 0, 12, r.height), new Color(1, .95f, .8f, .55f * (1 - p)), 0);
+                Fill(new Rect(edge, 0, 40, r.height), new Color(1, .9f, .6f, .18f * (1 - p)), 0);
+                clipDepth--;
+                EndClipAt();
+            }
+            else if (fx == TileFx.Swap)
+            {
+                const float D = 110;
+                // 예전 칸: 왼쪽 위로 빠르게 빠져나가며 흐려진다.
+                float out1 = Mathf.Clamp01(p / .7f), go = out1 * out1;
+                FadedFace(new Rect(r.x - D * go, r.y - D * go, r.width, r.height), row, old, 1 - out1);
+                // 새 칸: 조금 늦게 오른쪽 위에서 들어와 살짝 눌리듯 박힌다(끝에 작게 튕김).
+                float in1 = Mathf.Clamp01((p - .12f) / .88f);
+                float back = 1 + 2.2f * Mathf.Pow(in1 - 1, 3) + 1.2f * Mathf.Pow(in1 - 1, 2);   // easeOutBack
+                float d = D * (1 - back);
+                FadedFace(new Rect(r.x + d, r.y - d, r.width, r.height), row, card, Mathf.Clamp01(in1 * 2.5f));
+                // 박히는 순간 테두리 번쩍
+                if (in1 > .75f) Outline(r, new Color(1, .92f, .7f, (1 - in1) * 3.2f), 3, 9);
+            }
+            else
+            {
+                // 세로축으로 뒤집기: 앞 절반은 예전 칸이 좁아지고, 뒤 절반은 새 칸이 넓어진다.
+                bool first = p < .5f;
+                float sx = Mathf.Abs(Mathf.Cos(p * Mathf.PI));
+                Matrix4x4 matrix = GUI.matrix;
+                var axis = r.center;
+                GUI.matrix = matrix * Matrix4x4.TRS(axis, Quaternion.identity, new Vector3(Mathf.Max(.02f, sx), 1, 1)) * Matrix4x4.TRS(-axis, Quaternion.identity, Vector3.one);
+                clipDepth++;
+                TileFace(r, row, first ? old : card);
+                // 기울어진 면의 그늘과 왼쪽 → 오른쪽으로 지나가는 빛
+                Fill(r, new Color(0, 0, 0, .45f * (1 - sx)), 9);
+                float sweep = Mathf.Lerp(-30, r.width + 30, p);
+                Fill(new Rect(r.x + sweep - 15, r.y, 30, r.height), new Color(1, 1, 1, .22f * Mathf.Sin(p * Mathf.PI)), 0);
+                clipDepth--;
+                GUI.matrix = matrix;
+            }
+            return true;
+        }
 
         // 명식 칸 바탕색: 양은 오행 색, 음은 남색 쪽으로 어둡게
         static Color TileTone(int element, bool yang) =>
@@ -3014,13 +3166,13 @@ namespace Cheonmyeongrok
         static void Fill(Rect r, Color c, float radius, Texture texture = null)
         {
             if (Event.current.type == EventType.Repaint)
-                GUI.DrawTexture(r, texture ? texture : Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, c, 0, radius);
+                GUI.DrawTexture(r, texture ? texture : Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(c.r, c.g, c.b, c.a * Fade), 0, radius);
         }
 
         static void Outline(Rect r, Color c, float width, float radius)
         {
             if (Event.current.type == EventType.Repaint)
-                GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, c, width, radius);
+                GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(c.r, c.g, c.b, c.a * Fade), width, radius);
         }
 
         static bool Hover(Rect r) => GUI.enabled && r.Contains(Event.current.mousePosition);
@@ -3140,7 +3292,7 @@ namespace Cheonmyeongrok
         {
             if (Event.current.type != EventType.Repaint) return;
             Color old = GUI.color;
-            GUI.color = color;
+            GUI.color = new Color(color.r, color.g, color.b, color.a * Fade);
             GUI.DrawTexture(rect, Texture2D.whiteTexture);
             GUI.color = old;
         }

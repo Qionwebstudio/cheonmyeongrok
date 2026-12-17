@@ -26,7 +26,7 @@
 - 업적(`DrawAchievements`·`AchievementCard`, 8열 격자, 정수 아이콘은 돌리지 않는 마름모 그림 `GemTexture`)·명성(`DrawFame`·`FameCard`, 트로피 오른쪽 名 버튼)·달성 알림(`DrawAchievementToast`, 소환 버튼 밑)·보상 색 줄(`RewardLine`): 왼쪽 위 트로피 버튼(도감 오른쪽)과 업적 칸. 규칙은 `DefenseRun.CheckAchievements`(동물이 늘 때)·`Claim`(금전), 데이터는 `achievements`. 명성은 업적과 따로: 데이터 `fame`, 저장 `fameReached`, 판정 `FameProgress`(업적 수 + `bountyTotal`), `CheckAchievements`가 업적 다음에 함께 확인.
 - 화면 흐름(`SanctuaryHome`): `View` Birth → Reading → Home → Maps(`DrawMaps`, 맵 5개 격자) → Game. 장면 전환은 `FadeTo(action)`(검게 덮인 순간 action 실행, `FadeInput`·`DrawFade`는 `OnGUI` 처음·끝). 맵 이름 `MapNames`, 배경 `FieldBackgrounds`(같은 순서), 판의 맵은 `DefenseRun.map`.
 - 소환 연출: `summonFx`(id → 시작 시각, 미래 시각이면 그때까지 그리지 않음), 새 동물은 `TrackNewBeasts`가 자동으로 건다. 판을 읽으면 `ResetBeastFx(intro)`(새 원정 시작 연출: `IntroHiding` 동안 명식판·버튼 숨김, `DrawIntroCaption`).
-- 금전 소환: `DefenseRun.SummonCost`(라운드 안에서 오름)·`CanSummon`, 소환하면 `hand`를 새로 받는다. `Advance`에서 라운드 수입·이자(`Interest`).
+- 돌리기 → 소환: `DefenseRun.Spin`(금전 `SummonCost`를 내고 `hand`를 새로 받음, `spun` = true, 리롤 횟수 처음부터)·`CanSpin`, `Summon`은 `spun`일 때만 하고 명식은 그대로 둔다. 명식 칸 연출은 `Sanctuary.AnimatedTile`(`TileFx` Swipe·Swap·Flip, `StartTileFx`, 투명도 `Fade`). `Advance`에서 라운드 수입·이자(`Interest`).
 - 조합 시너지 현황(`DrawSynergyTracker`): 효과가 켜진 오행·삼합·방합만 오른쪽 위에 세로로(최대 7줄). 누르면 시너지 표를 연다.
 
 ## `Assets/Scripts/Sanctuary.cs` (MonoBehaviour, partial)
