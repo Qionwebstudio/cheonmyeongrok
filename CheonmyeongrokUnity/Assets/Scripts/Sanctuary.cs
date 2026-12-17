@@ -24,7 +24,7 @@ namespace Cheonmyeongrok
             if (!caveTheme) return Click(r, caption);
             Fill(r, Hover(r) ? new Color(.12f, .17f, .24f, .95f) : new Color(.05f, .07f, .11f, .9f), 8);
             Outline(r, new Color(.92f, .79f, .51f, Hover(r) ? .8f : .45f), 1.5f, 8);
-            Label(r, caption, 14, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(r, caption, 12, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
             return Hit(r);
         }
         // 설계 좌표: 16:9(1422.2×800). 1920×1080 화면이면 1.35배로 꽉 찬다(2026-12-14, 예전 1360×800).
@@ -485,7 +485,12 @@ namespace Cheonmyeongrok
         static readonly Rect BoardRect = new Rect((Width - BoardScreenWidth) / 2, Height - 8 - BoardScreenWidth * 508 / 1130,
             BoardScreenWidth, BoardScreenWidth * 508 / 1130);
         // 오른쪽 위: 새 원정(도감은 왼쪽 위 아이콘, 디자인 전환 버튼은 없앴다)
-        static readonly Rect[] TopRects = { new Rect(Width - 290, 8, 88, 40), new Rect(Width - 386, 8, 88, 40) };
+        // 2026-12-17 사용자 요청: 가운데 정보줄(라이프·재화·총 라운드)과 겹치지 않게 작게 줄여, 정보줄 오른쪽 끝 ~ 일시정지 버튼 사이 가운데에 둔다.
+        //   [0] 새 원정(오른쪽) · [1] 연습(왼쪽)
+        const float HudGateWidth = 128, HudGateGap = 10, HudBarWidth = 544, TopButtonWidth = 84, TopButtonGap = 8;
+        static float TopButtonsLeft => Width / 2 + (HudGateWidth + HudGateGap + HudBarWidth) / 2
+            + (Width - 162 - (Width / 2 + (HudGateWidth + HudGateGap + HudBarWidth) / 2) - (TopButtonWidth * 2 + TopButtonGap)) / 2;
+        static readonly Rect[] TopRects = { new Rect(TopButtonsLeft + TopButtonWidth + TopButtonGap, 11, TopButtonWidth, 34), new Rect(TopButtonsLeft, 11, TopButtonWidth, 34) };
 
         // 명식판 왼쪽 아이콘 버튼(좌우로 나란히, 아래쪽 맞춤): 업그레이드(굵은 위 화살표), 현상금 보스(해골과 엇갈린 뼈).
         // 누르면 명식판 위로 칸이 열린다(한 번에 하나). 쓸 수 있는 것이 있으면 금색 점.
@@ -1329,7 +1334,7 @@ namespace Cheonmyeongrok
         {
             float cx = area.center.x;
             // 라이프는 재화와 헷갈리지 않게 맨 왼쪽 따로 붉은 칸(2026-12-15 사용자 요청): ♥ + 남은 개수, 아래 라이프 칸(남은 만큼 빨강, 잃은 칸은 어둡게)
-            const float gateWidth = 128, gateGap = 10, barWidth = 544;
+            const float gateWidth = HudGateWidth, gateGap = HudGateGap, barWidth = HudBarWidth;
             float left = cx - (gateWidth + gateGap + barWidth) / 2;
             var gateBox = new Rect(left, area.y + 8, gateWidth, 40);
             Fill(gateBox, new Color(.16f, .06f, .07f, .92f), 10);
