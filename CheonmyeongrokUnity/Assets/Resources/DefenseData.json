@@ -5,7 +5,7 @@
   "bossLeak": 3,
   "counterBonus": 0.5,
   "hordeElement": false,
-  "bossTicket": 1,
+  "bossTicket": 2,
   "rerolls": 2,
   "rerollEssence": 1,
   "rerollEssenceStep": 1,
@@ -29,6 +29,9 @@
     {"id": "hundred-ghosts", "name": "백귀 퇴치", "goal": "적 처치", "kind": "kills", "count": 100, "gold": 150},
     {"id": "rich", "name": "만석꾼", "goal": "금전 모으기", "kind": "gold", "count": 1000, "gold": 300, "essence": 1},
     {"id": "yinyang", "name": "음양오행", "goal": "양오행 · 음오행 모두 모으기", "kind": "yinyang", "tier": 0, "gold": 500, "essence": 3},
+    {"id": "fame-1", "name": "이름이 알려지다", "goal": "[명성 ①]", "kind": "fame", "count": 4, "bosses": 1, "gold": 300, "essence": 2},
+    {"id": "fame-2", "name": "소문난 사냥꾼", "goal": "[명성 ②]", "kind": "fame", "count": 8, "bosses": 3, "gold": 600, "essence": 4, "ticket": 3},
+    {"id": "fame-3", "name": "천하에 이름을 떨치다", "goal": "[명성 ③]", "kind": "fame", "count": 13, "bosses": 5, "gold": 1000, "essence": 7, "ticket": 4},
     {"id": "dog-rooster", "name": "닭 쫓던 개", "goal": "개 · 닭 새끼", "members": [10, 9], "tier": 0, "count": 1, "gold": 150},
     {"id": "livestock", "name": "가축 총동원 (쥐 포함)", "goal": "말 · 소 · 돼지 · 쥐 새끼", "members": [6, 1, 11, 0], "tier": 0, "count": 1, "gold": 250, "essence": 1},
     {"id": "sheep-dog", "name": "양두구육", "goal": "양 · 개 새끼 2씩", "members": [7, 10], "tier": 0, "count": 2, "exact": true, "gold": 200},
@@ -139,7 +142,7 @@
     "warden": {"name": "산문귀", "hp": 189, "attack": 33, "period": 1.25, "speed": 0.16, "breach": 18, "soul": 10},
     "bounty": {"name": "금두꺼비", "hp": 1, "attack": 0, "period": 1, "speed": 0.16, "breach": 0}
   },
-  "bounty": {"start": 1, "cooldown": 3, "limit": 12, "x": 0.9, "stop": 0.5, "hp": [2900, 7100, 11400, 16500, 22600, 29900], "attack": [140, 245, 290, 335, 385, 440], "reward": [0, 0, 0, 5, 6, 7], "gold": [150, 250, 350, 450, 550, 650], "cooldowns": [3, 4, 5, 6, 7, 8], "penalty": [2, 3, 4, 5, 6, 10], "unlock": [3, 5, 8, 11, 14, 17], "ticket": [0, 0, 1, 1, 2, 2]},
+  "bounty": {"start": 1, "cooldown": 3, "limit": 12, "x": 0.9, "stop": 0.5, "hp": [2900, 7100, 11400, 16500, 22600, 29900], "attack": [140, 245, 290, 335, 385, 440], "reward": [0, 0, 0, 5, 6, 7], "gold": [150, 250, 350, 450, 550, 650], "cooldowns": [3, 4, 5, 6, 7, 8], "penalty": [2, 3, 4, 5, 6, 10], "ticket": [1, 1, 2, 2, 3, 3]},
   "quests": [
     {"id": "wood","name": "녹림의 벗","goal": "목 동물 2종 수집","members": [2,3],"bonus": 2,"repair": 1},
     {"id": "fire","name": "불꽃의 벗","goal": "화 동물 2종 수집","members": [5,6],"bonus": 2,"repair": 1},
