@@ -16,6 +16,9 @@ namespace Cheonmyeongrok
         // 오행 상극 피해(2026-12-17 사용자 결정): 아군 오행이 적 오행을 이기면(목→토, 화→금, 토→수, 금→목, 수→화) 주는 피해 +counterBonus.
         // 적 오행은 아직 정하지 않았다: hordeElement가 true면 십이지 무리·정규 보스가 그 라운드 동물의 오행을 갖고, false면 오행 없음(상극 없음).
         public double counterBonus = .5;
+        // 선택 소환권(2026-12-17 사용자 제안): 정규 보스를 잡으면 bossTicket 등급(1 성체, 0이면 없음), 현상금 보스 k는 bounty.ticket[k-1] 등급
+        // 동물 하나를 골라 소환하는 권을 받는다(2 왕).
+        public int bossTicket = 1;
         public bool hordeElement;
         // fodderRefund: 제물이 그 단계에서 더 쌓은 경험치 중 받는 쪽에 넘겨주는 비율
         public double tick, zoneLeft, zoneRight, moveLeft, moveRight, sight, walkSpeed, fodderRefund;
@@ -107,7 +110,7 @@ namespace Cheonmyeongrok
         // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
         // 놓쳤을 때 잃는 라이프 penalty(마지막 보스는 놓치면 바로 실패). 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
         // unlock[k-1]: 보스 k를 열려면 달성해야 하는 업적 수(2026-12-17 사용자 결정, 어떤 업적이든 개수로 센다).
-        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, gold, cooldowns, penalty, unlock; }
+        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, gold, cooldowns, penalty, unlock, ticket; }
 
         // 종 번호: 0–11 십이지, 12–15 사신, 16–19 계절 동물, 20– 영물
         public Unit UnitAt(int species) => species < 12 ? animals[species] : species < 16 ? divine[species - 12]
@@ -179,6 +182,8 @@ namespace Cheonmyeongrok
         // 이번에 새로 달성한 업적(화면이 '업적 달성' 알림을 띄우고 비운다, 저장하지 않음)
         [NonSerialized] public List<DefenseData.Achievement> freshAchievements = new List<DefenseData.Achievement>();
         public int pets, birthAnimal = -1;
+        // 선택 소환권: 받은 권마다 소환할 등급(1 성체 · 2 왕). 정비 때 십이지 중 하나를 골라 쓴다.
+        public List<int> tickets = new List<int>();
         public List<string> achieved = new List<string>(), rewarded = new List<string>();
         public List<string> log = new List<string>();
         public List<Beast> beasts = new List<Beast>();
@@ -962,6 +967,7 @@ namespace Cheonmyeongrok
             achieved ??= new List<string>();
             rewarded ??= new List<string>();
             RewardPending(data);
+            tickets ??= new List<int>();
             if (upgrades == null || upgrades.Length != 4) upgrades = new int[4];
             // 신수 업그레이드는 한 칸으로 합쳤다. 예전 1–3단계 칸 중 가장 많이 한 횟수를 이어 받는다.
             if (specialUpgrades == null || specialUpgrades.Length != 1)
@@ -1358,10 +1364,17 @@ namespace Cheonmyeongrok
                         gold += coins;
                         bountyKills++;
                         bountyTotal++;
-                        log.Add($"현상금 보스 {boss} 처치 · 금전 +{coins}" + (reward > 0 ? $" · 정수 +{reward}" : ""));
+                        int ticket = data.bounty.ticket != null && boss <= data.bounty.ticket.Length ? data.bounty.ticket[boss - 1] : 0;
+                        if (ticket > 0) (tickets ??= new List<int>()).Add(ticket);
+                        log.Add($"현상금 보스 {boss} 처치 · 금전 +{coins}" + (reward > 0 ? $" · 정수 +{reward}" : "") + (ticket > 0 ? $" · {TierNames[ticket]} 선택 소환권" : ""));
                     }
                     else
                     {
+                        if (enemy.type == "warden" && data.bossTicket > 0)
+                        {
+                            (tickets ??= new List<int>()).Add(data.bossTicket);
+                            log.Add($"보스 처치 · {TierNames[data.bossTicket]} 선택 소환권");
+                        }
                         defeated++;
                         totalKills++;
                         soul += (IsHorde(enemy.type) ? enemy.soul : card.soul) * (Has(Fortune.Fee) ? 2 : 1);
@@ -1625,6 +1638,22 @@ namespace Cheonmyeongrok
             Place(beast, data, draw);
             beasts.Add(beast);
             if (species < 12) seen[species] = 1;
+            if (phase == Phase.Prepare) phase = Phase.Arrange;
+            CheckAchievements(data);
+            return true;
+        }
+
+        // 선택 소환권을 쓴다: 첫 권의 등급으로 고른 십이지 한 마리를 소환한다(진영 마리 수를 넘으면 합성으로 줄여야 싸울 수 있다).
+        public bool UseTicket(int species, DefenseData data, Func<int, int> draw)
+        {
+            if (!Editable || FortunePending || tickets == null || tickets.Count == 0 || species < 0 || species >= 12) return false;
+            int tier = Math.Max(0, Math.Min(2, tickets[0]));
+            tickets.RemoveAt(0);
+            var beast = new Beast { id = nextId++, species = species, tier = tier, lane = species % 2, level = GrowthOf(species, data).stageStart[tier] };
+            Place(beast, data, draw);
+            beasts.Add(beast);
+            seen[species] = 1;
+            summoned[data.ElementOf(species)]++;
             if (phase == Phase.Prepare) phase = Phase.Arrange;
             CheckAchievements(data);
             return true;

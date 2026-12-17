@@ -188,6 +188,7 @@ namespace Cheonmyeongrok
             DrawNotice();
             DrawBoard(new Rect(BoardRect.x, BoardRect.y, BoardRect.width, 0));
             DrawDock();
+            DrawTickets();
             DrawAchievementToast();
             GUI.enabled = enabled && !paused;
             if (TopButton(TopRects[0], practicing ? "연습 초기화" : "새 원정")) { confirmReset = !confirmReset; codex = false; }
@@ -620,6 +621,7 @@ namespace Cheonmyeongrok
             if (practicing && run.Editable && PracticeRect.Contains(screen)) return true;
             foreach (var r in TopRects) if (r.Contains(screen)) return true;
             if (DockButton(Dock.Upgrade).Contains(screen) || DockButton(Dock.Bounty).Contains(screen)) return true;
+            if (TicketShown && (ticketOpen ? TicketPanel : TicketBadge).Contains(screen)) return true;
             return dock != Dock.None && DockPanel(dock).Contains(screen);
         }
 
