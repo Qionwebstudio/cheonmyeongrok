@@ -181,7 +181,7 @@ namespace Cheonmyeongrok
             // 장면 전환(페이드) 중에는 누르기를 막고, 화면이 다 어두워진 순간에 다음 장면으로 바꾼다.
             FadeInput();
             if (view != View.Game || run == null) DrawFront();
-            else DrawGame();
+            else { DrawGame(); DrawHurt(); }
             DrawFade();
         }
 
@@ -192,6 +192,7 @@ namespace Cheonmyeongrok
             else fortuneAt = -1;
             Block(new Rect(0, 0, Width, Height), Ink);
             TrackNewBeasts();
+            TrackHurt();
             // 새 원정 시작 연출 중에는 누르기를 막고 전장(과 띠 선물)만 그린다. 명식판·버튼은 그 뒤에 나타난다.
             bool intro = IntroHiding;
             if (intro && Event.current.isMouse) Event.current.Use();
@@ -2693,6 +2694,40 @@ namespace Cheonmyeongrok
                 Notify($"⚠ 마리 수 초과 · {crowded}", true);
                 noticeShown = "";   // 같은 알림을 다시 눌러도 2초를 처음부터
                 shakeAt = Time.unscaledTime;
+            }
+        }
+
+        // ── 라이프를 잃은 순간(2026-12-17 사용자 요청): 적·보스를 흘려 라이프가 줄면 화면이 흔들리고 아주 살짝 붉게 번쩍인다. ──
+        const float HurtTime = .6f;
+        float hurtAt = -1;
+        DefenseRun hurtRun;
+        int hurtGate;
+
+        void TrackHurt()
+        {
+            if (Event.current.type != EventType.Layout) return;
+            // 다른 판을 불러왔으면 비교하지 않고 기준만 새로 잡는다.
+            if (hurtRun != run) { hurtRun = run; hurtGate = run.gate; return; }
+            if (run.gate < hurtGate) shakeAt = hurtAt = Time.unscaledTime;
+            hurtGate = run.gate;
+        }
+
+        void DrawHurt()
+        {
+            if (hurtAt < 0 || Event.current.type != EventType.Repaint) return;
+            float t = (Time.unscaledTime - hurtAt) / HurtTime;
+            if (t >= 1) { hurtAt = -1; return; }
+            float a = 1 - t * t;
+            // 화면 전체는 아주 옅게, 가장자리는 조금 더 진하게(안쪽으로 갈수록 옅어지는 띠 여러 겹)
+            Fill(new Rect(0, 0, Width, Height), new Color(.85f, .05f, .05f, .07f * a), 0);
+            for (int k = 0; k < 5; k++)
+            {
+                float d = 14 + k * 14;
+                var c = new Color(.85f, .05f, .05f, .05f * a);
+                Fill(new Rect(0, 0, Width, d), c, 0);
+                Fill(new Rect(0, Height - d, Width, d), c, 0);
+                Fill(new Rect(0, d, d, Height - d * 2), c, 0);
+                Fill(new Rect(Width - d, d, d, Height - d * 2), c, 0);
             }
         }
 
