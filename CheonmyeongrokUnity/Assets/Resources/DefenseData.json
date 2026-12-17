@@ -31,8 +31,8 @@
     {"id": "rabbit-burrows", "name": "교토삼굴", "goal": "토끼 새끼 3", "members": [3], "tier": 0, "count": 3, "exact": true, "gold": 150},
     {"id": "snake-legs", "name": "사족", "goal": "뱀 새끼 4", "members": [5], "tier": 0, "count": 4, "exact": true, "gold": 250, "essence": 1},
     {"id": "three-three", "name": "삼삼오오", "goal": "양 새끼 3 · 쥐 새끼 3", "members": [7, 0], "tier": 0, "count": 3, "exact": true, "gold": 300, "essence": 1},
-    {"id": "mountain-spring", "name": "깊은 산속 옹달샘", "goal": "토끼 · 호랑이 · 원숭이 새끼 2씩", "members": [3, 2, 8], "tier": 0, "count": 2, "exact": true, "gold": 350, "essence": 1},
-    {"id": "livestock", "name": "외양간 식구들", "goal": "말 · 소 · 돼지 · 쥐 새끼", "members": [6, 1, 11, 0], "tier": 0, "count": 1, "gold": 250, "essence": 1},
+    {"id": "mountain-spring", "name": "깊은 산속 옹달샘", "goal": "산짐승 새끼 2씩", "members": [3, 2, 8], "tier": 0, "count": 2, "exact": true, "gold": 350, "essence": 1},
+    {"id": "livestock", "name": "외양간 식구들", "goal": "가축 새끼 넷", "members": [6, 1, 11, 0], "tier": 0, "count": 1, "gold": 250, "essence": 1},
     {"id": "zodiac-picnic", "name": "십이지 소풍", "goal": "열두 동물 동시", "members": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], "tier": 0, "count": 1, "gold": 400, "essence": 2},
     {"id": "three-piglets", "name": "아기 돼지 삼 형제", "goal": "돼지 새끼 · 성체 · 왕", "members": [11, 11, 11], "tiers": [0, 1, 2], "count": 1, "exact": true, "gold": 500, "essence": 3},
     {"id": "dog-rooster", "name": "닭 쫓던 개", "goal": "개 새끼 · 닭 성체", "members": [10, 9], "tiers": [0, 1], "count": 1, "gold": 200},
@@ -52,11 +52,11 @@
     {"id": "horse-tiger", "name": "기호지세", "goal": "호랑이 왕 · 말 성체", "members": [2, 6], "tiers": [2, 1], "count": 1, "gold": 450, "essence": 2},
     {"id": "pig-pearl", "name": "돼지 목에 진주", "goal": "돼지 새끼 · 원숭이 왕", "members": [11, 8], "tiers": [0, 2], "count": 1, "gold": 400, "essence": 2},
     {"id": "two-tigers", "name": "일산불용이호", "goal": "호랑이 왕 2", "members": [2], "tier": 2, "count": 2, "exact": true, "gold": 800, "essence": 4},
-    {"id": "four-cardinal", "name": "동서남북", "goal": "쥐 · 말 · 토끼 · 닭 왕", "members": [0, 6, 3, 9], "tier": 2, "count": 1, "gold": 1200, "essence": 7},
+    {"id": "four-cardinal", "name": "동서남북", "goal": "정방위 왕 넷", "members": [0, 6, 3, 9], "tier": 2, "count": 1, "gold": 1200, "essence": 7},
     {"id": "left-right", "name": "좌청룡 우백호", "goal": "청룡 · 백호", "path": "divine", "members": [12, 14], "tier": 2, "count": 1, "gold": 500, "essence": 3},
     {"id": "south-north", "name": "남주작 북현무", "goal": "주작 · 현무", "path": "divine", "members": [13, 15], "tier": 2, "count": 1, "gold": 500, "essence": 3},
-    {"id": "four-guardians", "name": "사신 집결", "goal": "청룡 · 백호 · 주작 · 현무", "path": "divine", "members": [12, 14, 13, 15], "tier": 2, "count": 1, "gold": 1200, "essence": 8},
-    {"id": "four-seasons", "name": "사계절 한 바퀴", "goal": "봄사슴 · 여름제비 · 가을다람쥐 · 겨울여우", "path": "divine", "members": [16, 17, 18, 19], "tier": 2, "count": 1, "gold": 1000, "essence": 7}
+    {"id": "four-guardians", "name": "사신 집결", "goal": "사신 넷", "path": "divine", "members": [12, 14, 13, 15], "tier": 2, "count": 1, "gold": 1200, "essence": 8},
+    {"id": "four-seasons", "name": "사계절 한 바퀴", "goal": "계절 동물 넷", "path": "divine", "members": [16, 17, 18, 19], "tier": 2, "count": 1, "gold": 1000, "essence": 7}
   ],
   "fame": [
     {"id": "fame-1", "name": "이름이 알려지다", "goal": "[①]", "count": 5, "missions": 1, "gold": 150, "essence": 1},

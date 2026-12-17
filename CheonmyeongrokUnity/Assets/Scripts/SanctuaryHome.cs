@@ -1369,7 +1369,7 @@ namespace Cheonmyeongrok
         //    명성은 업적이 아니라 따로 있는 개념(데이터 fame)으로, 트로피 오른쪽 '명성' 버튼의 칸에 보여 준다. ──
         bool showAchievements, showFame;
         const int AchievementColumns = 8;
-        const float AchievementCardWidth = 98, AchievementCardHeight = 90, AchievementGap = 6, AchievementHead = 32, AchievementMaxHeight = 392;   // 2026-12-17 사용자 요청: 150 → 132 → 106 → 98×94(8열, 조건 한 줄이라 낮게, 24개가 스크롤 없이 3줄)
+        const float AchievementCardWidth = 98, AchievementCardHeight = 100, AchievementGap = 6, AchievementHead = 32, AchievementMaxHeight = 392;   // 2026-12-17 사용자 요청: 150 → 132 → 106 → 98×94(8열, 조건 한 줄이라 낮게, 24개가 스크롤 없이 3줄)
         float achievementScroll, achievementDragY, achievementDragFrom;
         bool achievementDragging, achievementMoved;
         static readonly Color EssenceTone = new Color32(196, 150, 255, 255), DoneTone = new Color32(140, 224, 140, 255);
@@ -1546,54 +1546,62 @@ namespace Cheonmyeongrok
 
             // 이름 · 조건 · 보상: 이름은 이름끼리(11), 조건은 조건끼리(10) 같은 크기(2026-12-17 사용자 요청)
             Label(new Rect(r.x + 3, r.y + 40, r.width - 6, 16), a.name, 11, done ? DoneTone : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            // 동물 조건은 초상화가 동물을 보여 주므로 "새끼 2마리씩"처럼 등급(색)과 마리 수만 짧게
+            // 동물 조건은 이름을 등급 색으로("개 · 닭×2"), 두 줄까지. 두 줄을 넘으면 데이터의 짧은 요약(goal)을 쓴다(2026-12-17 사용자 요청).
             string condition = members ? MemberCondition(a, done || waiting) : a.goal;
-            Label(new Rect(r.x + 3, r.y + 55, r.width - 6, 14), condition, 10, done || waiting ? Muted : Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (members && !FitsTwoLines(condition, r.width - 6)) condition = a.goal;
+            Label(new Rect(r.x + 3, r.y + 55, r.width - 6, 26), condition, 10, done || waiting ? Muted : Cream, TextAnchor.MiddleCenter, FontStyle.Bold, true);
 
             // 보상 줄: 금전(금색) · 정수(보라) · 부적(하늘색)
-            var reward = new Rect(r.x + 3, r.y + 71, r.width - 6, 15);
+            var reward = new Rect(r.x + 3, r.y + 83, r.width - 6, 15);
             Fill(reward, new Color(.96f, .84f, .43f, done ? .05f : .10f), 6);
             RewardLine(reward, a.gold, a.essence, a.ticket, a.ticketCount, 10, done ? .55f : 1);
         }
 
-        // 동물 조건 글(2026-12-17 사용자 요청: 짧고 직관적으로): 어떤 동물인지는 초상화가 보여 주므로 등급과 마리 수만.
-        //   모두 같은 등급·같은 수면 "새끼 3마리" / 여럿이면 "새끼 2마리씩", 섞이면 "새끼 2 · 성체 1"(모두 1마리면 "왕 · 새끼").
-        //   등급 글자는 등급 색(새끼 흰색 · 성체 초록 · 왕 파랑 · 영수 보라), 신수는 "사신"·"계절"을 업적 이름(금색)과 다른 색으로.
-        //   dim이면 색 없이(완료·잠김). 한 번 만들어 기억한다.
+        // 동물 조건 글(2026-12-17 사용자 요청): 이름을 등급 색으로 "개 · 닭", 두 마리 이상이면 ×n. 신수는 업적 이름(금색)과 다른 청록색.
+        //   열두 동물을 다 모으는 업적만 "새끼 1마리씩"처럼 등급(색)과 마리 수로. dim이면 색 없이(완료·잠김). 한 번 만들어 기억한다.
         readonly Dictionary<string, string> memberConditions = new Dictionary<string, string>();
+        readonly Dictionary<string, bool> conditionFits = new Dictionary<string, bool>();
         static readonly Color DivineTone = new Color32(120, 220, 200, 255);
 
         string MemberCondition(DefenseData.Achievement a, bool dim)
         {
             string key = a.id + (dim ? "~" : "");
             if (memberConditions.TryGetValue(key, out var cached)) return cached;
-            int n = a.members.Length;
             string Paint(string s, Color c) => dim ? s : $"<color=#{ColorUtility.ToHtmlStringRGB(c)}>{s}</color>";
-            string WordAt(int k)
-            {
-                int s = a.members[k];
-                if (s >= 16) return Paint("계절", DivineTone);
-                if (s >= 12) return Paint("사신", DivineTone);
-                int tier = Mathf.Clamp(DefenseRun.TierAt(a, k), 0, 3);
-                return Paint(TierNames[tier], TierColor(s, tier));
-            }
-            bool sameTier = true, sameCount = true, allOne = true;
-            for (int k = 0; k < n; k++)
-            {
-                if (DefenseRun.TierAt(a, k) != DefenseRun.TierAt(a, 0) || (a.members[k] >= 16) != (a.members[0] >= 16) || (a.members[k] >= 12) != (a.members[0] >= 12)) sameTier = false;
-                if (DefenseRun.CountAt(a, k) != DefenseRun.CountAt(a, 0)) sameCount = false;
-                if (DefenseRun.CountAt(a, k) != 1) allOne = false;
-            }
+            int n = a.members.Length;
             string line;
-            if (sameTier && sameCount) line = $"{WordAt(0)} {DefenseRun.CountAt(a, 0)}마리" + (n > 1 ? "씩" : "");
+            if (n >= 12)
+            {
+                int tier = Mathf.Clamp(DefenseRun.TierAt(a, 0), 0, 3);
+                line = Paint($"{TierNames[tier]} 1마리씩", TierColor(a.members[0], tier));
+            }
             else
             {
                 var parts = new List<string>();
-                for (int k = 0; k < n; k++) parts.Add(allOne ? WordAt(k) : $"{WordAt(k)} {DefenseRun.CountAt(a, k)}");
+                for (int k = 0; k < n; k++)
+                {
+                    int s = a.members[k], need = DefenseRun.CountAt(a, k), tier = Mathf.Clamp(DefenseRun.TierAt(a, k), 0, 3);
+                    string name = Name(s) + (need > 1 ? $"×{need}" : "");
+                    parts.Add(Paint(name, s >= 12 ? DivineTone : TierColor(s, tier)));
+                }
                 line = string.Join(" · ", parts);
             }
             memberConditions[key] = line;
             return line;
+        }
+
+        // 조건 글이 폭 안에 두 줄 이하로 들어가는가(글자 크기 10, 굵게). 한 번 재고 기억한다.
+        bool FitsTwoLines(string value, float width)
+        {
+            if (conditionFits.TryGetValue(value, out bool fits)) return fits;
+            text.fontSize = 10; text.fontStyle = FontStyle.Bold;
+            bool wrap = text.wordWrap;
+            text.wordWrap = true;
+            float two = text.CalcHeight(new GUIContent("가\n가"), width) + 1;
+            fits = text.CalcHeight(new GUIContent(value), width) <= two;
+            text.wordWrap = wrap;
+            conditionFits[value] = fits;
+            return fits;
         }
 
         // 보상을 색으로 한 줄에 가운데 정렬: 엽전 +금전 · 보석 +정수 · 등급 소환권
