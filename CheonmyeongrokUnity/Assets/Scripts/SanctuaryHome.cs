@@ -1196,15 +1196,39 @@ namespace Cheonmyeongrok
         static void EssenceIcon(Vector2 c, float s)
         {
             if (Event.current.type != EventType.Repaint) return;
-            // 45도 돌린 네모(마름모) 보석 + 왼쪽 위 밝은 면
-            Matrix4x4 old = GUI.matrix;
-            GUI.matrix = old * Matrix4x4.TRS(c, Quaternion.Euler(0, 0, 45), Vector3.one) * Matrix4x4.TRS(-c, Quaternion.identity, Vector3.one);
-            float h = s * .82f;
-            Fill(new Rect(c.x - h - 1, c.y - h - 1, h * 2 + 2, h * 2 + 2), new Color32(70, 30, 110, 255), 2);
-            Fill(new Rect(c.x - h, c.y - h, h * 2, h * 2), GemPurple, 2);
-            Fill(new Rect(c.x - h, c.y - h, h, h), new Color32(214, 170, 255, 255), 1.5f);
-            Fill(new Rect(c.x - h * .3f, c.y - h * .3f, h * .6f, h * .6f), new Color(1, 1, 1, .35f), 1);
-            GUI.matrix = old;
+            // 마름모 보석(위쪽 밝은 면). 예전에는 GUI.matrix를 45도 돌려 그렸는데, 업적 목록 같은 클립 안에서는 회전 중심이
+            // 어긋나 엉뚱한 자리에 그려졌다(2026-12-17 사용자 지적). 그래서 마름모 그림을 한 번 만들어 돌리지 않고 그린다.
+            float h = s * 1.18f;
+            GUI.DrawTexture(new Rect(c.x - h, c.y - h, h * 2, h * 2), GemTexture, ScaleMode.StretchToFill, true);
+        }
+
+        static Texture2D gemTexture;
+        static Texture2D GemTexture
+        {
+            get
+            {
+                if (gemTexture != null) return gemTexture;
+                const int size = 48;
+                const float half = (size - 1) / 2f;
+                gemTexture = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+                Color rim = new Color32(70, 30, 110, 255), light = new Color32(214, 170, 255, 255);
+                var pixels = new Color[size * size];
+                for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        float dx = x - half, dy = y - half, d = Mathf.Abs(dx) + Mathf.Abs(dy);
+                        // 텍스처 y는 아래가 0: dy > 0이 그림의 위쪽
+                        Color c = d > half ? Color.clear : d > half - 3 ? rim : dy > 0 && dx < 0 ? light : GemPurple;
+                        // 가장자리 부드럽게
+                        if (d > half - 1 && d <= half) c.a = half - d + .5f;
+                        // 가운데 작은 반짝임
+                        if (Mathf.Abs(dx + 3) + Mathf.Abs(dy - 3) < 4) c = Color.Lerp(c, Color.white, .45f);
+                        pixels[y * size + x] = c;
+                    }
+                gemTexture.SetPixels(pixels);
+                gemTexture.Apply();
+                return gemTexture;
+            }
         }
 
         // 정보줄 한 칸: 아이콘(0 금전·1 성문·2 소울·3 정수·4 처치) + 숫자를 칸 가운데에
@@ -1342,8 +1366,8 @@ namespace Cheonmyeongrok
         //    2026-12-17 사용자 요청: 1열 목록이 위아래로 너무 길어 격자(6열 카드)로. 카드마다 초상화·조건·색 보상이 잘 보이게.
         //    명성 업적은 업적 칸에서 빼고 트로피 오른쪽 '명성' 버튼의 칸으로 따로 보여 준다. ──
         bool showAchievements, showFame;
-        const int AchievementColumns = 6;
-        const float AchievementCardWidth = 106, AchievementCardHeight = 108, AchievementGap = 6, AchievementHead = 32, AchievementMaxHeight = 368;   // 2026-12-17 사용자 요청: 150 → 132 → 106(80%)
+        const int AchievementColumns = 8;
+        const float AchievementCardWidth = 98, AchievementCardHeight = 94, AchievementGap = 6, AchievementHead = 32, AchievementMaxHeight = 368;   // 2026-12-17 사용자 요청: 150 → 132 → 106 → 98×94(8열, 조건 한 줄이라 낮게, 24개가 스크롤 없이 3줄)
         float achievementScroll, achievementDragY, achievementDragFrom;
         bool achievementDragging, achievementMoved;
         static readonly Color EssenceTone = new Color32(196, 150, 255, 255), DoneTone = new Color32(140, 224, 140, 255);
@@ -1481,7 +1505,7 @@ namespace Cheonmyeongrok
                 bool twoRows = n > 4;
                 int perRow = twoRows ? (n + 1) / 2 : n;
                 float gap = twoRows ? 2 : 4;
-                float slot = Mathf.Min(twoRows ? 14 : 27, (inner - (perRow - 1) * gap) / perRow);
+                float slot = Mathf.Min(twoRows ? 13 : 24, (inner - (perRow - 1) * gap) / perRow);
                 float rowWidth = perRow * slot + (perRow - 1) * gap;
                 for (int k = 0; k < n; k++)
                 {
@@ -1490,48 +1514,47 @@ namespace Cheonmyeongrok
                     bool enough = done || have >= need;
                     Color tone = Tones[s < 12 ? BranchElements[s] : data.ElementOf(s)];
                     int row = twoRows ? k / perRow : 0, col = twoRows ? k % perRow : k;
-                    var box = new Rect(r.center.x - rowWidth / 2 + col * (slot + gap), r.y + 6 + row * (slot + 2), slot, slot);
+                    var box = new Rect(r.center.x - rowWidth / 2 + col * (slot + gap), r.y + 5 + row * (slot + 2), slot, slot);
                     Fill(box, enough ? new Color(tone.r, tone.g, tone.b, .38f) : new Color(0, 0, 0, .35f), 6);
                     Outline(box, enough ? tone : new Color(1, 1, 1, .16f), enough ? 1.5f : 1, 6);
                     int tier = Mathf.Clamp(a.tiers != null && k < a.tiers.Length ? a.tiers[k] : a.tier, 0, 3);
                     if (!DrawArt(Grow(box, -2), ArtPath(s, tier), enough ? Color.white : new Color(.5f, .5f, .53f, .85f)))
                         Label(box, Name(s).Substring(0, 1), 12, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
                     // 종마다 모은 수(한 줄일 때만, 두 줄이면 아래 진행 막대로)
-                    if (!twoRows) Label(new Rect(box.x - 4, box.yMax, slot + 8, 11), $"{Mathf.Min(have, need)}/{need}", 9, enough ? Gold : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    if (!twoRows) Label(new Rect(box.x - 4, box.yMax, slot + 8, 11), $"{Mathf.Min(have, need)}/{need}", 10, enough ? Gold : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
             }
-            else AchievementIcon(new Rect(r.center.x - 15, r.y + 6, 30, 30), a, done);
+            else AchievementIcon(new Rect(r.center.x - 15, r.y + 5, 30, 30), a, done);
 
             // 완료 ✔ / 잠김
             if (done) Label(new Rect(r.xMax - 19, r.y + 2, 16, 15), "✔", 12, DoneTone, TextAnchor.MiddleCenter, FontStyle.Bold);
             else if (waiting) Label(new Rect(r.x + 4, r.y + 2, 34, 14), "잠김", 9, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
 
-            // 이름 · 조건(두 줄까지)
-            var nameRect = new Rect(r.x + 4, r.y + 45, r.width - 8, 15);
-            Label(nameRect, a.name, FitSize(a.name, 11, r.width - 8, FontStyle.Bold), done ? DoneTone : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            // 이름 · 조건(한 줄, 넘치면 글자만 줄임). 잠긴 업적은 왼쪽 위 "잠김"으로 알린다.
+            var nameRect = new Rect(r.x + 3, r.y + 40, r.width - 6, 16);
+            Label(nameRect, a.name, FitSize(a.name, 12, r.width - 6, FontStyle.Bold), done ? DoneTone : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             // 동물 조건은 등급 글자(새끼·성체·왕·영수) 없이 이름을 등급 색으로(2026-12-17 사용자 요청)
-            string goalText = members ? MemberCondition(a, done || waiting) : a.goal;
-            string condition = waiting ? $"{goalText}\n앞 단계 먼저" : goalText;
-            Label(new Rect(r.x + 3, r.y + 60, r.width - 6, 24), condition, 9, done || waiting ? Muted : Cream, TextAnchor.UpperCenter, FontStyle.Normal, true);
+            string condition = members ? MemberCondition(a, done || waiting) : a.goal;
+            Label(new Rect(r.x + 3, r.y + 56, r.width - 6, 14), condition, FitSize(condition, 10, r.width - 6, FontStyle.Bold), done || waiting ? Muted : Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
 
             // 진행 막대(동물 한 줄 조건은 초상화 아래 숫자로 보이므로 생략)
             bool showBar = !members || a.members.Length > 4;
             if (showBar)
             {
-                var bar = new Rect(r.x + 7, r.y + 85, r.width - 14 - 32, 4);
+                var bar = new Rect(r.x + 7, r.y + 72, r.width - 14 - 32, 4);
                 Fill(bar, new Color(1, 1, 1, .10f), 2.5f);
                 Fill(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(goal > 0 ? (float)now / goal : 0), bar.height), done ? DoneTone : Gold, 2.5f);
-                Label(new Rect(bar.xMax + 1, r.y + 80, 32, 13), $"{Mathf.Min(now, goal)}/{goal}", 9, done ? DoneTone : Cream, TextAnchor.MiddleRight, FontStyle.Bold);
+                Label(new Rect(bar.xMax + 1, r.y + 67, 32, 13), $"{Mathf.Min(now, goal)}/{goal}", 9, done ? DoneTone : Cream, TextAnchor.MiddleRight, FontStyle.Bold);
             }
 
             // 보상 줄: 금전(금색) · 정수(보라) · 소환권(하늘색)
-            var reward = new Rect(r.x + 3, r.yMax - 19, r.width - 6, 16);
+            var reward = new Rect(r.x + 3, r.yMax - 17, r.width - 6, 15);
             Fill(reward, new Color(.96f, .84f, .43f, done ? .05f : .10f), 6);
             RewardLine(reward, a.gold, a.essence, a.ticket, a.ticketCount, 10, done ? .55f : 1);
         }
 
         // 동물 조건 글: "개 · 닭"처럼 이름만, 글자 색이 등급 색(새끼 흰색 · 성체 초록 · 왕 파랑 · 영수 보라, 신수는 금색).
-        //    두 마리 이상이면 ×n, 목표 글의 괄호 설명(예: 화생토)은 회색으로 덧붙인다. dim이면 색 없이 회색(완료·잠김). 한 번 만들어 기억한다.
+        //    두 마리 이상이면 ×n. dim이면 색 없이 회색(완료·잠김). 한 번 만들어 기억한다.
         readonly Dictionary<string, string> memberConditions = new Dictionary<string, string>();
 
         string MemberCondition(DefenseData.Achievement a, bool dim)
@@ -1547,9 +1570,7 @@ namespace Cheonmyeongrok
                 Color tone = s >= 12 ? Gold : TierColor(s, tier);
                 parts.Add(dim ? name : $"<color=#{ColorUtility.ToHtmlStringRGB(tone)}>{name}</color>");
             }
-            string line = string.Join(" · ", parts);
-            int open = a.goal != null ? a.goal.IndexOf('(') : -1;
-            if (open >= 0) line += $" <color=#9AA0A6>{a.goal.Substring(open)}</color>";
+            string line = string.Join(" · ", parts);   // 괄호 설명(화생토 등)은 붙이지 않는다(2026-12-17 사용자 요청)
             memberConditions[key] = line;
             return line;
         }
