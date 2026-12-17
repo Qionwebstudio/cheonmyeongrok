@@ -1949,7 +1949,6 @@ namespace Cheonmyeongrok
             Fill(close, CellFill(Hover(close)), 8);
             Label(close, "✕", 16, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             if (Hit(close)) { ticketTier = -1; return; }
-            // 아직 부적이 없으면: 열두 동물을 흐리게 보여 주기만 하고, 얻는 곳을 한 줄로 알린다.
             bool have = count > 0;
             // 12마리를 6×2로: 그 등급 그림 + 이름(진영 마리 수를 넘으면 이름이 빨강)
             const float cell = 62, gap = 4;
@@ -1976,29 +1975,8 @@ namespace Cheonmyeongrok
                     return;
                 }
             }
-            if (have) return;
-            // 부적이 없을 때: 격자를 어둡게 덮고 가운데에 얻는 곳(데이터에서 셈)을 알약으로
-            var grid = new Rect(x0 - 4, y0 - 4, 6 * cell + 5 * gap + 8, 2 * (cell + 16) + 18 + gap + 8);
-            Fill(grid, new Color(.04f, .05f, .08f, .62f), 8);
-            string source = TicketSource(tier);
-            text.fontSize = 13; text.fontStyle = FontStyle.Bold;
-            float pw = text.CalcSize(new GUIContent(source)).x + 28;
-            var pill = new Rect(grid.center.x - pw / 2, grid.center.y - 17, pw, 34);
-            Fill(pill, new Color(.1f, .08f, .06f, .96f), 17);
-            Outline(pill, new Color(tone.r, tone.g, tone.b, .8f), 1.5f, 17);
-            Label(pill, source, 13, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-        }
-
-        // 그 등급 부적을 얻는 곳(개조식 한 줄): 정규 보스 · 현상금 보스 k · 명성
-        string TicketSource(int tier)
-        {
-            var parts = new List<string>();
-            if (data.bossTicket - 1 == tier) parts.Add("정규 보스");
-            var bosses = new List<int>();
-            for (int k = 1; k <= data.bounty.gold.Length; k++) if (DefenseRun.BountyTicket(k, data) - 1 == tier) bosses.Add(k);
-            if (bosses.Count > 0) parts.Add($"현상금 보스 {string.Join("·", bosses)}");
-            if (data.achievements != null && data.achievements.Any(a => a.ticket - 1 == tier)) parts.Add("명성");
-            return parts.Count == 0 ? "아직 얻는 곳 없음" : "획득 · " + string.Join(" · ", parts);
+            // 부적이 없을 때: 설명 없이 격자만 어둡게 덮는다(2026-12-17 사용자 요청).
+            if (!have) Fill(new Rect(x0 - 4, y0 - 4, 6 * cell + 5 * gap + 8, 2 * (cell + 16) + 18 + gap + 8), new Color(.04f, .05f, .08f, .62f), 8);
         }
     }
 }

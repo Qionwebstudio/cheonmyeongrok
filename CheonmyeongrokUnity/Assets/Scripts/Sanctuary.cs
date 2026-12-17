@@ -1399,7 +1399,7 @@ namespace Cheonmyeongrok
             Fill(Grow(medal, 3), new Color(.92f, .79f, .51f, .12f), 30);
             Fill(medal, bossNow ? new Color(.32f, .09f, .09f, 1) : new Color(.12f, .10f, .07f, 1), 27);
             Outline(medal, bossNow ? new Color(.95f, .45f, .4f, 1) : Gold, 2, 27);
-            Label(new Rect(medal.x, medal.y + 5, medal.width, 30), run.wave.ToString(), 24, bossNow ? new Color(1, .7f, .65f) : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(medal, run.wave.ToString(), 24, bossNow ? new Color(1, .7f, .65f) : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             if (bossNow) MiniSkull(new Vector2(medal.center.x, medal.yMax + 10), 16, new Color(1, .55f, .5f));
         }
 
