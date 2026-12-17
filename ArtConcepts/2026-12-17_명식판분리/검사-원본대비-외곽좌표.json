@@ -1,0 +1,823 @@
+﻿{
+    "method":  "원본의 해당 사각형 안 RGB 합 임계값으로 어두운 외곽선을 검출. 밝은 녹색 등급 테두리는 임계값 500. 분리 PNG의 알파 \u003e16 범위와 좌·상·우·하를 비교. 글자 삭제·색 변경으로 내부 픽셀은 비교 대상 아님. 곡선 전체의 픽셀별 동일성을 뜻하지 않음.",
+    "coordinateSystem":  "원본 1920×819 좌표, 우·하 끝 포함",
+    "tolerancePixels":  3,
+    "measurements":  [
+                         {
+                             "location":  "기둥 0 이름",
+                             "file":  "pillar-label.png",
+                             "sourceBounds":  [
+                                                  265,
+                                                  95,
+                                                  473,
+                                                  160
+                                              ],
+                             "actualBounds":  [
+                                                  265,
+                                                  95,
+                                                  473,
+                                                  160
+                                              ],
+                             "deltaLTRB":  [
+                                               0,
+                                               0,
+                                               0,
+                                               0
+                                           ],
+                             "maxPixels":  0,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 0 음양",
+                             "file":  "pill-yang.png",
+                             "sourceBounds":  [
+                                                  288,
+                                                  169,
+                                                  449,
+                                                  219
+                                              ],
+                             "actualBounds":  [
+                                                  288,
+                                                  168,
+                                                  449,
+                                                  219
+                                              ],
+                             "deltaLTRB":  [
+                                               0,
+                                               -1,
+                                               0,
+                                               0
+                                           ],
+                             "maxPixels":  1,
+                             "threshold":  320
+                         },
+                         {
+                             "location":  "기둥 0 버튼",
+                             "file":  "button-wood.png",
+                             "sourceBounds":  [
+                                                  288,
+                                                  674,
+                                                  453,
+                                                  734
+                                              ],
+                             "actualBounds":  [
+                                                  288,
+                                                  674,
+                                                  453,
+                                                  734
+                                              ],
+                             "deltaLTRB":  [
+                                               0,
+                                               0,
+                                               0,
+                                               0
+                                           ],
+                             "maxPixels":  0,
+                             "threshold":  330
+                         },
+                         {
+                             "location":  "기둥 0 천간",
+                             "file":  "tile-earth-yang.png",
+                             "sourceBounds":  [
+                                                  224,
+                                                  235,
+                                                  504,
+                                                  382
+                                              ],
+                             "actualBounds":  [
+                                                  225,
+                                                  234,
+                                                  504,
+                                                  383
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               -1,
+                                               0,
+                                               1
+                                           ],
+                             "maxPixels":  1,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 0 지지",
+                             "file":  "tile-earth-yang.png",
+                             "sourceBounds":  [
+                                                  224,
+                                                  450,
+                                                  504,
+                                                  599
+                                              ],
+                             "actualBounds":  [
+                                                  225,
+                                                  450,
+                                                  504,
+                                                  599
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               0,
+                                               0,
+                                               0
+                                           ],
+                             "maxPixels":  1,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 0 공명",
+                             "file":  "badge-resonance.png",
+                             "sourceBounds":  [
+                                                  294,
+                                                  395,
+                                                  441,
+                                                  437
+                                              ],
+                             "actualBounds":  [
+                                                  293,
+                                                  395,
+                                                  443,
+                                                  439
+                                              ],
+                             "deltaLTRB":  [
+                                               -1,
+                                               0,
+                                               2,
+                                               2
+                                           ],
+                             "maxPixels":  2,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 0 등급",
+                             "file":  "badge-tier.png",
+                             "sourceBounds":  [
+                                                  284,
+                                                  613,
+                                                  453,
+                                                  656
+                                              ],
+                             "actualBounds":  [
+                                                  283,
+                                                  612,
+                                                  456,
+                                                  658
+                                              ],
+                             "deltaLTRB":  [
+                                               -1,
+                                               -1,
+                                               3,
+                                               2
+                                           ],
+                             "maxPixels":  3,
+                             "threshold":  500
+                         },
+                         {
+                             "location":  "기둥 0 top 공명 테두리",
+                             "file":  "tile-glow.png",
+                             "sourceBounds":  [
+                                                  224,
+                                                  235,
+                                                  506,
+                                                  382
+                                              ],
+                             "actualBounds":  [
+                                                  225,
+                                                  234,
+                                                  504,
+                                                  383
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               -1,
+                                               -2,
+                                               1
+                                           ],
+                             "maxPixels":  2,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 0 bottom 공명 테두리",
+                             "file":  "tile-glow.png",
+                             "sourceBounds":  [
+                                                  224,
+                                                  450,
+                                                  506,
+                                                  599
+                                              ],
+                             "actualBounds":  [
+                                                  225,
+                                                  450,
+                                                  504,
+                                                  599
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               0,
+                                               -2,
+                                               0
+                                           ],
+                             "maxPixels":  2,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 1 이름",
+                             "file":  "pillar-label.png",
+                             "sourceBounds":  [
+                                                  541,
+                                                  95,
+                                                  751,
+                                                  160
+                                              ],
+                             "actualBounds":  [
+                                                  542,
+                                                  95,
+                                                  750,
+                                                  160
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               0,
+                                               -1,
+                                               0
+                                           ],
+                             "maxPixels":  1,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 1 음양",
+                             "file":  "pill-yin.png",
+                             "sourceBounds":  [
+                                                  564,
+                                                  169,
+                                                  727,
+                                                  219
+                                              ],
+                             "actualBounds":  [
+                                                  564,
+                                                  168,
+                                                  728,
+                                                  219
+                                              ],
+                             "deltaLTRB":  [
+                                               0,
+                                               -1,
+                                               1,
+                                               0
+                                           ],
+                             "maxPixels":  1,
+                             "threshold":  320
+                         },
+                         {
+                             "location":  "기둥 1 버튼",
+                             "file":  "button-wood.png",
+                             "sourceBounds":  [
+                                                  564,
+                                                  674,
+                                                  730,
+                                                  734
+                                              ],
+                             "actualBounds":  [
+                                                  565,
+                                                  674,
+                                                  730,
+                                                  734
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               0,
+                                               0,
+                                               0
+                                           ],
+                             "maxPixels":  1,
+                             "threshold":  330
+                         },
+                         {
+                             "location":  "기둥 1 천간",
+                             "file":  "tile-earth-yin.png",
+                             "sourceBounds":  [
+                                                  505,
+                                                  234,
+                                                  785,
+                                                  382
+                                              ],
+                             "actualBounds":  [
+                                                  506,
+                                                  234,
+                                                  785,
+                                                  383
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               0,
+                                               0,
+                                               1
+                                           ],
+                             "maxPixels":  1,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 1 지지",
+                             "file":  "tile-metal-yin.png",
+                             "sourceBounds":  [
+                                                  505,
+                                                  450,
+                                                  785,
+                                                  599
+                                              ],
+                             "actualBounds":  [
+                                                  506,
+                                                  450,
+                                                  785,
+                                                  599
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               0,
+                                               0,
+                                               0
+                                           ],
+                             "maxPixels":  1,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 2 이름",
+                             "file":  "pillar-label.png",
+                             "sourceBounds":  [
+                                                  818,
+                                                  95,
+                                                  1027,
+                                                  160
+                                              ],
+                             "actualBounds":  [
+                                                  819,
+                                                  95,
+                                                  1027,
+                                                  160
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               0,
+                                               0,
+                                               0
+                                           ],
+                             "maxPixels":  1,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 2 음양",
+                             "file":  "pill-yin.png",
+                             "sourceBounds":  [
+                                                  841,
+                                                  169,
+                                                  1003,
+                                                  219
+                                              ],
+                             "actualBounds":  [
+                                                  841,
+                                                  168,
+                                                  1005,
+                                                  219
+                                              ],
+                             "deltaLTRB":  [
+                                               0,
+                                               -1,
+                                               2,
+                                               0
+                                           ],
+                             "maxPixels":  2,
+                             "threshold":  320
+                         },
+                         {
+                             "location":  "기둥 2 버튼",
+                             "file":  "button-wood.png",
+                             "sourceBounds":  [
+                                                  841,
+                                                  674,
+                                                  1006,
+                                                  734
+                                              ],
+                             "actualBounds":  [
+                                                  842,
+                                                  674,
+                                                  1007,
+                                                  734
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               0,
+                                               1,
+                                               0
+                                           ],
+                             "maxPixels":  1,
+                             "threshold":  330
+                         },
+                         {
+                             "location":  "기둥 2 천간",
+                             "file":  "tile-fire-yin.png",
+                             "sourceBounds":  [
+                                                  783,
+                                                  234,
+                                                  1063,
+                                                  382
+                                              ],
+                             "actualBounds":  [
+                                                  784,
+                                                  234,
+                                                  1063,
+                                                  383
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               0,
+                                               0,
+                                               1
+                                           ],
+                             "maxPixels":  1,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 2 지지",
+                             "file":  "tile-water-yin.png",
+                             "sourceBounds":  [
+                                                  783,
+                                                  450,
+                                                  1063,
+                                                  599
+                                              ],
+                             "actualBounds":  [
+                                                  784,
+                                                  450,
+                                                  1063,
+                                                  599
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               0,
+                                               0,
+                                               0
+                                           ],
+                             "maxPixels":  1,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 3 이름",
+                             "file":  "pillar-label.png",
+                             "sourceBounds":  [
+                                                  1097,
+                                                  95,
+                                                  1308,
+                                                  160
+                                              ],
+                             "actualBounds":  [
+                                                  1098,
+                                                  95,
+                                                  1306,
+                                                  160
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               0,
+                                               -2,
+                                               0
+                                           ],
+                             "maxPixels":  2,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 3 음양",
+                             "file":  "pill-yang.png",
+                             "sourceBounds":  [
+                                                  1119,
+                                                  169,
+                                                  1283,
+                                                  219
+                                              ],
+                             "actualBounds":  [
+                                                  1121,
+                                                  168,
+                                                  1282,
+                                                  219
+                                              ],
+                             "deltaLTRB":  [
+                                               2,
+                                               -1,
+                                               -1,
+                                               0
+                                           ],
+                             "maxPixels":  2,
+                             "threshold":  320
+                         },
+                         {
+                             "location":  "기둥 3 버튼",
+                             "file":  "button-wood.png",
+                             "sourceBounds":  [
+                                                  1117,
+                                                  674,
+                                                  1283,
+                                                  734
+                                              ],
+                             "actualBounds":  [
+                                                  1119,
+                                                  674,
+                                                  1284,
+                                                  734
+                                              ],
+                             "deltaLTRB":  [
+                                               2,
+                                               0,
+                                               1,
+                                               0
+                                           ],
+                             "maxPixels":  2,
+                             "threshold":  330
+                         },
+                         {
+                             "location":  "기둥 3 천간",
+                             "file":  "tile-earth-yang.png",
+                             "sourceBounds":  [
+                                                  1060,
+                                                  235,
+                                                  1340,
+                                                  382
+                                              ],
+                             "actualBounds":  [
+                                                  1061,
+                                                  234,
+                                                  1340,
+                                                  383
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               -1,
+                                               0,
+                                               1
+                                           ],
+                             "maxPixels":  1,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 3 지지",
+                             "file":  "tile-earth-yang.png",
+                             "sourceBounds":  [
+                                                  1060,
+                                                  450,
+                                                  1340,
+                                                  599
+                                              ],
+                             "actualBounds":  [
+                                                  1061,
+                                                  450,
+                                                  1340,
+                                                  599
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               0,
+                                               0,
+                                               0
+                                           ],
+                             "maxPixels":  1,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 3 공명",
+                             "file":  "badge-resonance.png",
+                             "sourceBounds":  [
+                                                  1129,
+                                                  395,
+                                                  1277,
+                                                  437
+                                              ],
+                             "actualBounds":  [
+                                                  1129,
+                                                  395,
+                                                  1279,
+                                                  439
+                                              ],
+                             "deltaLTRB":  [
+                                               0,
+                                               0,
+                                               2,
+                                               2
+                                           ],
+                             "maxPixels":  2,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 3 등급",
+                             "file":  "badge-tier.png",
+                             "sourceBounds":  [
+                                                  1117,
+                                                  613,
+                                                  1288,
+                                                  655
+                                              ],
+                             "actualBounds":  [
+                                                  1116,
+                                                  612,
+                                                  1289,
+                                                  658
+                                              ],
+                             "deltaLTRB":  [
+                                               -1,
+                                               -1,
+                                               1,
+                                               3
+                                           ],
+                             "maxPixels":  3,
+                             "threshold":  500
+                         },
+                         {
+                             "location":  "기둥 3 top 공명 테두리",
+                             "file":  "tile-glow.png",
+                             "sourceBounds":  [
+                                                  1058,
+                                                  235,
+                                                  1340,
+                                                  382
+                                              ],
+                             "actualBounds":  [
+                                                  1061,
+                                                  234,
+                                                  1340,
+                                                  383
+                                              ],
+                             "deltaLTRB":  [
+                                               3,
+                                               -1,
+                                               0,
+                                               1
+                                           ],
+                             "maxPixels":  3,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "기둥 3 bottom 공명 테두리",
+                             "file":  "tile-glow.png",
+                             "sourceBounds":  [
+                                                  1058,
+                                                  450,
+                                                  1340,
+                                                  599
+                                              ],
+                             "actualBounds":  [
+                                                  1061,
+                                                  450,
+                                                  1340,
+                                                  599
+                                              ],
+                             "deltaLTRB":  [
+                                               3,
+                                               0,
+                                               0,
+                                               0
+                                           ],
+                             "maxPixels":  3,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "명식 이름",
+                             "file":  "label-myeongsik.png",
+                             "sourceBounds":  [
+                                                  1327,
+                                                  125,
+                                                  1460,
+                                                  183
+                                              ],
+                             "actualBounds":  [
+                                                  1328,
+                                                  127,
+                                                  1459,
+                                                  184
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               2,
+                                               -1,
+                                               1
+                                           ],
+                             "maxPixels":  2,
+                             "threshold":  350
+                         },
+                         {
+                             "location":  "오른쪽 all",
+                             "file":  "button-wood-square.png",
+                             "sourceBounds":  [
+                                                  1352,
+                                                  210,
+                                                  1457,
+                                                  279
+                                              ],
+                             "actualBounds":  [
+                                                  1353,
+                                                  210,
+                                                  1458,
+                                                  279
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               0,
+                                               1,
+                                               0
+                                           ],
+                             "maxPixels":  1,
+                             "threshold":  330
+                         },
+                         {
+                             "location":  "오른쪽 stems",
+                             "file":  "button-wood-square.png",
+                             "sourceBounds":  [
+                                                  1352,
+                                                  310,
+                                                  1457,
+                                                  382
+                                              ],
+                             "actualBounds":  [
+                                                  1353,
+                                                  310,
+                                                  1458,
+                                                  379
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               0,
+                                               1,
+                                               -3
+                                           ],
+                             "maxPixels":  3,
+                             "threshold":  330
+                         },
+                         {
+                             "location":  "오른쪽 branches",
+                             "file":  "button-wood-square.png",
+                             "sourceBounds":  [
+                                                  1352,
+                                                  459,
+                                                  1457,
+                                                  532
+                                              ],
+                             "actualBounds":  [
+                                                  1353,
+                                                  460,
+                                                  1458,
+                                                  529
+                                              ],
+                             "deltaLTRB":  [
+                                               1,
+                                               1,
+                                               1,
+                                               -3
+                                           ],
+                             "maxPixels":  3,
+                             "threshold":  330
+                         },
+                         {
+                             "location":  "무료 횟수",
+                             "file":  "tag-free.png",
+                             "sourceBounds":  [
+                                                  1627,
+                                                  192,
+                                                  1889,
+                                                  276
+                                              ],
+                             "actualBounds":  [
+                                                  1627,
+                                                  190,
+                                                  1892,
+                                                  277
+                                              ],
+                             "deltaLTRB":  [
+                                               0,
+                                               -2,
+                                               3,
+                                               1
+                                           ],
+                             "maxPixels":  3,
+                             "threshold":  0
+                         },
+                         {
+                             "location":  "소환",
+                             "file":  "summon.png",
+                             "sourceBounds":  [
+                                                  1611,
+                                                  296,
+                                                  1889,
+                                                  577
+                                              ],
+                             "actualBounds":  [
+                                                  1611,
+                                                  295,
+                                                  1891,
+                                                  577
+                                              ],
+                             "deltaLTRB":  [
+                                               0,
+                                               -1,
+                                               2,
+                                               0
+                                           ],
+                             "maxPixels":  2,
+                             "threshold":  0
+                         }
+                     ]
+}
