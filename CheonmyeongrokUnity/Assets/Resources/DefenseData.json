@@ -27,7 +27,7 @@
     {"id": "pet", "name": "쓰다듬기 장인", "goal": "띠 동물 3번 콕", "kind": "pet", "count": 3, "gold": 50},
     {"id": "hundred-ghosts", "name": "백귀 퇴치", "goal": "적 100마리", "kind": "kills", "count": 100, "gold": 150},
     {"id": "rich", "name": "만석꾼", "goal": "금전 1000", "kind": "gold", "count": 1000, "gold": 300, "essence": 1},
-    {"id": "yinyang", "name": "음양오행", "goal": "양·음 오행 10칸", "kind": "yinyang", "tier": 0, "gold": 500, "essence": 3},
+    {"id": "yinyang", "name": "음양오행", "goal": "음양오행 모두 모으기", "kind": "yinyang", "tier": 0, "gold": 500, "essence": 3},
     {"id": "horse-tiger", "name": "기호지세", "goal": "호랑이 왕 · 말 성체", "members": [2, 6], "tiers": [2, 1], "count": 1, "gold": 450, "essence": 2},
     {"id": "rooster-ox", "name": "계구우후", "goal": "닭 왕 · 소 새끼", "members": [9, 1], "tiers": [2, 0], "count": 1, "gold": 400, "essence": 2},
     {"id": "rabbit-rat", "name": "번식왕", "goal": "토끼 · 쥐 왕", "members": [3, 0], "tier": 2, "count": 1, "gold": 600, "essence": 3},
