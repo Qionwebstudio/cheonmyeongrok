@@ -2616,6 +2616,8 @@ namespace Cheonmyeongrok
             if (run.Editable)
             {
                 var r = SideCircle;
+                // 빈손 소환 폭발 직후에는 버튼이 잠깐 덜덜 떨린다.
+                r.position += BombJitter();
                 // 리롤 비용 표: 소환 버튼 바로 위. 무료가 남으면 "↻ 무료 n", 다 쓰면 다음 리롤 정수 "↻ ◆ n"(모자라면 빨강).
                 int freeLeft = run.FreeRollsLeft(data), cost = run.RollCost(data);
                 // 2026-12-15 사용자 요청: 위에 "리롤 비용", 아래에 "무료 n회"(한글) 또는 정수 아이콘 + 숫자(모자라면 빨강)
@@ -2657,8 +2659,11 @@ namespace Cheonmyeongrok
                     // 새로 소환된 동물 모두에게 동시에 소환 연출을 건다.
                     float now = Time.unscaledTime;
                     foreach (var b in run.beasts.Where(b => b.id >= firstId)) summonFx[b.id] = now;
+                    // 아무것도 소환하지 못하면(공명 없음) 소환 버튼에서 펑(2026-12-17 사용자 요청)
+                    if (run.nextId == firstId) bombAt = now;
                     Save();
                 }
+                DrawSummonBomb(SideCircle);
             }
             else if (run.phase == Phase.Fight)
             {
@@ -2746,6 +2751,62 @@ namespace Cheonmyeongrok
                 Fill(new Rect(0, Height - d, Width, d), c, 0);
                 Fill(new Rect(0, d, d, Height - d * 2), c, 0);
                 Fill(new Rect(Width - d, d, d, Height - d * 2), c, 0);
+            }
+        }
+
+        // ── 빈손 소환 폭발(2026-12-17 사용자 요청): 소환 버튼 자리에서 섬광 → 충격파 고리 → 파편 → 연기가 피어오르며 사라진다. ──
+        const float BombTime = 1.1f;
+        float bombAt = -9;
+
+        Vector2 BombJitter()
+        {
+            float t = Time.unscaledTime - bombAt;
+            if (t < 0 || t > .35f) return Vector2.zero;
+            float p = 5 * (1 - t / .35f);
+            return new Vector2(Mathf.Sin(t * 90) * p, Mathf.Cos(t * 70) * p * .6f);
+        }
+
+        void DrawSummonBomb(Rect button)
+        {
+            float t = Time.unscaledTime - bombAt;
+            if (t < 0 || t > BombTime || Event.current.type != EventType.Repaint) return;
+            var c = button.center;
+            // 1) 섬광: 흰 노랑 → 주황으로 부풀다 꺼진다
+            if (t < .28f)
+            {
+                float k = t / .28f, rad = Mathf.Lerp(30, 78, k);
+                Fill(new Rect(c.x - rad, c.y - rad, rad * 2, rad * 2), new Color(1, .62f, .18f, .55f * (1 - k)), rad);
+                float core = Mathf.Lerp(26, 46, k);
+                Fill(new Rect(c.x - core, c.y - core, core * 2, core * 2), new Color(1, .95f, .7f, .9f * (1 - k)), core);
+            }
+            // 2) 충격파 고리
+            if (t < .5f)
+            {
+                float k = t / .5f, rad = Mathf.Lerp(40, 120, 1 - (1 - k) * (1 - k));
+                Outline(new Rect(c.x - rad, c.y - rad, rad * 2, rad * 2), new Color(1, .8f, .45f, .7f * (1 - k)), 3 * (1 - k) + 1, rad);
+            }
+            // 3) 파편: 사방으로 튀고 아래로 떨어진다(불씨 주황 + 검댕 회색)
+            for (int i = 0; i < 12; i++)
+            {
+                float ang = i * 30 * Mathf.Deg2Rad + (i % 3) * .21f, speed = 150 + (i * 37 % 5) * 28;
+                float k = Mathf.Clamp01(t / .9f);
+                if (k >= 1) continue;
+                var p = c + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * speed * t + new Vector2(0, 260 * t * t);
+                float s = (i % 2 == 0 ? 6 : 4) * (1 - k * .6f);
+                Color ember = i % 2 == 0 ? new Color(1, .55f + .1f * (i % 4), .15f, 1 - k) : new Color(.25f, .22f, .2f, 1 - k);
+                Fill(new Rect(p.x - s / 2, p.y - s / 2, s, s), ember, i % 2 == 0 ? s / 2 : 1);
+            }
+            // 4) 연기: 회색 뭉게구름이 커지며 위로 피어오르다 흐려진다
+            for (int i = 0; i < 7; i++)
+            {
+                float start = .08f + i * .03f;
+                if (t < start) continue;
+                float k = Mathf.Clamp01((t - start) / (BombTime - start));
+                float ang = (i * 51 + 20) * Mathf.Deg2Rad;
+                var p = c + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang) * .6f) * (18 + 30 * k) + new Vector2(0, -40 * k);
+                float rad = Mathf.Lerp(14, 34, k) * (i % 2 == 0 ? 1 : .8f);
+                float g = .32f + .06f * (i % 3);
+                Fill(new Rect(p.x - rad, p.y - rad, rad * 2, rad * 2), new Color(g, g * .95f, g * .9f, .55f * (1 - k)), rad);
             }
         }
 
