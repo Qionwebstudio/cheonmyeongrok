@@ -673,7 +673,7 @@ namespace Cheonmyeongrok
         void DrawBountyPanel(Rect r)
         {
             // 보스 1–6을 카드 한 줄로(2026-12-15 사용자 요청: 왼쪽 아래에 낮고 넓게). 준비된 보스는 눌러서 도전(다시 누르면 취소), 쿨타임 중이면 다시 도전할 수 있는 라운드.
-            // 카드 = 보스 번호 · 상태 / 보상: 금전(엽전, 모든 보스) · 정수(보라 보석, 보스 4–7) / 놓치면 성문 피해. 경험치는 주지 않는다.
+            // 카드 = 보스 번호 · 상태 / 보상: 금전(엽전, 모든 보스) · 정수(보라 보석, 보스 4–6) · 선택 소환권(보스 4–6, 아래 안내 줄) / 놓치면 잃는 라이프. 경험치는 주지 않는다.
             DockFrame(r, "현상금 보스");
             int count = run.bountyReady.Length;
             const float gap = 5;
@@ -708,7 +708,7 @@ namespace Cheonmyeongrok
             // 고른 보스들(없으면 안내): 보상 합과 놓쳤을 때 성문 피해 합. 여럿 고르면 라운드 적을 다 잡은 뒤 한꺼번에 나온다.
             var picks = run.Challenges();
             string info = picks.Count > 0
-                ? $"보스 {string.Join("·", picks)} · 금전 +{picks.Sum(p => BountyGold(p, data))}" + (picks.Sum(p => BountyEssence(p, data)) > 0 ? $" · 정수 +{picks.Sum(p => BountyEssence(p, data))}" : "") + (picks.Contains(count) ? " · 놓치면 실패" : $" · 놓치면 ♥−{picks.Sum(p => data.bounty.penalty[p - 1])}") + (picks.Count > 1 ? " · 동시 출현" : "")
+                ? $"보스 {string.Join("·", picks)} · 금전 +{picks.Sum(p => BountyGold(p, data))}" + (picks.Sum(p => BountyEssence(p, data)) > 0 ? $" · 정수 +{picks.Sum(p => BountyEssence(p, data))}" : "") + (picks.Any(p => BountyTicketCount(p, data) > 0) ? " · " + string.Join("·", picks.Where(p => BountyTicketCount(p, data) > 0).Select(p => $"{TierNames[BountyTicket(p, data) - 1]}권 {BountyTicketCount(p, data)}")) : "") + (picks.Contains(count) ? " · 놓치면 실패" : $" · 놓치면 ♥−{picks.Sum(p => data.bounty.penalty[p - 1])}") + (picks.Count > 1 ? " · 동시 출현" : "")
                 : run.bounty == Bounty.Active ? "현상금 보스 출현"
                 : run.bounty == Bounty.Waiting ? "라운드 적 정리 뒤 출현"
                 : !run.Editable ? "명식·정비 때 도전"

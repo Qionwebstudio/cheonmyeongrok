@@ -106,11 +106,11 @@ namespace Cheonmyeongrok
         // 이어지는 업적(2026-12-17 사용자 결정): path는 묶음 이름(spirit 영수 · divine 신수, 업적 창에서 함께 보임), after는 바로 앞 단계 id
         // (앞 단계를 달성해야 이어서 달성). 길을 나눠 막지는 않는다: 둘 다 해내면 둘 다 깬다.
         // kind는 DefenseRun.AchievementProgress 참고(비어 있으면 own). exact면 그 등급만 센다. tiers·counts가 있으면 members마다 등급·마리 수를 따로 둔다(예: 용두사미 = 용 왕 1 · 뱀 새끼 2).
-        [Serializable] public sealed class Achievement { public string id, name, goal, kind, path, after; public int[] members, tiers, counts; public int tier, count, gold, essence, bosses, ticket; public bool exact; }
+        [Serializable] public sealed class Achievement { public string id, name, goal, kind, path, after; public int[] members, tiers, counts; public int tier, count, gold, essence, missions, ticket; public bool exact; }
         // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
         // 놓쳤을 때 잃는 라이프 penalty(마지막 보스는 놓치면 바로 실패). 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
         // unlock[k-1]: 보스 k를 열려면 달성해야 하는 업적 수(2026-12-17 사용자 결정, 어떤 업적이든 개수로 센다).
-        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, gold, cooldowns, penalty, unlock, ticket; }
+        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, gold, cooldowns, penalty, unlock, ticket, ticketCount; }
 
         // 종 번호: 0–11 십이지, 12–15 사신, 16–19 계절 동물, 20– 영물
         public Unit UnitAt(int species) => species < 12 ? animals[species] : species < 16 ? divine[species - 12]
@@ -634,14 +634,11 @@ namespace Cheonmyeongrok
         //   lanes: 양진·음진 모두 count마리 / level: 한 동물이 Lv count
         //   yinyang: 양진 동물로 다섯 오행 + 음진 동물로 다섯 오행, 10칸 모두(tier 이상)
         //   tier: 십이지 중 tier 등급 이상 count마리(종 상관없이) / group: 삼합·방합 하나의 세 동물을 모두(등급 상관없이) 보유
-        //   fame: 업적 count개(명성 제외) + 서로 다른 현상금 보스 bosses종 처치를 모두 채운다(둘 다 해야 큰 보상)
+        //   fame(명성): 업적 count개(명성 제외) + 임무(현상금 보스 처치) missions회를 모두 채운다(둘 다 해야 큰 보상)
         //   start: 원정을 시작하면 바로 달성 / peek: 업적 창을 열어 본다 / pet: 띠 동물을 count번 누른다(쓰다듬기)
         // 원정 누적 기록(업적용): 처치 수, 현상금 보스 처치 수, 소환한 가장 높은 등급 + 1(0이면 아직 없음)
         public int totalKills, bountyTotal, bestSummon;
-        // 현상금 보스별 처치 수(명성 업적: 서로 다른 보스를 몇 종 잡았나)
-        public int[] bountyKillsBy;
-        public int BountyKinds => bountyKillsBy == null ? 0 : bountyKillsBy.Count(k => k > 0);
-        // 명성 업적을 뺀 달성 업적 수(명성은 업적 수 + 현상금 보스 종 수를 함께 본다)
+        // 명성 업적을 뺀 달성 업적 수(명성은 업적 수 + 임무(현상금 보스 처치) 횟수 bountyTotal을 함께 본다)
         public int AchievedPlain(DefenseData data) => achieved == null || data.achievements == null ? 0 : data.achievements.Count(a => a.kind != "fame" && achieved.Contains(a.id));
 
         // own 업적에서 종마다 모아야 할 마리 수(counts가 없으면 count)
@@ -699,8 +696,8 @@ namespace Cheonmyeongrok
                 case "level": now = beasts.Where(b => b.species < 12).Select(b => b.level).DefaultIfEmpty(0).Max(); break;
                 case "start": goal = 1; now = 1; break;
                 case "fame":
-                    goal = count + Math.Max(0, a.bosses);
-                    now = Math.Min(count, AchievedPlain(data)) + Math.Min(Math.Max(0, a.bosses), BountyKinds);
+                    goal = count + Math.Max(0, a.missions);
+                    now = Math.Min(count, AchievedPlain(data)) + Math.Min(Math.Max(0, a.missions), bountyTotal);
                     break;
                 case "yinyang":
                     goal = 10;
@@ -1137,6 +1134,9 @@ namespace Cheonmyeongrok
         public int AchievedCount(DefenseData data) => achieved == null || data.achievements == null ? 0 : data.achievements.Count(a => achieved.Contains(a.id));
         // 현상금 보스 보상(2026-12-15 사용자 결정): 금전(bounty.gold)은 모든 보스, 정수(bounty.reward)는 0이면 주지 않는다(보스 1–3).
         public static int BountyGold(int boss, DefenseData data) => data.bounty.gold != null && boss >= 1 && boss <= data.bounty.gold.Length ? data.bounty.gold[boss - 1] : 0;
+        public static int BountyTicket(int boss, DefenseData data) => data.bounty.ticket != null && boss >= 1 && boss <= data.bounty.ticket.Length ? data.bounty.ticket[boss - 1] : 0;
+        public static int BountyTicketCount(int boss, DefenseData data) => BountyTicket(boss, data) <= 0 ? 0
+            : data.bounty.ticketCount != null && boss <= data.bounty.ticketCount.Length ? data.bounty.ticketCount[boss - 1] : 1;
         public static int BountyEssence(int boss, DefenseData data) => data.bounty.reward != null && boss >= 1 && boss <= data.bounty.reward.Length ? data.bounty.reward[boss - 1] : 0;
         public bool BountyAvailable(DefenseData data)
         {
@@ -1375,11 +1375,10 @@ namespace Cheonmyeongrok
                         gold += coins;
                         bountyKills++;
                         bountyTotal++;
-                        if (bountyKillsBy == null || bountyKillsBy.Length != data.bounty.hp.Length) bountyKillsBy = new int[data.bounty.hp.Length];
-                        if (boss >= 1 && boss <= bountyKillsBy.Length) bountyKillsBy[boss - 1]++;
-                        int ticket = data.bounty.ticket != null && boss <= data.bounty.ticket.Length ? data.bounty.ticket[boss - 1] : 0;
-                        if (ticket > 0) (tickets ??= new List<int>()).Add(ticket - 1);
-                        log.Add($"현상금 보스 {boss} 처치 · 금전 +{coins}" + (reward > 0 ? $" · 정수 +{reward}" : "") + (ticket > 0 ? $" · {TierNames[ticket - 1]} 선택 소환권" : ""));
+                        // 선택 소환권: 보스 4 성체 1 · 5 왕 1 · 6 왕 2(bounty.ticket 등급 + 1, ticketCount 장 수)
+                        int ticket = BountyTicket(boss, data), many = BountyTicketCount(boss, data);
+                        for (int t = 0; t < many; t++) (tickets ??= new List<int>()).Add(ticket - 1);
+                        log.Add($"임무 완수 · 현상금 보스 {boss} · 금전 +{coins}" + (reward > 0 ? $" · 정수 +{reward}" : "") + (many > 0 ? $" · {TierNames[ticket - 1]} 선택 소환권 {many}" : ""));
                     }
                     else
                     {

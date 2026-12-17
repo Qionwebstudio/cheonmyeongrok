@@ -1298,7 +1298,7 @@ namespace Cheonmyeongrok
             AchievementIcon(icon, a, done);
             float tx = icon.xMax + 10, right = r.xMax - 92, tw = right - tx;
             Label(new Rect(tx, r.y + 6, tw, 22), a.name, 16, done ? Muted : Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            string line = a.kind == "fame" ? $"{a.goal} · 업적 {Mathf.Min(run.AchievedPlain(data), a.count)}/{a.count} · 현상금 {Mathf.Min(run.BountyKinds, a.bosses)}/{a.bosses}"
+            string line = a.kind == "fame" ? $"{a.goal} · 업적 {Mathf.Min(run.AchievedPlain(data), a.count)}/{a.count} · 임무 {Mathf.Min(run.bountyTotal, a.missions)}/{a.missions}"
                 : waiting ? $"{a.goal} · 앞 단계 먼저" : $"{a.goal} · {Mathf.Min(now, goal)}/{goal}";
             Label(new Rect(tx, r.y + 28, tw, 18), line, 13, done || waiting ? Muted : Cream);
 
