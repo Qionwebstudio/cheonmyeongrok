@@ -26,6 +26,8 @@ namespace Cheonmyeongrok
         // 흡수 레벨(2026-12-17 사용자 결정, 슬롯바운드식): 합칠 때마다 받는 쪽 레벨 + absorbBase + absorbGrade[제물 등급] + 제물 레벨 ÷ absorbLevelDiv(내림)
         public int absorbBase = 1, absorbLevelDiv = 3;
         public int[] absorbGrade = { 1, 2, 3 };
+        // 다른 종 제물이면 오르는 레벨에 곱하는 값(2026-12-18 사용자 결정: 같은 종 보너스, 0.5 = 절반, 반올림·최소 1)
+        public double otherSpeciesLevel = 1;
         // ── 조합 시너지(2026-12-15 사용자 결정) ──
         // 오행 시너지: 같은 오행의 서로 다른 종 수(십이지 왕부터·사신·계절 동물)로 elementSynergy[오행].values[종 수]%. 그 오행 동물에게만.
         //   kind: health 체력·attack 공격·guard 방어(%p)·boss 보스 피해·speed 공격 속도. 목 체력, 화 공격, 토 방어, 금 보스 피해, 수 공격 속도.
@@ -969,12 +971,15 @@ namespace Cheonmyeongrok
         // 흡수 레벨(2026-12-17 사용자 결정, 슬롯바운드식): 합칠 때마다 받는 쪽이 오르는 레벨 수
         //   = absorbBase(1) + absorbGrade[제물 등급](새끼 1 · 성체 2 · 왕 3) + 제물 레벨 ÷ absorbLevelDiv(3, 내림).
         //   기본 동물은 레벨당 경험치가 1이라 이 값이 곧 오르는 레벨이다(경험치 막대는 레벨 칸으로 그대로 보인다).
-        //   예: 새끼 Lv1 → +2, 성체 Lv5 → +4, 왕 Lv13 → +8. 종이 같든 다르든 같다.
+        //   예: 새끼 Lv1 → +2, 성체 Lv5 → +4, 왕 Lv13 → +8(같은 종). 다른 종이면 otherSpeciesLevel(0.5)배: +1·+2·+4.
+        //   그래서 같은 동물 새끼는 3마리(키울 1 + 제물 2)면 성체, 다른 동물을 섞으면 새끼 5마리.
         public int FeedGain(Beast target, Beast fodder, DefenseData data)
         {
             if (IsSpecial(target.species)) return data.specialFodderXp[Math.Min(fodder.tier, data.specialFodderXp.Length - 1)];
             int grade = data.absorbGrade != null && data.absorbGrade.Length > 0 ? data.absorbGrade[Math.Min(fodder.tier, data.absorbGrade.Length - 1)] : fodder.tier + 1;
-            return Math.Max(1, data.absorbBase + grade + fodder.level / Math.Max(1, data.absorbLevelDiv));
+            int gain = Math.Max(1, data.absorbBase + grade + fodder.level / Math.Max(1, data.absorbLevelDiv));
+            if (target.species != fodder.species) gain = Math.Max(1, (int)Math.Floor(gain * data.otherSpeciesLevel + .5));
+            return gain;
         }
 
         static void GainXp(Beast beast, int gain, DefenseData data)
