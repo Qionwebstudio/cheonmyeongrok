@@ -495,7 +495,8 @@ namespace Cheonmyeongrok
         // 2026-12-18 사용자 요청: "새 원정"은 일시정지 안 "새로 시작하기"로 옮겨 버튼은 "연습" 하나(정보줄 오른쪽 끝 ~ 일시정지 버튼 사이 가운데).
         static float TopButtonsLeft => Width / 2 + (HudGateWidth + HudGateGap + HudBarWidth) / 2
             + (PauseRect.x - (Width / 2 + (HudGateWidth + HudGateGap + HudBarWidth) / 2) - TopButtonWidth) / 2;
-        static readonly Rect TopRect = new Rect(TopButtonsLeft, 11, TopButtonWidth, 34);
+        // PauseRect는 다른 파일(SanctuaryHome.cs)의 정적 필드라 초기화 순서가 정해지지 않는다: 읽을 때마다 계산한다(static readonly로 두면 PauseRect.x가 0이라 왼쪽으로 밀렸다).
+        static Rect TopRect => new Rect(TopButtonsLeft, 11, TopButtonWidth, 34);
 
         // 명식판 왼쪽 아이콘 버튼(좌우로 나란히, 아래쪽 맞춤): 업그레이드(굵은 위 화살표), 현상금 보스(해골과 엇갈린 뼈).
         // 누르면 명식판 위로 칸이 열린다(한 번에 하나). 쓸 수 있는 것이 있으면 금색 점.
