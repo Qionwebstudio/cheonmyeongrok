@@ -29,7 +29,7 @@
     {"id": "rich", "name": "만석꾼", "goal": "금전 1000", "kind": "gold", "count": 1000, "essence": 1},
     {"id": "yinyang", "name": "음양오행", "goal": "음양오행 모두 모으기", "kind": "yinyang", "tier": 0, "essence": 3},
     {"id": "cow-chicken", "name": "소 닭 보듯", "goal": "소 · 닭 새끼", "members": [1, 9], "tier": 0, "count": 1, "essence": 1, "exact": true},
-    {"id": "dragon-palace", "name": "용궁 간 토끼", "goal": "토끼 새끼 2 · 용 새끼", "members": [3, 4], "tier": 0, "counts": [2, 1], "count": 1, "essence": 1, "exact": true},
+    {"id": "sheep-dog", "name": "양두구육", "goal": "양 새끼 2 · 개 새끼", "members": [7, 10], "tier": 0, "counts": [2, 1], "count": 1, "essence": 1, "exact": true},
     {"id": "snake-legs", "name": "사족", "goal": "뱀 새끼 3", "members": [5], "tier": 0, "count": 3, "essence": 2, "exact": true},
     {"id": "mountain-king", "name": "산중호걸", "goal": "토끼 · 호랑이 새끼 2씩", "members": [3, 2], "tier": 0, "count": 2, "essence": 2, "exact": true},
     {"id": "dog-rooster", "name": "닭 쫓던 개", "goal": "개 새끼 · 닭 성체", "members": [10, 9], "tiers": [0, 1], "count": 1, "essence": 1, "exact": true},
