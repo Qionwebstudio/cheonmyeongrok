@@ -1538,7 +1538,9 @@ namespace Cheonmyeongrok
                     if (!DrawArt(Grow(box, -2), ArtPath(s, tier), enough ? Color.white : new Color(.5f, .5f, .53f, .85f)))
                         Label(box, Name(s).Substring(0, 1), 12, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
                     // 종마다 모은 수(한 줄일 때만, 두 줄이면 아래 진행 막대로)
-                    if (!twoRows) Label(new Rect(box.x - 4, box.yMax, slot + 8, 12), $"{Mathf.Min(have, need)}/{need}", 11, enough ? Gold : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    // 2마리 이상 모아야 하는 칸을 모으기 시작했으면(다 못 모았어도) 숫자만 하얗게(2026-12-18 사용자 요청)
+                    bool started = !enough && need >= 2 && have > 0;
+                    if (!twoRows) Label(new Rect(box.x - 4, box.yMax, slot + 8, 12), $"{Mathf.Min(have, need)}/{need}", 11, enough ? Gold : started ? Color.white : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
             }
             else AchievementIcon(new Rect(r.center.x - 17, r.y + 7, 34, 34), a, done);
