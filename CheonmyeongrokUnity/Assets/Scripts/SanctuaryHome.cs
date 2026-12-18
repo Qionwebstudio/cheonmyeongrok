@@ -973,7 +973,7 @@ namespace Cheonmyeongrok
                 if (GoldButton(r, "이어하기", 26)) { FadeTo(() => EnterGame(false, false)); return; }
                 Label(new Rect(r.xMax - 92, r.y, 76, bh), $"⚔ {continueWave}", 18, new Color32(90, 66, 34, 255), TextAnchor.MiddleRight, FontStyle.Bold);
                 y += bh + 18;
-                if (DarkButton(new Rect(cx - bw / 2, y, bw, bh), "게임 시작", 24)) confirmNewRun = true;
+                if (DarkButton(new Rect(cx - bw / 2, y, bw, bh), "새로 시작", 24)) confirmNewRun = true;   // 2026-12-18 사용자 요청: 이어하기가 있으면 "새로 시작"
             }
             else if (GoldButton(new Rect(cx - bw / 2, y, bw, bh), "게임 시작", 26)) { OpenMaps(false); return; }
             y += bh + 18;
