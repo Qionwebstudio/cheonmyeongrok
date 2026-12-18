@@ -1116,7 +1116,9 @@ namespace Cheonmyeongrok
         }
 
         // ── 일시정지: 오른쪽 위 ㅣㅣ 버튼 → 가운데 창(계속하기 · 나가기). 원정에서 나가면 포기(기록 삭제), 연습은 저장하고 나간다. ──
-        static readonly Rect PauseRect = new Rect(Width - 162, 8, 48, 40);
+        // 2026-12-18 사용자 요청: 일시정지는 한 칸 왼쪽으로, 그 자리(오른쪽 위)에는 업적 버튼
+        static readonly Rect PauseRect = new Rect(Width - 218, 8, 48, 40);
+        static readonly Rect AchievementSlot = new Rect(Width - 162, 8, 48, 40);
 
         bool PauseButton(Rect r)
         {
@@ -1132,7 +1134,7 @@ namespace Cheonmyeongrok
         void DrawPauseMenu()
         {
             Block(new Rect(0, 0, Width, Height), new Color(0, 0, 0, .55f));
-            var r = new Rect(Width / 2 - 210, Height / 2 - 160, 420, 320);
+            var r = new Rect(Width / 2 - 210, Height / 2 - 200, 420, 400);
             FrontPanel(r);
             // 위쪽 금빛 장식(둥근 메달 + ㅣㅣ)
             var medal = new Rect(r.center.x - 34, r.y - 34, 68, 68);
@@ -1142,13 +1144,22 @@ namespace Cheonmyeongrok
             Fill(new Rect(medal.center.x - 11, medal.center.y - 12, 8, 24), new Color32(42, 33, 20, 255), 2);
             Fill(new Rect(medal.center.x + 3, medal.center.y - 12, 8, 24), new Color32(42, 33, 20, 255), 2);
 
-            if (!confirmQuit)
+            if (confirmRestart)
+            {
+                Label(new Rect(r.x, r.y + 50, r.width, 44), "새로 시작", 30, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(r.x, r.y + 96, r.width, 26), (practicing ? "연습" : "원정") + " 기록 삭제 · 같은 맵", 17, Cream, TextAnchor.MiddleCenter);
+                if (DarkButton(new Rect(r.x + 30, r.y + 240, 170, 66), "시작", 22, Warn)) { RestartRun(); confirmRestart = false; }
+                else if (GoldButton(new Rect(r.xMax - 200, r.y + 240, 170, 66), "취소", 22)) confirmRestart = false;
+            }
+            else if (!confirmQuit)
             {
                 Label(new Rect(r.x, r.y + 44, r.width, 44), "일시정지", 30, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
                 string mapName = run.map >= 0 && run.map < MapNames.Length ? " · " + MapNames[run.map] : "";
                 Label(new Rect(r.x, r.y + 86, r.width, 26), (practicing ? "연습" : $"원정 · ⚔ {run.wave}") + mapName, 16, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 if (GoldButton(new Rect(r.x + 50, r.y + 132, r.width - 100, 66), "▶ 계속하기", 24)) paused = false;
-                if (DarkButton(new Rect(r.x + 50, r.y + 218, r.width - 100, 66), "나가기", 22))
+                // 2026-12-18 사용자 요청: 오른쪽 위 "새 원정" 버튼을 일시정지 안 "새로 시작하기"로
+                if (DarkButton(new Rect(r.x + 50, r.y + 214, r.width - 100, 66), "새로 시작하기", 22)) confirmRestart = true;
+                if (DarkButton(new Rect(r.x + 50, r.y + 296, r.width - 100, 66), "나가기", 22))
                 {
                     // 2026-12-17 사용자 요청: 나가면 맵 선택 화면으로(연습은 저장하고 나감)
                     if (practicing) { Save(); FadeTo(() => { run = null; paused = false; OpenMapsNow(true); }); }
@@ -1159,13 +1170,13 @@ namespace Cheonmyeongrok
             {
                 Label(new Rect(r.x, r.y + 50, r.width, 44), "원정 포기", 30, Warn, TextAnchor.MiddleCenter, FontStyle.Bold);
                 Label(new Rect(r.x, r.y + 96, r.width, 26), "기록 삭제 · 맵 선택", 17, Cream, TextAnchor.MiddleCenter);
-                if (DarkButton(new Rect(r.x + 30, r.y + 200, 170, 66), "포기", 22, Warn))
+                if (DarkButton(new Rect(r.x + 30, r.y + 240, 170, 66), "포기", 22, Warn))
                 {
                     PlayerPrefs.DeleteKey(SaveKey);
                     PlayerPrefs.Save();
                     FadeTo(() => { run = null; paused = confirmQuit = false; OpenMapsNow(false); });
                 }
-                else if (GoldButton(new Rect(r.xMax - 200, r.y + 200, 170, 66), "취소", 22)) confirmQuit = false;
+                else if (GoldButton(new Rect(r.xMax - 200, r.y + 240, 170, 66), "취소", 22)) confirmQuit = false;
             }
         }
 
@@ -1257,7 +1268,7 @@ namespace Cheonmyeongrok
         //    오른쪽 위 통계 버튼 바로 아래에 '조합 시너지' 제목을 단 한 창으로 묶어 보인다. 효과가 켜진 줄은 밝게, 아직이면 어둡게. 켜진 줄부터, 많이 모은 순.
         //    줄 = 문양(오행 한자 / 신수 그림) | 위: 이름 · 효과(켜진 단계 금색) / 아래: 단계 묶음 막대 · 모은 수/전체. 창을 누르면 조합 시너지 표를 연다. ──
         // 폭: 일시정지 버튼 왼쪽 끝 ~ 통계 버튼 오른쪽 끝(2026-12-15 사용자 요청: 일시정지 칸 왼쪽을 넘지 않게)
-        static float TrackerWidth => Width - 10 - PauseRect.x;
+        static float TrackerWidth => Width - 10 - AchievementSlot.x;
         const float TrackerHead = 20, TrackerHeight = 30;
         // 줄 정보: x = 0 오행·1 삼합·2 방합, y = 오행 번호나 조합 번호
         readonly List<Vector2Int> tracked = new List<Vector2Int>();
@@ -1273,7 +1284,7 @@ namespace Cheonmyeongrok
         void DrawSynergyTracker(Rect area)
         {
             trackerShown = false;
-            if (showSynergy || showStats || run.FortunePending) return;
+            if (showSynergy || showStats || showAchievements || run.FortunePending) return;
             SynergyCounts();
             tracked.Clear();
             for (int e = 0; e < 5; e++) if (synergyKinds[e] > 0) tracked.Add(new Vector2Int(0, e));
@@ -1368,8 +1379,12 @@ namespace Cheonmyeongrok
         //    2026-12-17 사용자 요청: 1열 목록이 위아래로 너무 길어 격자(6열 카드)로. 카드마다 초상화·조건·색 보상이 잘 보이게.
         //    명성은 업적이 아니라 따로 있는 개념(데이터 fame)으로, 트로피 오른쪽 '명성' 버튼의 칸에 보여 준다. ──
         bool showAchievements, showFame;
-        const int AchievementColumns = 8;
-        const float AchievementCardWidth = 98, AchievementCardHeight = 100, AchievementGap = 6, AchievementHead = 32, AchievementMaxHeight = 392;   // 2026-12-17 사용자 요청: 150 → 132 → 106 → 98×94(8열, 조건 한 줄이라 낮게, 24개가 스크롤 없이 3줄)
+        // 2026-12-18 사용자 요청: 업적 창은 오른쪽(왼쪽 동물을 보면서), 7열, 칸을 조금 크게. 창 왼쪽 끝은 라운드 띠의 가장 왼쪽 칸, 아래 끝은 명식판 바로 위.
+        const int AchievementColumns = 7;
+        const float AchievementCardHeight = 118, AchievementGap = 6, AchievementHead = 32;
+        static float AchievementLeft => Width / 2 - 126;
+        static float AchievementPanelWidth => Width - 10 - AchievementLeft;
+        static float AchievementCardWidth => Mathf.Floor((AchievementPanelWidth - AchievementGap - 14) / AchievementColumns - AchievementGap);   // 2026-12-17 사용자 요청: 150 → 132 → 106 → 98×94(8열, 조건 한 줄이라 낮게, 24개가 스크롤 없이 3줄)
         float achievementScroll, achievementDragY, achievementDragFrom;
         bool achievementDragging, achievementMoved;
         static readonly Color EssenceTone = new Color32(196, 150, 255, 255), DoneTone = new Color32(140, 224, 140, 255);
@@ -1386,8 +1401,8 @@ namespace Cheonmyeongrok
             fameAchievements = data.fame ?? new DefenseData.Achievement[0];
         }
 
-        Rect AchievementsButton(Rect area) => new Rect(area.x + 10 + (44 + 8) * 2, area.y + 8, 44, 40);
-        Rect FameButton(Rect area) => new Rect(area.x + 10 + (44 + 8) * 3, area.y + 8, 44, 40);
+        Rect AchievementsButton(Rect area) => new Rect(area.x + AchievementSlot.x, area.y + AchievementSlot.y, AchievementSlot.width, AchievementSlot.height);
+        Rect FameButton(Rect area) => new Rect(area.x + 10 + (44 + 8) * 2, area.y + 8, 44, 40);
 
         int AchievementRows => (plainAchievements.Length + AchievementColumns - 1) / AchievementColumns;
         float AchievementContent => AchievementRows * (AchievementCardHeight + AchievementGap) + AchievementGap;
@@ -1395,8 +1410,8 @@ namespace Cheonmyeongrok
         Rect AchievementsPanel(Rect area)
         {
             SplitAchievements();
-            return new Rect(area.x + 10, area.y + 56, AchievementColumns * (AchievementCardWidth + AchievementGap) + AchievementGap + 14,
-                Mathf.Min(AchievementMaxHeight, AchievementHead + AchievementContent + 4));
+            float top = area.y + 56, bottom = BoardRect.y - 8;
+            return new Rect(area.x + AchievementLeft, top, AchievementPanelWidth, Mathf.Min(bottom - top, AchievementHead + AchievementContent + 4));
         }
 
         static void Trophy(Vector2 c, Color color)
@@ -1424,7 +1439,7 @@ namespace Cheonmyeongrok
             if (Hit(button))
             {
                 showAchievements = !showAchievements;
-                if (showAchievements) showCombos = showFame = false;
+                if (showAchievements) showCombos = showFame = showStats = showSynergy = false;
                 // '업적을 찾아서' 업적: 업적 창을 연 것 자체가 업적
                 if (showAchievements && !run.peeked) { run.peeked = true; Save(); }
             }
@@ -1507,7 +1522,7 @@ namespace Cheonmyeongrok
                 bool twoRows = n > 4;
                 int perRow = twoRows ? (n + 1) / 2 : n;
                 float gap = twoRows ? 2 : 4;
-                float slot = Mathf.Min(twoRows ? 13 : 24, (inner - (perRow - 1) * gap) / perRow);
+                float slot = Mathf.Min(twoRows ? 16 : 30, (inner - (perRow - 1) * gap) / perRow);
                 float rowWidth = perRow * slot + (perRow - 1) * gap;
                 for (int k = 0; k < n; k++)
                 {
@@ -1523,35 +1538,35 @@ namespace Cheonmyeongrok
                     if (!DrawArt(Grow(box, -2), ArtPath(s, tier), enough ? Color.white : new Color(.5f, .5f, .53f, .85f)))
                         Label(box, Name(s).Substring(0, 1), 12, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
                     // 종마다 모은 수(한 줄일 때만, 두 줄이면 아래 진행 막대로)
-                    if (!twoRows) Label(new Rect(box.x - 4, box.yMax, slot + 8, 11), $"{Mathf.Min(have, need)}/{need}", 10, enough ? Gold : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    if (!twoRows) Label(new Rect(box.x - 4, box.yMax, slot + 8, 12), $"{Mathf.Min(have, need)}/{need}", 11, enough ? Gold : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
             }
-            else AchievementIcon(new Rect(r.center.x - 14, r.y + 6, 28, 28), a, done);
+            else AchievementIcon(new Rect(r.center.x - 17, r.y + 7, 34, 34), a, done);
             // 진행 막대는 백귀 퇴치(처치 수)·만석꾼(금전)만, 처음 자리인 보상 줄 바로 위(2026-12-17 사용자 요청)
             bool bar = a.kind == "kills" || a.kind == "gold";
             if (bar)
             {
-                var track = new Rect(r.x + 8, r.y + 76, r.width - 16 - 34, 4);
+                var track = new Rect(r.x + 8, r.y + 91, r.width - 16 - 38, 4);
                 Fill(track, new Color(1, 1, 1, .10f), 2);
                 Fill(new Rect(track.x, track.y, track.width * Mathf.Clamp01(goal > 0 ? (float)now / goal : 0), track.height), done ? DoneTone : Gold, 2);
-                Label(new Rect(track.xMax + 1, r.y + 72, 33, 12), $"{Mathf.Min(now, goal)}/{goal}", 9, done ? DoneTone : Cream, TextAnchor.MiddleRight, FontStyle.Bold);
+                Label(new Rect(track.xMax + 1, r.y + 86, 37, 13), $"{Mathf.Min(now, goal)}/{goal}", 10, done ? DoneTone : Cream, TextAnchor.MiddleRight, FontStyle.Bold);
             }
 
             // 완료 ✔ / 잠김
-            if (done) Label(new Rect(r.xMax - 19, r.y + 2, 16, 15), "✔", 12, DoneTone, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (done) Label(new Rect(r.xMax - 20, r.y + 2, 17, 16), "✔", 13, DoneTone, TextAnchor.MiddleCenter, FontStyle.Bold);
             else if (waiting) Label(new Rect(r.x + 4, r.y + 2, 34, 14), "잠김", 9, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
 
             // 이름 · 조건 · 보상: 이름은 이름끼리(11), 조건은 조건끼리(10) 같은 크기(2026-12-17 사용자 요청)
-            Label(new Rect(r.x + 3, r.y + 40, r.width - 6, 16), a.name, 11, done ? DoneTone : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(r.x + 3, r.y + 48, r.width - 6, 17), a.name, 12, done ? DoneTone : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             // 동물 조건은 이름을 등급 색으로("개 · 닭×2"), 두 줄까지. 두 줄을 넘으면 데이터의 짧은 요약(goal)을 쓴다(2026-12-17 사용자 요청).
             string condition = members ? MemberCondition(a, done || waiting) : a.goal;
             if (members && !FitsTwoLines(condition, r.width - 6)) condition = a.goal;
-            Label(new Rect(r.x + 3, r.y + 55, r.width - 6, bar ? 14 : 26), condition, 10, done || waiting ? Muted : Cream, TextAnchor.MiddleCenter, FontStyle.Bold, !bar);
+            Label(new Rect(r.x + 3, r.y + 65, r.width - 6, bar ? 15 : 30), condition, 11, done || waiting ? Muted : Cream, TextAnchor.MiddleCenter, FontStyle.Bold, !bar);
 
             // 보상 줄: 금전(금색) · 정수(보라) · 부적(하늘색)
-            var reward = new Rect(r.x + 3, r.y + 83, r.width - 6, 15);
+            var reward = new Rect(r.x + 3, r.y + 99, r.width - 6, 16);
             Fill(reward, new Color(.96f, .84f, .43f, done ? .05f : .10f), 6);
-            RewardLine(reward, a.gold, a.essence, a.ticket, a.ticketCount, 10, done ? .55f : 1);
+            RewardLine(reward, a.gold, a.essence, a.ticket, a.ticketCount, 11, done ? .55f : 1);
         }
 
         // 동물 조건 글(2026-12-17 사용자 요청): 이름을 등급 색으로 "개 · 닭", 두 마리 이상이면 ×n. 신수는 업적 이름(금색)과 다른 청록색.
@@ -1587,11 +1602,11 @@ namespace Cheonmyeongrok
             return line;
         }
 
-        // 조건 글이 폭 안에 두 줄 이하로 들어가는가(글자 크기 10, 굵게). 한 번 재고 기억한다.
+        // 조건 글이 폭 안에 두 줄 이하로 들어가는가(글자 크기 11, 굵게). 한 번 재고 기억한다.
         bool FitsTwoLines(string value, float width)
         {
             if (conditionFits.TryGetValue(value, out bool fits)) return fits;
-            text.fontSize = 10; text.fontStyle = FontStyle.Bold;
+            text.fontSize = 11; text.fontStyle = FontStyle.Bold;
             bool wrap = text.wordWrap;
             text.wordWrap = true;
             float two = text.CalcHeight(new GUIContent("가\n가"), width) + 1;

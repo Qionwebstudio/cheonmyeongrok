@@ -214,12 +214,11 @@ namespace Cheonmyeongrok
             }
             DrawAchievementToast();
             GUI.enabled = enabled && !paused;
-            if (TopButton(TopRects[0], practicing ? "연습 초기화" : "새 원정")) { confirmReset = !confirmReset; codex = false; }
-            if (TopButton(TopRects[1], practicing ? "원정으로" : "연습")) TogglePractice();
+            if (TopButton(TopRect, practicing ? "원정으로" : "연습")) TogglePractice();
             // 일시정지(ㅣㅣ): 누르면 가운데 창(계속하기·나가기). 대운을 고르는 동안에는 숨긴다.
-            if (!run.FortunePending && PauseButton(PauseRect)) { paused = true; confirmQuit = false; codex = false; confirmReset = false; }
+            if (!run.FortunePending && PauseButton(PauseRect)) { paused = true; confirmQuit = confirmRestart = false; codex = false; confirmReset = false; }
             // 연습 칸은 정비 때만(전투 중에는 몬스터가 오는 오른쪽을 가리지 않게 숨긴다)
-            if (practicing && run.Editable && !run.FortunePending) DrawPractice();
+            if (practicing && run.Editable && !run.FortunePending && !showAchievements) DrawPractice();
             GUI.enabled = enabled;
             if (codex) DrawCodex();
             if (confirmReset) DrawReset();
@@ -493,9 +492,10 @@ namespace Cheonmyeongrok
         // 2026-12-17 사용자 요청: 가운데 정보줄(라이프·재화·총 라운드)과 겹치지 않게 작게 줄여, 정보줄 오른쪽 끝 ~ 일시정지 버튼 사이 가운데에 둔다.
         //   [0] 새 원정(오른쪽) · [1] 연습(왼쪽)
         const float HudGateWidth = 128, HudGateGap = 10, HudBarWidth = 544, TopButtonWidth = 84, TopButtonGap = 8;
+        // 2026-12-18 사용자 요청: "새 원정"은 일시정지 안 "새로 시작하기"로 옮겨 버튼은 "연습" 하나(정보줄 오른쪽 끝 ~ 일시정지 버튼 사이 가운데).
         static float TopButtonsLeft => Width / 2 + (HudGateWidth + HudGateGap + HudBarWidth) / 2
-            + (Width - 162 - (Width / 2 + (HudGateWidth + HudGateGap + HudBarWidth) / 2) - (TopButtonWidth * 2 + TopButtonGap)) / 2;
-        static readonly Rect[] TopRects = { new Rect(TopButtonsLeft + TopButtonWidth + TopButtonGap, 11, TopButtonWidth, 34), new Rect(TopButtonsLeft, 11, TopButtonWidth, 34) };
+            + (PauseRect.x - (Width / 2 + (HudGateWidth + HudGateGap + HudBarWidth) / 2) - TopButtonWidth) / 2;
+        static readonly Rect TopRect = new Rect(TopButtonsLeft, 11, TopButtonWidth, 34);
 
         // 명식판 왼쪽 아이콘 버튼(좌우로 나란히, 아래쪽 맞춤): 업그레이드(굵은 위 화살표), 현상금 보스(해골과 엇갈린 뼈).
         // 누르면 명식판 위로 칸이 열린다(한 번에 하나). 쓸 수 있는 것이 있으면 금색 점.
@@ -646,8 +646,8 @@ namespace Cheonmyeongrok
         bool OverInterface(Vector2 screen)
         {
             if (BoardRect.Contains(screen) || SideCircle.Contains(screen) || PauseRect.Contains(screen) || SpeedCircle.Contains(screen)) return true;
-            if (practicing && run.Editable && PracticeRect.Contains(screen)) return true;
-            foreach (var r in TopRects) if (r.Contains(screen)) return true;
+            if (practicing && run.Editable && !showAchievements && PracticeRect.Contains(screen)) return true;
+            if (TopRect.Contains(screen)) return true;
             if (DockButton(Dock.Upgrade).Contains(screen) || DockButton(Dock.Bounty).Contains(screen)) return true;
             if (OverTickets(screen)) return true;
             return dock != Dock.None && DockPanel(dock).Contains(screen);
@@ -915,7 +915,7 @@ namespace Cheonmyeongrok
                 Fill(new Rect(p.x - 5, p.y - 5, 10, 10), Ink, 5);
                 Fill(new Rect(p.x - 4, p.y - 4, 8, 8), Color.Lerp(Tones[e], Color.white, .2f), 4);
             }
-            if (Hit(button)) { showSynergy = !showSynergy; if (showSynergy) showStats = false; }
+            if (Hit(button)) { showSynergy = !showSynergy; if (showSynergy) showStats = showAchievements = false; }
             if (!showSynergy) return;
 
             var r = SynergyRect(area);
@@ -1455,7 +1455,7 @@ namespace Cheonmyeongrok
             Color[] colors = { new Color32(232, 118, 106, 255), new Color32(233, 201, 130, 255), new Color32(110, 160, 230, 255) };
             for (int i = 0; i < 3; i++)
                 Fill(new Rect(button.x + 11 + i * 8, button.yMax - 9 - heights[i], 6, heights[i]), colors[i], 1.5f);
-            if (Hit(button)) { showStats = !showStats; if (showStats) showSynergy = false; }
+            if (Hit(button)) { showStats = !showStats; if (showStats) showSynergy = showAchievements = false; }
             if (!showStats) return;
 
             var panel = StatsPanel(area);
@@ -2724,6 +2724,8 @@ namespace Cheonmyeongrok
             // 명식·정비 단계 모두(소환하지 않고도) 동물이 있으면 시작할 수 있다.
             if (!run.Editable || run.FortunePending || run.beasts.Count == 0) return;
             var r = SkullRect(area);
+            // 업적 창이 덮으면 숨긴다(창 아래로 눌리지 않게).
+            if (showAchievements && AchievementsPanel(area).Overlaps(r)) return;
             bool over = Hover(r);
             float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 3);
             Fill(new Rect(r.x - 6, r.y - 6, r.width + 12, r.height + 12), new Color(.91f, .34f, .28f, .15f + .2f * pulse), r.width / 2 + 6);
@@ -3245,11 +3247,18 @@ namespace Cheonmyeongrok
             if (Click(new Rect(left + 30, 376, 170, 44), "취소")) confirmReset = false;
             if (Click(new Rect(left + 220, 376, 170, 44), "새 원정 시작"))
             {
-                // 저장을 지우고 다시 읽으면 새 판(원정이면 띠 동물 새끼 선물까지)
-                PlayerPrefs.DeleteKey(practicing ? PracticeKey : SaveKey);
-                int keepMap = run.map;   // 새로 시작해도 같은 맵
-                run = LoadRun(practicing ? PracticeKey : SaveKey); run.map = keepMap; ResetBeastFx(!practicing); paused = false; selected = dragging = -1; elapsed = 0; confirmReset = false; notice = ""; Save();
+                RestartRun();
             }
+        }
+
+        bool confirmRestart;
+
+        // 같은 맵으로 새로 시작: 저장을 지우고 다시 읽으면 새 판(원정이면 띠 동물 새끼 선물까지)
+        void RestartRun()
+        {
+            PlayerPrefs.DeleteKey(practicing ? PracticeKey : SaveKey);
+            int keepMap = run.map;
+            run = LoadRun(practicing ? PracticeKey : SaveKey); run.map = keepMap; ResetBeastFx(!practicing); paused = false; selected = dragging = -1; elapsed = 0; confirmReset = false; notice = ""; Save();
         }
 
         // Resources/Art 텍스처 캐시. 없는 그림은 null로 기억한다.
