@@ -1675,10 +1675,8 @@ namespace Cheonmyeongrok
                 if (run.FameDone(fameAchievements[k])) { done++; highest = k; }
             Fill(button, over || showFame ? new Color32(44, 58, 70, 240) : new Color32(16, 20, 28, 235), 8);
             Outline(button, showFame ? Gold : new Color(.92f, .79f, .51f, .35f), 1.5f, 8);
-            Label(new Rect(button.x, button.y + 1, button.width, button.height - 10), "名", 20, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            // 단계 표시: 버튼 아래쪽 작은 점(이룬 단계는 금색)
-            for (int k = 0; k < n; k++)
-                Fill(new Rect(button.center.x - n * 3.5f + k * 7 + 1, button.yMax - 8, 5, 5), k < done ? Gold : new Color(1, 1, 1, .18f), 2.5f);
+            // 2026-12-18 사용자 요청: 버튼 아래 단계 점은 지우고 글자를 가운데에
+            Label(button, "名", 20, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             if (Hit(button))
             {
                 showFame = !showFame;
