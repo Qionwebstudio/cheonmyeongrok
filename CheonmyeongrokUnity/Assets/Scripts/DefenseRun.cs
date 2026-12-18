@@ -271,8 +271,9 @@ namespace Cheonmyeongrok
         static double Effect(double value, int tier) => value * (1 + .5 * tier);
         static int[] Deal(Func<int, int> draw) => Enumerable.Range(0, 4).Select(_ => draw(60)).ToArray();
 
+        // 판을 처음 시작할 때는 첫 명식이 이미 나와 있어 '돌리기' 없이 바로 '소환'(무료 리롤 2회부터, 2026-12-18 사용자 요청)
         public static DefenseRun New(DefenseData data, Func<int, int> draw) =>
-            new DefenseRun { gate = data.gateHp, hand = Deal(draw), nextBounty = data.bounty.start, summoned = new int[5], gold = data.goldStart, goldVersion = 1, laneVersion = 1, lifeVersion = 1,
+            new DefenseRun { gate = data.gateHp, hand = Deal(draw), spun = true, nextBounty = data.bounty.start, summoned = new int[5], gold = data.goldStart, goldVersion = 1, laneVersion = 1, lifeVersion = 1,
                 bountyReady = Enumerable.Repeat(data.bounty.start, data.bounty.hp.Length).ToArray(), challenges = new int[data.bounty.hp.Length], hordeSeed = draw(1000000), xpScale = XpScale, absorbVersion = 1 };
 
         public double Level(DefenseData data) => 1 + (wave - 1) * 19.0 / Math.Max(1, data.waves - 1);
