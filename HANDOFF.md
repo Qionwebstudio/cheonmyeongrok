@@ -5,6 +5,7 @@
 - 한 일: 명식 칸 연출(`Sanctuary.AnimatedTile`): 행 리롤 = 판 오른쪽 바깥→왼쪽, 기둥 리롤 = 판 아래 바깥→위(0.26초), 한 칸·전체 리롤·돌리기 = 양옆 사분원 호를 따라 휘어 들어오고 나가며 기울기(`TiltedFace`, `SwapRadius`·`SwapTilt`), 음양 = 세로축 뒤집기. Fill·Outline·Block·DrawTexture에 투명도 `Fade` 곱함.
 - 한 일: 업적 버튼을 오른쪽 위(일시정지 자리)로, 일시정지는 한 칸 왼쪽. 업적 창은 오른쪽(라운드 띠 왼쪽 끝 ~ 화면 오른쪽, 명식판 바로 위까지), 7열·카드 크게. '새 원정' 버튼은 일시정지 안 '새로 시작하기'로(RestartRun). 名 버튼은 왼쪽 세 번째 칸.
 - 다음 할 일: Unity에서 돌리기·소환 흐름과 세 연출 눈으로 확인(속도·거리 값 `SwipeTime`·`SwapTime`·`FlipTime`, Swap 거리 110).
+- 한 일: 새끼 업적 교토삼굴·호랑이 담배 피던 시절 → 소 닭 보듯(소·닭)·용궁 간 토끼(토끼 2·용).
 - 다음 할 일: 성체 업적의 정수 보상을 뺄지(첫 왕을 늦출지) 사용자 답 기다림.
 - 다음 할 일: Codex의 `Resources/Art/ui/myeongsik/` 부품·layout.json v2로 DrawBoard 다시 그리기.
 - 알려진 문제: Unity 화면은 확인 못 함(컴파일만 통과). `.vscode/`·`.slnx`는 일부러 커밋 안 함.
