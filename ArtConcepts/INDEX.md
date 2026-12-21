@@ -46,3 +46,5 @@
 - `2026-12-21_명식칸채도상향/` · Codex imagegen·System.Drawing · 교체 직전 코드 색상 기준 명식칸 오행×음양 10종 내부 배경 채도 35% 상향. 원본·시안·확인 합본 보관 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/tile-*.png`
 
 - `2026-12-21_명식칸채도10명도25/` · Codex imagegen·System.Drawing · 교체 직전 코드 색상 기준에서 명식칸 오행×음양 10종 내부 배경 HSV 채도 +10%·명도 +25%. 이전안·시안·확인 합본 보관 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/tile-*.png`
+
+- `2026-12-22_명식칸색상소폭조정/` · Codex imagegen·System.Drawing · 현재 명식칸 오행×음양 10종 내부 배경 HSV 채도·명도 각 +5%. 원본·시안·확인 합본 보관 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/tile-*.png`
