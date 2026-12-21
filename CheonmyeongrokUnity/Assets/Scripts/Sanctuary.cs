@@ -1817,8 +1817,9 @@ namespace Cheonmyeongrok
         // 제목 줄: "말 · 성체" 바로 오른쪽에 작은 음양·오행 네모(양 흰 바탕, 음 검은 바탕, 오행은 오행 색)
         void CardTitle(float x, float y, int species, int tier, int lane)
         {
-            string title = $"{Name(species)} · {TierName(species, tier)}";
-            Label(new Rect(x, y, 140, 20), title, 14, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            // 등급 이름은 쓰지 않고 동물 이름을 등급 색으로(2026-12-22 사용자 요청)
+            string title = Name(species);
+            Label(new Rect(x, y, 140, 20), title, 14, TierColor(species, tier), TextAnchor.MiddleLeft, FontStyle.Bold);
             text.fontSize = 14;
             text.fontStyle = FontStyle.Normal;
             // 음양·오행 네모(2026-12-15 사용자 요청으로 크게, 12 → 22px): 두 네모가 같은 크기로 보이도록 정수 좌표에 놓는다.
@@ -1828,6 +1829,68 @@ namespace Cheonmyeongrok
             Chip(new Rect(cx, cy, size, size), yang ? "양" : "음", yang ? Color.white : Color.black, yang ? Color.black : Color.white);
             int element = data.ElementOf(species);
             Chip(new Rect(cx + size + gap, cy, size, size), "목화토금수"[element].ToString(), TileTones[element], Color.white);
+            TraitChip(new Rect(cx + (size + gap) * 2, cy, 0, size), species);
+        }
+
+        // 기본 특징 칩(2026-12-22 사용자 요청): 아이콘 + 두 글자. 광역(스플래시)은 데이터에 trait가 없어도 스킬에 splash가 있으면 붙인다.
+        void TraitChip(Rect r, int species)
+        {
+            var unit = data.UnitAt(species);
+            if (unit == null) return;
+            string trait = unit.trait;
+            if (string.IsNullOrEmpty(trait) && unit.skill != null && unit.skill.splash > 0) trait = "splash";
+            string word; Color tone;
+            switch (trait)
+            {
+                case "splash": word = "광역"; tone = new Color32(236, 150, 70, 255); break;
+                case "rapid": word = "속사"; tone = new Color32(120, 200, 240, 255); break;
+                case "heavy": word = "강타"; tone = new Color32(236, 96, 88, 255); break;
+                case "tank": word = "탱커"; tone = new Color32(130, 200, 120, 255); break;
+                case "strong": word = "강함"; tone = new Color32(233, 201, 130, 255); break;
+                case "weak": word = "약함"; tone = new Color32(160, 160, 168, 255); break;
+                default: return;
+            }
+            const float icon = 16;
+            text.fontSize = 12;
+            float w = icon + 4 + text.CalcSize(new GUIContent(word)).x + 8;
+            r.width = w;
+            Fill(r, new Color(tone.r * .25f, tone.g * .25f, tone.b * .25f, .95f), 4);
+            Outline(r, tone, 1, 4);
+            var c = new Vector2(r.x + 4 + icon / 2, r.center.y);
+            switch (trait)
+            {
+                case "splash":
+                    // 가운데 점 + 퍼지는 고리 두 개
+                    Fill(new Rect(c.x - 2.5f, c.y - 2.5f, 5, 5), tone, 2.5f);
+                    Outline(new Rect(c.x - 5.5f, c.y - 5.5f, 11, 11), tone, 1.2f, 5.5f);
+                    Outline(new Rect(c.x - 8, c.y - 8, 16, 16), new Color(tone.r, tone.g, tone.b, .5f), 1, 8);
+                    break;
+                case "rapid":
+                    for (int i = 0; i < 2; i++)
+                    {
+                        float ox = c.x - 5 + i * 5;
+                        Segment(new Vector2(ox - 2, c.y - 5), new Vector2(ox + 3, c.y), 2, tone);
+                        Segment(new Vector2(ox + 3, c.y), new Vector2(ox - 2, c.y + 5), 2, tone);
+                    }
+                    break;
+                case "heavy":
+                    Segment(new Vector2(c.x - 6, c.y - 6), new Vector2(c.x + 6, c.y + 6), 2.5f, tone);
+                    Segment(new Vector2(c.x - 6, c.y + 6), new Vector2(c.x + 6, c.y - 6), 2.5f, tone);
+                    Fill(new Rect(c.x - 3, c.y - 3, 6, 6), tone, 3);
+                    break;
+                case "tank":
+                    Fill(new Rect(c.x - 6, c.y - 7, 12, 9), tone, 2);
+                    Fill(new Rect(c.x - 4, c.y + 1, 8, 5), tone, 3);
+                    break;
+                case "strong":
+                    Fill(new Rect(c.x - 1.5f, c.y - 7, 3, 14), tone, 1);
+                    Fill(new Rect(c.x - 7, c.y - 1.5f, 14, 3), tone, 1);
+                    break;
+                default:
+                    Fill(new Rect(c.x - 6, c.y - 1.5f, 12, 3), tone, 1);
+                    break;
+            }
+            Label(new Rect(r.x + 4 + icon + 3, r.y, w - icon - 7, r.height), word, 12, tone, TextAnchor.MiddleLeft, FontStyle.Bold);
         }
 
         // 음양·오행 네모: 여백 없는 전용 글씨 설정으로 글자를 칸 정가운데에 둔다.

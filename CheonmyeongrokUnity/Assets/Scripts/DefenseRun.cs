@@ -120,7 +120,8 @@ namespace Cheonmyeongrok
 
         // 진영 0(양)·1(음)의 가운데, 2는 음양 구분선(보스 길)
         public double LaneCenter(int lane) => lane >= 2 ? (laneBottom[0] + laneTop[1]) / 2 : (laneTop[lane] + laneBottom[lane]) / 2;
-        [Serializable] public sealed class Unit { public string id, name, role; public int hp, attack, element; public double period, range; public Skill skill; }
+        // trait: 기본 특징(2026-12-22 사용자 요청) splash 광역(느리지만 주변 피해) · rapid 속사 · heavy 강타(한 방) · tank 탱커(체력) · strong 강함 · weak 약함. 정보창에 아이콘 칩.
+        [Serializable] public sealed class Unit { public string id, name, role, trait; public int hp, attack, element; public double period, range; public Skill skill; }
         [Serializable] public sealed class Skill
         {
             public string name, desc;
