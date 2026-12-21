@@ -142,7 +142,7 @@ namespace Cheonmyeongrok
         // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
         // 놓쳤을 때 잃는 라이프 penalty(2026-12-21부터 마지막 보스도 penalty만큼). 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
         // unlock[k-1]: 보스 k를 열려면 달성해야 하는 업적 수(2026-12-17 사용자 결정, 어떤 업적이든 개수로 센다).
-        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, gold, cooldowns, penalty, unlock, ticket, ticketCount, rounds; }
+        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, gold, cooldowns, penalty, unlock, ticket, ticketCount, rounds, opens; }
 
         // 종 번호: 0–11 십이지, 12–15 사신, 16–19 계절 동물, 20– 영물
         public Unit UnitAt(int species) => species < 12 ? animals[species] : species < 16 ? divine[species - 12]
@@ -1285,7 +1285,9 @@ namespace Cheonmyeongrok
 
         // 현상금 보스: 보스마다 따로 쿨타임을 센다. 보스 k에 도전한 라운드 + cooldowns[k]부터 그 보스에 다시 도전할 수 있다.
         // 준비된 보스는 같은 라운드에 여럿을 함께 도전할 수 있다(중복 도전, 라운드 적을 다 잡은 뒤 한꺼번에 나온다).
-        public int BountyReady(int boss, DefenseData data) => Math.Max(data.bounty.start, bountyReady[boss - 1]);
+        // 보스 k는 opens[k] 라운드부터 처음 도전할 수 있다(2026-12-21 사용자 결정: 4·8·12·16·20·24).
+        public int BountyReady(int boss, DefenseData data) => Math.Max(Math.Max(data.bounty.start, BountyOpen(boss, data)), bountyReady[boss - 1]);
+        public static int BountyOpen(int boss, DefenseData data) => data.bounty.opens != null && boss >= 1 && boss <= data.bounty.opens.Length ? data.bounty.opens[boss - 1] : 0;
         public bool BountyAvailable(int boss, DefenseData data) => boss >= 1 && boss <= bountyReady.Length && BountyUnlocked(boss, data) && wave >= BountyReady(boss, data);
         // 업적으로 현상금 보스 열기(unlock): 2026-12-17 사용자 결정으로 쓰지 않는다(업적을 포기하고 보스를 잡는 길도 남긴다). 데이터에 unlock이 없으면 늘 열림.
         public int BountyUnlockNeed(int boss, DefenseData data) => data.bounty.unlock != null && boss >= 1 && boss <= data.bounty.unlock.Length ? data.bounty.unlock[boss - 1] : 0;
