@@ -85,7 +85,7 @@
   "laneBuyStep": 150,
   "laneBuyMax": 6,
   "fuseEssence": 2,
-  "ascendEssence": 5,
+  "spiritEssence": [3, 5, 7, 3, 8, 6, 8, 4, 6, 5, 7, 4],
   "kingEssence": 3,
   "bossEvery": 10,
   "tick": 0.1,

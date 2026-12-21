@@ -66,8 +66,8 @@ namespace Cheonmyeongrok
         // 십이지 무리 기본 속도(0이면 예전 적 구성 평균). 2026-12-15 보스 걸음과 같게(0.04 → 0.2, 사용자 요청으로 빠르게).
         public double hordeSpeed;
         public int enemyGroup = 1;
-        // 영수 승급(2026-12-15 사용자 결정): 최대 레벨 왕이 정수 ascendEssence개로 영수가 된다.
-        public int ascendEssence = 5;
+        // 영수 조합 정수(2026-12-21 사용자 결정): 베이스 동물 번호(0 쥐 … 11 돼지)마다 다르다. 왕 재료가 많을수록 많다(테스트값).
+        public int[] spiritEssence = { 3, 5, 7, 3, 8, 6, 8, 4, 6, 5, 7, 4 };
         // 왕 진화(2026-12-18 사용자 결정): 성체가 Lv13(왕 진화 레벨)에 닿으면 자동으로 진화하지 않고 멈춰 기다리다가, 정수 kingEssence개를 내면 왕이 된다.
         //   초반 정수는 거의 업적에서만 나오므로, 새끼 업적을 먼저 깨야 왕을 만들 수 있다(흡수 레벨로 왕이 너무 빨리 나오던 문제).
         public int kingEssence = 3;
@@ -565,9 +565,29 @@ namespace Cheonmyeongrok
         //    지지 조합(삼합·방합)은 전통에서 가져왔고, 신수 조합과 효과는 게임이 만든 것이다. ──
         public const int LeaderTier = 2, MemberTier = 1;
 
-        // ── 조합식: 결과 = 베이스 + 재료(+ 정수). 지금은 신수 8종(대장 왕 + 성체 2)만 있다(토 도깨비 조합식은 2026-12-01 사용자 결정으로 지움).
+        // ── 조합식: 결과 = 베이스 + 재료(+ 정수). 신수 8종(대장 왕 + 성체 2)과 영수 12종(spirit, 아래 SpiritRecipes)이 있다(토 도깨비 조합식은 2026-12-01 사용자 결정으로 지움).
         //    species[0]·tiers[0]이 베이스, 나머지가 재료다. 화면의 조합표와 정보창 아래 재료 줄이 이 표를 그린다. ──
-        public sealed class Recipe { public int result; public int[] species, tiers; public bool essence; }
+        public sealed class Recipe { public int result; public int[] species, tiers; public bool essence, spirit; }
+
+        // ── 영수 조합(2026-12-21 사용자 결정, 예전 '최대 레벨 왕 + 정수 5' 승급을 바꿈): 그 동물 왕 Lv30(만렙) + 다른 종 성체·왕 2마리 + 다른 종 새끼 2마리 + 정수.
+        //    십이지가 고루 쓰이게 동물마다 베이스 1번, 성체·왕 재료 2번(성체 1 · 왕 1), 새끼 재료 2번. 왕 재료 0·1·2마리 조합이 4개씩이고 정수도 그만큼 다르다(spiritEssence).
+        //    짝은 육합(子丑·寅亥·卯戌·辰酉·巳申·午未)과 업적·설화에서 가져왔고, 신수 조합(삼합·방합 세 동물)과 같은 세 동물은 피했다.
+        //    { 베이스, 재료1, 재료1 등급, 재료2, 재료2 등급, 새끼1, 새끼2 } (등급 1 성체 · 2 왕) ──
+        static readonly int[][] SpiritRecipes =
+        {
+            new[] { 0, 1, 1, 3, 1, 4, 11 },    // 쥐: 소(육합 · 소 등에 탄 쥐)·토끼(번식왕) / 용(申子辰)·돼지(亥子)
+            new[] { 1, 0, 2, 9, 1, 7, 5 },     // 소: 쥐 왕(육합)·닭(소 닭 보듯) / 양(태평성대)·뱀(巳酉丑)
+            new[] { 2, 11, 2, 6, 2, 3, 10 },   // 호랑이: 돼지 왕(육합 寅亥)·말 왕(기호지세) / 토끼(산중호걸)·개(寅午戌)
+            new[] { 3, 10, 1, 7, 1, 2, 0 },    // 토끼: 개(육합 卯戌)·양(亥卯未) / 호랑이(산중호걸)·쥐(번식왕)
+            new[] { 4, 9, 2, 5, 2, 8, 2 },     // 용: 닭 왕(육합 辰酉)·뱀 왕(이무기의 꿈) / 원숭이(申子辰)·호랑이(용호상박)
+            new[] { 5, 8, 1, 4, 2, 6, 9 },     // 뱀: 원숭이(육합 巳申)·용 왕(용두사미) / 말(巳午)·닭(巳酉)
+            new[] { 6, 7, 2, 2, 2, 8, 11 },    // 말: 양 왕(육합 午未)·호랑이 왕(기호지세) / 원숭이(마구간 지킴이)·돼지(장날 구경)
+            new[] { 7, 6, 1, 11, 1, 3, 1 },    // 양: 말(육합)·돼지(亥卯未) / 토끼(亥卯未)·소(태평성대)
+            new[] { 8, 5, 1, 10, 2, 0, 9 },    // 원숭이: 뱀(육합)·개 왕(견원지간) / 쥐(申子)·닭(申酉)
+            new[] { 9, 4, 1, 1, 2, 5, 10 },    // 닭: 용(육합)·소 왕(계구우후) / 뱀(巳酉)·개(닭 쫓던 개)
+            new[] { 10, 3, 2, 8, 2, 7, 6 },    // 개: 토끼 왕(육합)·원숭이 왕(견원지간) / 양(양두구육)·말(寅午戌)
+            new[] { 11, 2, 1, 0, 1, 1, 4 },    // 돼지: 호랑이(육합 寅亥)·쥐(亥子) / 소(亥子丑)·용
+        };
 
         public static readonly Recipe[] Recipes = BuildRecipes();
 
@@ -578,67 +598,65 @@ namespace Cheonmyeongrok
                 list.Add(new Recipe { result = 12 + i, species = new[] { Trios[i][1], Trios[i][0], Trios[i][2] }, tiers = new[] { LeaderTier, MemberTier, MemberTier } });
             for (int i = 0; i < 4; i++)
                 list.Add(new Recipe { result = 16 + i, species = new[] { Seasons[i][0], Seasons[i][1], Seasons[i][2] }, tiers = new[] { LeaderTier, MemberTier, MemberTier } });
+            foreach (var s in SpiritRecipes)
+                list.Add(new Recipe { result = s[0], species = new[] { s[0], s[1], s[3], s[5], s[6] }, tiers = new[] { LeaderTier, s[2], s[4], 0, 0 }, spirit = true });
             return list.ToArray();
         }
 
-        // 그 종이 베이스인 조합식(없으면 null)
-        public static Recipe RecipeOf(int species) => Recipes.FirstOrDefault(r => r.species[0] == species);
+        // 그 종이 베이스인 신수 조합식(없으면 null). 영수 조합식은 SpiritRecipeOf.
+        public static Recipe RecipeOf(int species) => Recipes.FirstOrDefault(r => !r.spirit && r.species[0] == species);
+        public static Recipe SpiritRecipeOf(int species) => Recipes.FirstOrDefault(r => r.spirit && r.species[0] == species);
         public static bool IsLeader(int species) => RecipeOf(species) != null && IsSpecial(RecipeOf(species).result);
-        public static int EssenceOf(Recipe recipe, DefenseData data) => recipe.essence ? data.fuseEssence : 0;
+        public static int EssenceOf(Recipe recipe, DefenseData data) =>
+            recipe.spirit ? (data.spiritEssence != null && recipe.result < data.spiritEssence.Length ? data.spiritEssence[recipe.result] : 5)
+            : recipe.essence ? data.fuseEssence : 0;
 
         // 칸마다 쓸 동물(없으면 null). 베이스는 정확히 그 종·그 등급만(사용자 규칙: 여름제비는 뱀 왕만, 뱀 영수는 안 됨). baseBeast가 null이면 그 등급 중 레벨이 가장 높은 것.
         // 재료도 정확히 그 등급만 쓴다(2026-12-15 사용자 결정: 성체 칸에 왕을 넣어 전력을 크게 잃지 않게). 그 등급 중 레벨이 가장 낮은 것부터.
-        public Beast[] Gather(Recipe recipe, Beast baseBeast)
+        // 영수 조합의 베이스는 최대 레벨 왕만(AscendReady).
+        public Beast[] Gather(Recipe recipe, Beast baseBeast, DefenseData data)
         {
             var got = new Beast[recipe.species.Length];
+            Func<Beast, bool> fit = b => b.species == recipe.species[0] && b.tier == recipe.tiers[0] && (!recipe.spirit || AscendReady(b, data));
             got[0] = baseBeast != null
-                ? (baseBeast.species == recipe.species[0] && baseBeast.tier == recipe.tiers[0] ? baseBeast : null)
-                : beasts.Where(b => b.species == recipe.species[0] && b.tier == recipe.tiers[0]).OrderByDescending(b => b.level).FirstOrDefault();
+                ? (fit(baseBeast) ? baseBeast : null)
+                : beasts.Where(fit).OrderByDescending(b => b.level).FirstOrDefault();
             for (int k = 1; k < got.Length; k++)
                 got[k] = beasts.Where(b => b != got[0] && Array.IndexOf(got, b) < 0 && b.species == recipe.species[k] && b.tier == recipe.tiers[k])
                     .OrderBy(b => b.level).FirstOrDefault();
             return got;
         }
 
-        // ── 영수 승급(2026-12-15 사용자 결정): 십이지 왕이 경험치·레벨을 모두 채우면(최대 레벨) 정수 ascendEssence개로 영수가 된다.
-        //    영수는 소환 시작 레벨(stageStart[3], Lv20)에서 시작하고 단련·흡수 보너스는 그대로 가져간다(영수 Lv20이 왕 Lv30보다 강하다).
-        //    같은 동물 공명 4개로 영수를 바로 소환하는 길도 그대로 둔다. ──
+        // ── 영수: 영수 조합(위 SpiritRecipes)이나 같은 동물 공명 4개 소환으로 얻는다. 조합으로 된 영수는 소환 시작 레벨(stageStart[3], Lv20)에서 시작하고
+        //    단련·흡수 보너스는 그대로 가져간다(영수 Lv20이 왕 Lv30보다 강하다). ──
         public const int SpiritTier = 3;
 
+        // 영수 조합의 베이스가 될 수 있는 십이지 왕(최대 레벨, 경험치까지 가득)
         public static bool AscendReady(Beast beast, DefenseData data) =>
             beast != null && beast.species < 12 && beast.tier == XpTierCap && beast.level >= GrowthOf(beast.species, data).maxLevel;
 
-        public bool CanAscend(Beast beast, DefenseData data) => Editable && AscendReady(beast, data) && essence >= data.ascendEssence;
-
-        public bool Ascend(int id, DefenseData data)
-        {
-            var beast = Find(id);
-            if (!CanAscend(beast, data)) return false;
-            essence -= data.ascendEssence;
-            beast.tier = SpiritTier;
-            beast.level = GrowthOf(beast.species, data).stageStart[SpiritTier];
-            beast.xp = 0;
-            beast.stageHealth = beast.stageAttack = 0;
-            return true;
-        }
-
         public bool CanMake(Recipe recipe, Beast baseBeast, DefenseData data) =>
-            recipe != null && Editable && essence >= EssenceOf(recipe, data) && Gather(recipe, baseBeast).All(b => b != null);
+            recipe != null && Editable && essence >= EssenceOf(recipe, data) && Gather(recipe, baseBeast, data).All(b => b != null);
 
         // 베이스가 결과로 바뀌고(자리·진영 유지) 재료는 사라진다. 신수는 단계 없는 개체(tier 2·Lv9),
-        // 신수가 아닌 결과는 베이스의 등급·레벨을 물려받는다.
+        // 영수 조합은 같은 종 영수(소환 시작 레벨 Lv20)가 된다.
         public bool Make(Recipe recipe, int baseId, DefenseData data)
         {
             var baseBeast = baseId >= 0 ? Find(baseId) : null;
             if (!CanMake(recipe, baseBeast, data)) return false;
-            var got = Gather(recipe, baseBeast);
+            var got = Gather(recipe, baseBeast, data);
             for (int k = 1; k < got.Length; k++) beasts.Remove(got[k]);
             var made = got[0];
             essence -= EssenceOf(recipe, data);
             made.species = recipe.result;
             made.stageHealth = made.stageAttack = 0;
             made.xp = 0;
-            if (IsSpecial(recipe.result))
+            if (recipe.spirit)
+            {
+                made.tier = SpiritTier;
+                made.level = GrowthOf(made.species, data).stageStart[SpiritTier];
+            }
+            else if (IsSpecial(recipe.result))
             {
                 made.tier = DivineTier;
                 made.level = data.specialGrowth.stageStart[DivineTier];
