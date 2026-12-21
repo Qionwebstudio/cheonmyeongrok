@@ -65,7 +65,8 @@ namespace Cheonmyeongrok
         public int rerollEssenceStep = 1;
         // 라운드 무리 마리 수: 첫 라운드 hordeFirst(+0~1)에서 마지막 라운드 hordeLast까지 고르게 늘어난다(2026-12-15 사용자 요청).
         // 2026-12-17 사용자 요청: 금전을 처치로 받게 되어 첫 라운드부터 금전 100쯤 나오게 1 → 10마리(마지막 30마리 = 금전 300이 상한).
-        public int hordeFirst = 10, hordeLast = 30;
+        // 2026-12-21 사용자 요청: 마리 수를 줄여 1·2라운드 1~2마리 → 마지막 라운드 15마리. 라운드 체력·공격 합은 그대로라 한 마리가 그만큼 세다.
+        public int hordeFirst = 1, hordeLast = 15;
         // 초반 라운드 무리 난도 배율(2026-12-15 사용자 요청: 1라운드 적 1마리는 새끼 1마리보다 약하게).
         // hordeEarly[k]는 k+1라운드 무리의 체력·공격 합에 곱한다. 배열 밖 라운드는 1.
         public double[] hordeEarly;
@@ -75,8 +76,11 @@ namespace Cheonmyeongrok
         // 이자 최대 50 → 20, 현상금 보스 금전 200~650 → 100~300으로 줄였다(라운드 수입 100 ≈ 소환 1번, 한 라운드 모으면 2번).
         // 라운드 수입·이자는 테스트값(금전을 모으는 의미). 업적 보상도 금전이다.
         // 처치 금전(2026-12-17 사용자 요청): 라운드 수입 대신 십이지 무리 한 마리를 잡을 때마다 killGold.
-        //   무리 10~30마리라 한 라운드 금전 100(초반)~300(마지막, 상한). 흘린 적은 금전을 주지 않는다. 보스는 따로(부적·현상금 보상).
+        //   흘린 적은 금전을 주지 않는다. 보스는 따로(부적·현상금 보상). 2026-12-21부터 한 마리 몫은 아래 라운드 합 ÷ 마리 수(killGold는 예전 저장의 적에만).
         public int killGold = 10;
+        // 라운드 처치 금전 합(2026-12-21): 마리 수를 줄여도 라운드 금전은 첫 라운드 hordeGoldFirst → 마지막 라운드 hordeGoldLast로 예전과 같게,
+        //   그 라운드 마리 수에 나눠 한 마리 몫을 준다(Enemy.gold). 0이면 예전처럼 한 마리 killGold.
+        public int hordeGoldFirst = 100, hordeGoldLast = 300;
         public int summonGold = 100, summonGoldStep = 50, goldStart = 250, goldPerRound = 0, interestStep = 100, interestGold = 10, interestMax = 20;
         // 명식의 선물(2026-12-15 사용자 요청, 테스트값): 새 원정 시작 때 ① 띠 동물 새끼 1마리 ② 일간(나) 오행 강화 birthElementUpgrade단계
         //   ③ 일간 음양 진영 강화: 일간이 양이면 양진(위), 음이면 음진(아래) 동물 공격·체력 +birthLaneBonus%.
@@ -244,6 +248,8 @@ namespace Cheonmyeongrok
             // soul·breach: 십이지 무리 적만 쓴다(라운드 합을 그 라운드 마리 수에 나눈 몫). 예전 적은 0이고 EnemyType 값을 쓴다.
             // boss: 현상금 보스 번호(1–5, 아니면 0). 예전 저장의 현상금 보스는 0이라 difficulty로 대신한다.
             public int lane, attack, burnOwner = -1, soul, breach, boss;
+            // gold: 십이지 무리 한 마리 처치 금전(라운드 합을 마리 수에 나눈 몫, 2026-12-21). 예전 저장은 0이라 killGold를 쓴다.
+            public int gold;
             // killer: 막타를 친 아군 번호(처치 경험치를 받을 곳, 없으면 -1)
             public int killer = -1;
             // 오행(0 목 · 1 화 · 2 토 · 3 금 · 4 수, -1 없음). 아직 적 오행을 정하지 않아 기본은 없음(DefenseData.hordeElement).
@@ -283,14 +289,31 @@ namespace Cheonmyeongrok
         // 라운드 적 수: 십이지 무리 HordeCount마리 + 정규 보스 라운드면 산문귀 1
         public int EncounterCount(DefenseData data) => HordeCount(data) + (BossRound(data) ? 1 : 0);
 
-        // 이번 라운드 무리 마리 수(2026-12-15 사용자 요청): 첫 라운드 hordeFirst(1)~+1마리에서 마지막 라운드 hordeLast(30)마리까지
+        // 이번 라운드 무리 마리 수(2026-12-15 사용자 요청): 첫 라운드 hordeFirst(1)마리에서 마지막 라운드 hordeLast(15)마리까지
         // 라운드마다 고르게 늘어나고, 라운드마다 0~1마리를 더 얹는다(판 씨앗으로 정해져 이어 해도 같다). 라운드 난도 합은 마리 수와 상관없이 같다.
+        // 2026-12-21: 마리 수가 라운드마다 줄지 않게, 0~1마리 덤은 다음 라운드 기본 마리 수를 넘지 않을 때만 얹는다.
         public int HordeCount(DefenseData data)
         {
-            int first = Math.Max(1, data.hordeFirst), last = Math.Max(first, data.hordeLast);
-            double t = data.waves > 1 ? Math.Min(1, (wave - 1) / (double)(data.waves - 1)) : 1;
-            int n = (int)Math.Floor(first + (last - first) * t) + Mix(hordeSeed ^ 0x165667B1, wave) % 2;
+            int last = Math.Max(Math.Max(1, data.hordeFirst), data.hordeLast);
+            int n = HordeBase(data, wave), bonus = Mix(hordeSeed ^ 0x165667B1, wave) % 2;
+            if (bonus > 0 && n + 1 <= HordeBase(data, wave + 1)) n++;
             return Math.Min(last, n);
+        }
+
+        // 라운드 w의 기본 마리 수(첫 라운드 hordeFirst → 마지막 라운드 hordeLast로 고르게, 마지막 뒤로는 hordeLast)
+        static int HordeBase(DefenseData data, int w)
+        {
+            int first = Math.Max(1, data.hordeFirst), last = Math.Max(first, data.hordeLast);
+            double t = data.waves > 1 ? Math.Min(1, (w - 1) / (double)(data.waves - 1)) : 1;
+            return (int)Math.Floor(first + (last - first) * t);
+        }
+
+        // 이번 라운드 처치 금전 합(첫 라운드 hordeGoldFirst → 마지막 라운드 hordeGoldLast). 설정이 없으면 예전처럼 마리 수 × killGold.
+        int HordeGold(DefenseData data)
+        {
+            if (data.hordeGoldFirst <= 0) return HordeCount(data) * data.killGold;
+            double t = data.waves > 1 ? Math.Min(1, (wave - 1) / (double)(data.waves - 1)) : 1;
+            return Round(data.hordeGoldFirst + (data.hordeGoldLast - data.hordeGoldFirst) * t);
         }
 
         // 정규 보스가 나오는 순번(무리가 적으면 무리 뒤)
@@ -1430,7 +1453,8 @@ namespace Cheonmyeongrok
                 enemies.Add(new Enemy { type = $"{horde.name}-{HordeVariant(h) + 1:D2}", hp = hordeHp, maxHp = hordeHp, cooldown = .35,
                     x = 1.035 + Chance(5, i) * .05 + late, dy = y - data.LaneCenter(lane),
                     pace = 1 + (Chance(1, i) * 2 - 1) * data.enemyPace, scale = 1 + (Chance(2, i) * 2 - 1) * data.enemySize,
-                    lane = lane, attack = horde.attack, soul = Share(horde.soul, h, size), breach = Share(horde.breach, h, size), element = HordeElement(data) });
+                    lane = lane, attack = horde.attack, soul = Share(horde.soul, h, size), breach = Share(horde.breach, h, size), element = HordeElement(data),
+                    gold = Share(HordeGold(data), h, size) });
             }
             foreach (var ally in allies)
                 if (ally.hp > 0) Act(ally, data, dt);
@@ -1476,7 +1500,7 @@ namespace Cheonmyeongrok
                         defeated++;
                         totalKills++;
                         soul += (IsHorde(enemy.type) ? enemy.soul : card.soul) * (Has(Fortune.Fee) ? 2 : 1);
-                        if (IsHorde(enemy.type)) gold += data.killGold;
+                        if (IsHorde(enemy.type)) gold += enemy.gold > 0 ? enemy.gold : data.killGold;
                     }
                     enemies.RemoveAt(i);
                     continue;
