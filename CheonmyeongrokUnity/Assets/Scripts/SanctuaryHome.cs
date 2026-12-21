@@ -1807,8 +1807,10 @@ namespace Cheonmyeongrok
                     int row = twoRows ? k / perRow : 0, col = twoRows ? k % perRow : k;
                     var box = new Rect(r.center.x - rowWidth / 2 + col * (slot + gap), r.y + 6 + row * (slot + 2), slot, slot);
                     Fill(box, enough ? new Color(tone.r, tone.g, tone.b, .38f) : new Color(0, 0, 0, .35f), 6);
-                    Outline(box, enough ? tone : new Color(1, 1, 1, .16f), enough ? 1.5f : 1, 6);
                     int tier = Mathf.Clamp(a.tiers != null && k < a.tiers.Length ? a.tiers[k] : a.tier, 0, 3);
+                    // 테두리는 조합표처럼 늘 필요한 등급 색(2026-12-21 사용자 요청), 모았으면 조금 굵게. 잠긴 업적만 흐리게.
+                    Color edge = s >= 12 ? DivineTone : TierColor(s, tier);
+                    Outline(box, waiting ? new Color(edge.r, edge.g, edge.b, .35f) : edge, enough ? 2 : 1.5f, 6);
                     if (!DrawArt(Grow(box, -2), ArtPath(s, tier), enough ? Color.white : new Color(.5f, .5f, .53f, .85f)))
                         Label(box, Name(s).Substring(0, 1), 14, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
                     // 종마다 모은 수(한 줄일 때만, 두 줄이면 아래 진행 막대로)
