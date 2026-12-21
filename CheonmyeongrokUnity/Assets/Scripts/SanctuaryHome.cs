@@ -1421,8 +1421,8 @@ namespace Cheonmyeongrok
         }
 
         Rect AchievementsButton(Rect area) => new Rect(area.x + AchievementSlot.x, area.y + AchievementSlot.y, AchievementSlot.width, AchievementSlot.height);
-        // 2026-12-21 사용자 요청: 명성 버튼은 맨 위 라이프 칸 바로 왼쪽, 두 줄로 다음 명성 단계까지 "업적 n/m" · "임무 n/m".
-        const float FameButtonWidth = 104;
+        // 2026-12-21 사용자 요청: 명성 버튼은 맨 위 라이프 칸 바로 왼쪽, 두 줄로 지금 업적 수 · 임무 수만("업적 3" · "임무 2"), 폭은 글자에 맞게 좁게.
+        const float FameButtonWidth = 72;
         Rect FameButton(Rect area) => new Rect(area.center.x - (HudGateWidth + HudGateGap + HudBarWidth) / 2 - 8 - FameButtonWidth, area.y + 8, FameButtonWidth, 40);
 
         int AchievementRows => (plainAchievements.Length + AchievementColumns - 1) / AchievementColumns;
@@ -1699,12 +1699,9 @@ namespace Cheonmyeongrok
                 if (run.FameDone(fameAchievements[k])) { done++; highest = k; }
             Fill(button, over || showFame ? new Color32(44, 58, 70, 240) : new Color32(16, 20, 28, 235), 8);
             Outline(button, showFame ? Gold : new Color(.92f, .79f, .51f, .35f), 1.5f, 8);
-            // 다음 명성 단계(다 이루었으면 마지막 단계)까지 업적 수·임무(현상금 보스 처치) 수. 채운 줄은 금색.
-            var next = fameAchievements[Mathf.Min(highest + 1, n - 1)];
-            int deeds = run.AchievedCount(data), missions = run.bountyTotal;
-            int needDeeds = Mathf.Max(0, next.count), needMissions = Mathf.Max(0, next.missions);
-            Label(new Rect(button.x, button.y + 3, button.width, 17), $"업적 {Mathf.Min(deeds, needDeeds)}/{needDeeds}", 12, deeds >= needDeeds ? Gold : Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(button.x, button.y + 20, button.width, 17), $"임무 {Mathf.Min(missions, needMissions)}/{needMissions}", 12, missions >= needMissions ? Gold : Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+            // 지금 이룬 업적 수 · 임무(현상금 보스 처치) 수
+            Label(new Rect(button.x, button.y + 3, button.width, 17), $"업적 <color=#E9C982>{run.AchievedCount(data)}</color>", 12, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(button.x, button.y + 20, button.width, 17), $"임무 <color=#E9C982>{run.bountyTotal}</color>", 12, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
             if (Hit(button))
             {
                 showFame = !showFame;
