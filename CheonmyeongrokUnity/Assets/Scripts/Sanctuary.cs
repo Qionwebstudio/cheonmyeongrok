@@ -1437,7 +1437,7 @@ namespace Cheonmyeongrok
                 if (i == 1) hudEssenceCell = cell;
                 switch (i)
                 {
-                    case 0: HudCell(cell, 0, run.gold.ToString()); break;
+                    case 0: HudGoldCell(cell); break;   // 숫자가 굴러 올라가는 금전 칸
                     case 1: HudCell(cell, 3, run.essence.ToString()); break;
                     case 2: HudCell(cell, 4, $"{run.defeated}/{total}"); break;
                     default:

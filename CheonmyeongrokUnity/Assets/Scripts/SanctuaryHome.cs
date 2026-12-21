@@ -1283,6 +1283,53 @@ namespace Cheonmyeongrok
             Label(new Rect(x0 + iw + gap, r.y, tw + 6, r.height), value, 18, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
         }
 
+        // ── 금전 숫자 룰렛(2026-12-21 사용자 요청): 금전이 늘면 자리마다 숫자가 슬롯머신처럼 아래에서 위로 굴러 올라간다.
+        //    아랫자리가 9 → 0으로 넘어갈 때 윗자리도 함께 굴러간다(주행 거리계식). 금전을 쓰면 바로 바뀐다. ──
+        float goldShown;
+        DefenseRun goldRun;
+        float digitWidth;
+        static readonly string[] Digits = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+
+        void HudGoldCell(Rect r)
+        {
+            int target = run.gold;
+            if (goldRun != run || target < goldShown) { goldRun = run; goldShown = target; }
+            if (Event.current.type == EventType.Repaint && goldShown < target)
+            {
+                // 차이가 클수록 빠르게(약 0.5초 안에), 작아도 초당 40 이상
+                float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
+                goldShown = Mathf.MoveTowards(goldShown, target, Mathf.Max((target - goldShown) * 6 * dt, 40 * dt));
+            }
+            text.fontSize = 18;
+            text.fontStyle = FontStyle.Bold;
+            if (digitWidth <= 0)
+                foreach (var d in Digits) digitWidth = Mathf.Max(digitWidth, text.CalcSize(new GUIContent(d)).x);
+            int digits = 1;
+            for (int t = target; t >= 10; t /= 10) digits++;
+            float tw = digits * digitWidth;
+            const float iw = 20, gap = 6, h = 24;
+            float x0 = r.center.x - (iw + gap + tw) / 2;
+            GoldIcon(new Vector2(x0 + iw / 2, r.center.y), 9);
+            var strip = new Rect(x0 + iw + gap, r.center.y - h / 2, tw, h);
+            GUI.BeginClip(strip);
+            clipDepth++;
+            double v = goldShown;
+            for (int i = 0; i < digits; i++)
+            {
+                double p = System.Math.Pow(10, i), whole = System.Math.Floor(v / p);
+                int digit = (int)(whole % 10);
+                // 이 자리가 굴러가는 정도: 아랫자리가 모두 9를 넘어선 만큼(맨 아랫자리는 소수 부분)
+                double rem = v % p;
+                float f = (float)(rem > p - 1 ? rem - (p - 1) : 0);
+                float cx = (digits - 1 - i) * digitWidth;
+                // 앞자리 0은 그리지 않는다(굴러 들어오는 숫자만).
+                if (i == 0 || whole > 0) Label(new Rect(cx, -f * h, digitWidth, h), Digits[digit], 18, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+                if (f > 0) Label(new Rect(cx, (1 - f) * h, digitWidth, h), Digits[(digit + 1) % 10], 18, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+            clipDepth--;
+            GUI.EndClip();
+        }
+
         // ── 조합 시너지 현황(롤토체스식, 2026-12-15 사용자 요청): 오행·삼합·방합 중 한 종이라도 모이면(효과가 켜지지 않았어도)
         //    오른쪽 위 통계 버튼 바로 아래에 '조합 시너지' 제목을 단 한 창으로 묶어 보인다. 효과가 켜진 줄은 밝게, 아직이면 어둡게. 켜진 줄부터, 많이 모은 순.
         //    줄 = 문양(오행 한자 / 신수 그림) | 위: 이름 · 효과(켜진 단계 금색) / 아래: 단계 묶음 막대 · 모은 수/전체. 창을 누르면 조합 시너지 표를 연다. ──
