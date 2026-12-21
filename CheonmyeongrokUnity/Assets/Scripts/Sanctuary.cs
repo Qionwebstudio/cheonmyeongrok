@@ -484,9 +484,10 @@ namespace Cheonmyeongrok
         }
 
         // ── 화면 배치(Width×Height 기준, 오른쪽·가운데 요소는 Width에 맞춰 둔다) ──
-        // 명식판: 폭 460(디자인 1130×508을 축소) → 화면 가운데 아래. 오른쪽에 동그란 소환 버튼(전투 중엔 멈춤·배속).
+        // 명식판: 폭 500(디자인 1130×508을 축소) → 화면 가운데 아래. 오른쪽에 동그란 소환 버튼(전투 중엔 멈춤·배속).
         // 새 그림도 이전 명식판과 같은 화면 크기·아래 기준선을 사용한다.
-        const float BoardScreenWidth = 460, BoardScreenHeight = BoardScreenWidth * 508 / 1130;
+        const float BoardScreenWidth = 500,   // 2026-12-21 사용자 요청: 460은 너무 작아 조금 키움
+            BoardScreenHeight = BoardScreenWidth * 508 / 1130;
         static Rect BoardRect => new Rect((Width - BoardScreenWidth) / 2, Height - 8 - BoardScreenHeight,
             BoardScreenWidth, BoardScreenHeight);
         // 오른쪽 위: 새 원정(도감은 왼쪽 위 아이콘, 디자인 전환 버튼은 없앴다)
@@ -2635,13 +2636,22 @@ namespace Cheonmyeongrok
         static Rect BoardSlot(float[] slot) => new Rect(slot[0], slot[1], slot[2], slot[3]);
         // 기둥 사이에 좌우 여백(12씩)을 둔다. 2026-12-21 사용자 요청: 이전 명식판처럼 천간·지지 칸이 거의 붙게(틈 TileGap),
         // 칸을 위아래로 늘리고 기둥 리롤 버튼은 지지 칸 바로 밑(ColumnGap). 칸 높이 비율은 이전 명식판(천간 145 : 지지 155).
-        const float TileGap = 10, ColumnGap = 6, BoardPaperBottom = 735;
+        // 2026-12-21 사용자 요청: 기둥 이름표(연주·월주·일주·시주)를 지우고 음양 알약을 그 자리(BoardPillTop)로 올린 뒤, 칸이 알약 바로 아래부터 시작해 위로 커진다.
+        // 알약은 좌우를 85%로 줄인다(가운데 유지).
+        const float TileGap = 10, ColumnGap = 6, BoardPaperBottom = 735, BoardPillTop = 92, PillToTile = 11, PillWidth = .85f;
+        static Rect BoardPillRect(BoardPillar p)
+        {
+            Rect r = BoardSlot(p.pill);
+            float w = r.width * PillWidth;
+            return new Rect(r.center.x - w / 2, BoardPillTop, w, r.height);
+        }
         static Rect BoardTileRect(BoardPillar p, bool stem)
         {
             Rect top = BoardSlot(p.top), button = BoardSlot(p.button);
-            float total = BoardPaperBottom - button.height - ColumnGap - top.y - TileGap;
+            float start = BoardPillTop + BoardSlot(p.pill).height + PillToTile;
+            float total = BoardPaperBottom - button.height - ColumnGap - start - TileGap;
             float stemHeight = Mathf.Round(total * 145 / 300);
-            return new Rect(top.x + 12, stem ? top.y : top.y + stemHeight + TileGap, top.width - 24, stem ? stemHeight : total - stemHeight);
+            return new Rect(top.x + 12, stem ? start : start + stemHeight + TileGap, top.width - 24, stem ? stemHeight : total - stemHeight);
         }
         static Rect BoardScreenSlot(float[] slot)
         {
@@ -2701,9 +2711,7 @@ namespace Cheonmyeongrok
                 bool lit = Resonates(card), yang = stem % 2 == 0;
                 int same = lit ? counts[branch] : 0;
                 var p = layout.pillars[i];
-                Rect top = BoardTileRect(p, true), bottom = BoardTileRect(p, false), pill = BoardSlot(p.pill);
-                BoardArt(BoardSlot(p.label), files.label);
-                Label(BoardSlot(p.label), Pillars[i], 38, BoardInk(true), TextAnchor.MiddleCenter, FontStyle.Bold);
+                Rect top = BoardTileRect(p, true), bottom = BoardTileRect(p, false), pill = BoardPillRect(p);
                 GUI.enabled = on && prepare;
                 // 음양 전환 알약(2026-12-21 사용자 요청: 새 알약 그림은 그대로, 색만 이전 명식판). 테두리 안쪽(그림에서 위아래 5·좌우 6)을 양은 금빛 갈색, 음은 남색으로 덮는다.
                 // 위치표의 태극 자리는 기둥마다 고정이라 실제 음양과 어긋나 글자를 덮었으므로, 지금 음양에 맞춰 글자 반대편 가운데에 둔다("양 ☯" · "☯ 음").
@@ -2760,15 +2768,16 @@ namespace Cheonmyeongrok
             }
             var first = layout.pillars[0];
             Rect allButton = BoardSlot(layout.right.all);
-            allButton.y = BoardSlot(first.pill).center.y - allButton.height / 2;
+            Rect boardLabel = BoardSlot(layout.right.label);
+            // 오른쪽 위 이름표는 "전체"(2026-12-21 사용자 요청: "명식" 대신). 음양 알약 줄 높이에 두고, 전체 리롤 버튼은 그 바로 밑.
+            boardLabel.x = allButton.center.x - boardLabel.width / 2;
+            boardLabel.y = BoardPillRect(first).center.y - boardLabel.height / 2;
+            allButton.y = boardLabel.yMax + 4;
             Rect stemButton = BoardSlot(layout.right.stems), branchButton = BoardSlot(layout.right.branches);
             stemButton.center = new Vector2(allButton.center.x, BoardTileRect(first, true).center.y);
             branchButton.center = new Vector2(allButton.center.x, BoardTileRect(first, false).center.y);
-            Rect boardLabel = BoardSlot(layout.right.label);
-            boardLabel.x = allButton.center.x - boardLabel.width / 2;
-            boardLabel.y = BoardSlot(first.label).y;
             BoardArt(boardLabel, files.rightLabel);
-            Label(boardLabel, "명식", 34, BoardInk(true), TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(boardLabel, "전체", 34, BoardInk(true), TextAnchor.MiddleCenter, FontStyle.Bold);
             GUI.enabled = on && afford;
             if (BoardControl(allButton, files.rightButton, "icon-reroll.png", layout.iconSlots.reroll)) Reroll(-1, Part.All);
             if (BoardControl(stemButton, files.rightButton, "icon-swap.png", layout.iconSlots.swapTop)) Reroll(-1, Part.Stem);
