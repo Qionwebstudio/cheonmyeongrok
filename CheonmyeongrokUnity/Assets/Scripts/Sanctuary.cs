@@ -287,7 +287,7 @@ namespace Cheonmyeongrok
             // 재화·비우기
             float bw = (w - 3 * 6) / 4;
             if (PracticeButton(new Rect(x, y, bw, 36), "◆ +10")) { run.PracticeGive(10, 0); Save(); }
-            if (PracticeButton(new Rect(x + bw + 6, y, bw, 36), "▲ +100")) { run.PracticeGive(0, 100); Save(); }
+            if (PracticeButton(new Rect(x + bw + 6, y, bw, 36), "◆ +50")) { run.PracticeGive(50, 0); Save(); }   // 소울은 없앰(2026-12-21)
             if (PracticeButton(new Rect(x + (bw + 6) * 2, y, bw, 36), "◎ +500")) { run.PracticeGold(500); Save(); }
             if (PracticeButton(new Rect(x + (bw + 6) * 3, y, bw, 36), "비우기")) { run.PracticeClear(); selected = -1; Save(); }
             GUI.enabled = on;
@@ -543,7 +543,7 @@ namespace Cheonmyeongrok
 
         void DrawDock()
         {
-            bool upgradeReady = run.Editable && (run.soul >= Enumerable.Range(0, 4).Min(i => run.UpgradeCost(i, false, data)) || run.essence >= run.ElementUpgradeCost(0, data));
+            bool upgradeReady = run.Editable && (run.essence >= Enumerable.Range(0, 4).Min(i => run.UpgradeCost(i, false, data)) || run.essence >= Enumerable.Range(0, 5).Min(i => run.ElementUpgradeCost(i, data)));
             var up = DockIcon(Dock.Upgrade, upgradeReady);
             UpArrow(up.center, dock == Dock.Upgrade ? Gold : Cream);
             bool canBounty = run.Editable && run.BountyAvailable(data);
@@ -725,7 +725,12 @@ namespace Cheonmyeongrok
                 Block(new Rect(cell.x + 6, cell.y + 38, cell.width - 12, 1), new Color(1, 1, 1, .12f));
                 // 보상: 금전 · 정수(없으면 –)
                 Color amount = chosen ? Gold : lit ? Paper : Muted;
-                IconAmount(new Rect(cell.x, cell.y + 41, cell.width, 18), 0, BountyGold(boss, data).ToString(), 12, amount);
+                // 금전이 없는 보스(4–6, 2026-12-21)는 그 자리에 부적(등급 이름 × 장 수)
+                int coins = BountyGold(boss, data);
+                if (coins > 0) IconAmount(new Rect(cell.x, cell.y + 41, cell.width, 18), 0, coins.ToString(), 12, amount);
+                else if (BountyTicketCount(boss, data) > 0)
+                    Label(new Rect(cell.x, cell.y + 41, cell.width, 18), $"{TierNames[BountyTicket(boss, data) - 1]}×{BountyTicketCount(boss, data)}", 12, amount, TextAnchor.MiddleCenter, FontStyle.Bold);
+                else Label(new Rect(cell.x, cell.y + 41, cell.width, 18), "–", 12, new Color(1, 1, 1, .25f), TextAnchor.MiddleCenter);
                 int gems = BountyEssence(boss, data);
                 if (gems > 0) IconAmount(new Rect(cell.x, cell.y + 61, cell.width, 18), 3, gems.ToString(), 12, amount);
                 else Label(new Rect(cell.x, cell.y + 61, cell.width, 18), "–", 12, new Color(1, 1, 1, .25f), TextAnchor.MiddleCenter);
@@ -737,7 +742,7 @@ namespace Cheonmyeongrok
             // 고른 보스들(없으면 안내): 보상 합과 놓쳤을 때 성문 피해 합. 여럿 고르면 라운드 적을 다 잡은 뒤 한꺼번에 나온다.
             var picks = run.Challenges();
             string info = picks.Count > 0
-                ? $"보스 {string.Join("·", picks)} · 금전 +{picks.Sum(p => BountyGold(p, data))}" + (picks.Sum(p => BountyEssence(p, data)) > 0 ? $" · 정수 +{picks.Sum(p => BountyEssence(p, data))}" : "") + (picks.Any(p => BountyTicketCount(p, data) > 0) ? " · " + string.Join("·", picks.Where(p => BountyTicketCount(p, data) > 0).Select(p => $"{TierNames[BountyTicket(p, data) - 1]} 부적 {BountyTicketCount(p, data)}")) : "") + (picks.Contains(count) ? " · 놓치면 실패" : $" · 놓치면 ♥−{picks.Sum(p => data.bounty.penalty[p - 1])}") + (picks.Count > 1 ? " · 동시 출현" : "")
+                ? $"보스 {string.Join("·", picks)}" + (picks.Sum(p => BountyGold(p, data)) > 0 ? $" · 금전 +{picks.Sum(p => BountyGold(p, data))}" : "") + (picks.Sum(p => BountyEssence(p, data)) > 0 ? $" · 정수 +{picks.Sum(p => BountyEssence(p, data))}" : "") + (picks.Any(p => BountyTicketCount(p, data) > 0) ? " · " + string.Join("·", picks.Where(p => BountyTicketCount(p, data) > 0).Select(p => $"{TierNames[BountyTicket(p, data) - 1]} 부적 {BountyTicketCount(p, data)}")) : "") + $" · 놓치면 ♥−{picks.Sum(p => data.bounty.penalty[p - 1])}" + (picks.Count > 1 ? " · 동시 출현" : "")
                 : run.bounty == Bounty.Active ? "임무 보스 출현"
                 : run.bounty == Bounty.Waiting ? "라운드 적 정리 뒤 출현"
                 : !run.Editable ? "명식·정비 때 도전"
@@ -1355,21 +1360,20 @@ namespace Cheonmyeongrok
             Fill(bar, new Color(.06f, .08f, .12f, .92f), 10);
             Outline(bar, new Color(.92f, .79f, .51f, .35f), 1.5f, 10);
             int total = run.EncounterCount(data);
-            // 칸 순서(2026-12-15 사용자 요청): 금전(엽전) 맨 왼쪽 · 소울(혼불) · 정수(보라 보석) · 처치 · 총 라운드(2026-12-17 사용자 요청: "보스까지" 대신)
-            float[] widths = { 104, 88, 88, 112, 152 };
+            // 칸 순서(2026-12-15 사용자 요청): 금전(엽전) 맨 왼쪽 · 정수(보라 보석) · 처치 · 총 라운드(2026-12-17 사용자 요청: "보스까지" 대신)
+            float[] widths = { 136, 120, 128, 160 };   // 소울 칸은 없앰(2026-12-21), 폭 합은 그대로
             float x = bar.x;
             for (int i = 0; i < widths.Length; i++)
             {
                 if (i > 0) Block(new Rect(x, bar.y + 9, 1, bar.height - 18), new Color(1, 1, 1, .15f));
                 var cell = new Rect(x, bar.y, widths[i], bar.height);
                 if (i == 0) hudGoldCell = cell;
-                if (i == 2) hudEssenceCell = cell;
+                if (i == 1) hudEssenceCell = cell;
                 switch (i)
                 {
                     case 0: HudCell(cell, 0, run.gold.ToString()); break;
-                    case 1: HudCell(cell, 2, run.soul.ToString()); break;
-                    case 2: HudCell(cell, 3, run.essence.ToString()); break;
-                    case 3: HudCell(cell, 4, $"{run.defeated}/{total}"); break;
+                    case 1: HudCell(cell, 3, run.essence.ToString()); break;
+                    case 2: HudCell(cell, 4, $"{run.defeated}/{total}"); break;
                     default:
                         Label(cell, $"총 <color=#E9C982>{data.waves}</color>라운드", 18, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
                         break;
@@ -2875,17 +2879,18 @@ namespace Cheonmyeongrok
         }
 
         // ── 업그레이드 칸(2026-12-15 사용자 요청으로 한눈에 보이게 다시 정리): 왼쪽 아래 낮고 넓은 칸.
-        //    [소울 줄] 혼불 + 가진 소울 · 1회 효과 → 카드 5장: 새끼·성체·왕·영수·신수
+        //    [등급 줄] 보석 + 가진 정수 → 카드 5장: 새끼·성체·왕·영수·신수(2026-12-21 소울 대신 정수)
         //    [정수 줄] 보석 + 가진 정수 · 1회 효과 → 카드 5장: 木목·火화·土토·金금·水수
         //    카드 = 이름 · 강화 단계(+n) / 지금 효과(공·체 +n%) / 아래 비용 알약(살 수 있으면 밝게, 모자라면 빨강). ──
         void DrawUpgrades(Rect r)
         {
             DockFrame(r, "업그레이드");
             // 1회 효과는 제목 줄 오른쪽에 한 번만
-            Label(new Rect(r.x + 120, r.y + 4, r.width - 132, DockHead - 6), $"1회 소울 +{data.upgrade.attack}% · 정수 +{data.elementUpgrade.attack}%", 11, Muted, TextAnchor.MiddleRight);
+            Label(new Rect(r.x + 120, r.y + 4, r.width - 132, DockHead - 6), $"1회 등급 +{data.upgrade.attack}% · 오행 +{data.elementUpgrade.attack}%", 11, Muted, TextAnchor.MiddleRight);
             const float gap = 6;
             float x = r.x + 10, cards = x + UpgradeSide + gap, w = (r.xMax - 10 - cards - gap * 4) / 5, y = r.y + DockHead;
-            UpgradeWallet(new Rect(x, y, UpgradeSide, UpgradeCard), 2, run.soul);
+            // 2026-12-21: 소울을 없애 두 줄 모두 정수로 산다.
+            UpgradeWallet(new Rect(x, y, UpgradeSide, UpgradeCard), 3, run.essence);
             for (int stage = 0; stage < 4; stage++) UpgradeCell(new Rect(cards + stage * (w + gap), y, w, UpgradeCard), stage, false);
             UpgradeCell(new Rect(cards + 4 * (w + gap), y, w, UpgradeCard), 0, true);
             y += UpgradeCard + 6;
@@ -2941,14 +2946,14 @@ namespace Cheonmyeongrok
             }
         }
 
-        // 소울 단계 업그레이드 카드(새끼·성체·왕·영수, special이면 신수 한 칸)
+        // 등급 업그레이드 카드(새끼·성체·왕·영수, special이면 신수 한 칸). 2026-12-21부터 정수로 산다.
         void UpgradeCell(Rect cell, int stage, bool special)
         {
             int cost = run.UpgradeCost(stage, special, data);
             int done = (special ? run.specialUpgrades : run.upgrades)[stage];
             string name = special ? "신수" : TierNames[stage];
             Color tone = special ? SpecialTierColors[DivineTier] : BasicTierColors[stage];
-            if (UpgradeCardBox(cell, tone, name, done, done * data.upgrade.attack, 2, cost, run.soul >= cost) && run.Upgrade(stage, special, data))
+            if (UpgradeCardBox(cell, tone, name, done, done * data.upgrade.attack, 3, cost, run.essence >= cost) && run.Upgrade(stage, special, data))
             {
                 Save();
                 done++;

@@ -76,11 +76,16 @@ namespace Cheonmyeongrok
         // 이자 최대 50 → 20, 현상금 보스 금전 200~650 → 100~300으로 줄였다(라운드 수입 100 ≈ 소환 1번, 한 라운드 모으면 2번).
         // 라운드 수입·이자는 테스트값(금전을 모으는 의미). 업적 보상도 금전이다.
         // 처치 금전(2026-12-17 사용자 요청): 라운드 수입 대신 십이지 무리 한 마리를 잡을 때마다 killGold.
-        //   흘린 적은 금전을 주지 않는다. 보스는 따로(부적·현상금 보상). 2026-12-21부터 한 마리 몫은 아래 라운드 합 ÷ 마리 수(killGold는 예전 저장의 적에만).
+        //   흘린 적은 금전을 주지 않는다. 보스는 따로(부적·현상금 보상). killGold는 예전 저장의 적(Enemy.gold 0)에만 쓴다.
         public int killGold = 10;
-        // 라운드 처치 금전 합(2026-12-21): 마리 수를 줄여도 라운드 금전은 첫 라운드 hordeGoldFirst → 마지막 라운드 hordeGoldLast로 예전과 같게,
-        //   그 라운드 마리 수에 나눠 한 마리 몫을 준다(Enemy.gold). 0이면 예전처럼 한 마리 killGold.
-        public int hordeGoldFirst = 100, hordeGoldLast = 300;
+        // 한 마리 처치 금전(2026-12-21 사용자 결정): 후반일수록 한 마리가 금전을 많이 준다. 첫 라운드 killGoldFirst → 마지막 라운드 killGoldLast(1의 자리까지).
+        //   마지막 라운드 15마리 × 26 = 390으로 몬스터 금전이 400을 넘지 않게.
+        public int killGoldFirst = 13, killGoldLast = 26;
+        // 정규 보스 처치 정수(2026-12-21 사용자 결정): 낮은 라운드는 1개쯤, 높을수록 많이. bossEssence[k]는 k+1번째 정규 보스(10·20·30·40라운드).
+        public int[] bossEssence;
+        // 적 강화 곡선(2026-12-21 사용자 결정: 정수 업그레이드 없이는 깰 수 없게): 라운드 w의 적 체력·공격 × (1 + enemyUpgrade × enemyUpgradeLevel × (w − 1)).
+        //   "라운드마다 enemyUpgradeLevel단계씩 오행 강화(한 단계 enemyUpgrade)를 했다"는 기준. 현상금 보스는 bounty.rounds(목표 라운드)로 센다.
+        public double enemyUpgrade = .06, enemyUpgradeLevel = .5;
         public int summonGold = 100, summonGoldStep = 50, goldStart = 250, goldPerRound = 0, interestStep = 100, interestGold = 10, interestMax = 20;
         // 명식의 선물(2026-12-15 사용자 요청, 테스트값): 새 원정 시작 때 ① 띠 동물 새끼 1마리 ② 일간(나) 오행 강화 birthElementUpgrade단계
         //   ③ 일간 음양 진영 강화: 일간이 양이면 양진(위), 음이면 음진(아래) 동물 공격·체력 +birthLaneBonus%.
@@ -98,11 +103,12 @@ namespace Cheonmyeongrok
 
         // 레벨 성장: stageStart[i] 레벨에 i단계로 진화, xpPerLevel[i]는 그 단계에서 한 레벨에 필요한 경험치, perLevel은 단계 안 레벨당 능력치 증가율
         [Serializable] public sealed class Growth { public int[] stageStart, xpPerLevel; public int maxLevel; public double perLevel; }
-        // 소울 업그레이드: 단계(새끼·성체·왕·영수)별 첫 비용 cost, 신수(삼합·방합) 한 칸 첫 비용 specialCost[0],
+        // 등급 업그레이드(2026-12-21부터 소울 대신 정수): 단계(새끼·성체·왕·영수)별 첫 비용 cost, 신수(삼합·방합) 한 칸 첫 비용 specialCost[0],
         // 한 번 할 때마다 비용 + 첫 비용 × growth, 한 번당 공격·체력 +attack%·+health%
         [Serializable] public sealed class UpgradeRule { public int[] cost, specialCost; public double growth; public int attack, health; }
-        // 정수 오행 업그레이드: 첫 비용 cost, 한 번 할 때마다 +step, 한 번당 그 오행 동물 공격·체력 +attack%·+health%
-        [Serializable] public sealed class ElementRule { public int cost, step, attack, health; }
+        // 정수 오행 업그레이드: 첫 비용 cost, every번 할 때마다 +step(every 0·1이면 매번), 한 번당 그 오행 동물 공격·체력 +attack%·+health%
+        //   2026-12-21: 1·1·2·2·3·3…(cost 1, step 1, every 2), 한 번 +6%(작게 여러 번 올리게).
+        [Serializable] public sealed class ElementRule { public int cost, step, every, attack, health; }
         public ElementRule elementUpgrade;
 
         // 진영 0(양)·1(음)의 가운데, 2는 음양 구분선(보스 길)
@@ -129,7 +135,7 @@ namespace Cheonmyeongrok
         // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
         // 놓쳤을 때 잃는 라이프 penalty(2026-12-21부터 마지막 보스도 penalty만큼). 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
         // unlock[k-1]: 보스 k를 열려면 달성해야 하는 업적 수(2026-12-17 사용자 결정, 어떤 업적이든 개수로 센다).
-        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, gold, cooldowns, penalty, unlock, ticket, ticketCount; }
+        [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, gold, cooldowns, penalty, unlock, ticket, ticketCount, rounds; }
 
         // 종 번호: 0–11 십이지, 12–15 사신, 16–19 계절 동물, 20– 영물
         public Unit UnitAt(int species) => species < 12 ? animals[species] : species < 16 ? divine[species - 12]
@@ -308,13 +314,19 @@ namespace Cheonmyeongrok
             return (int)Math.Floor(first + (last - first) * t);
         }
 
-        // 이번 라운드 처치 금전 합(첫 라운드 hordeGoldFirst → 마지막 라운드 hordeGoldLast). 설정이 없으면 예전처럼 마리 수 × killGold.
-        int HordeGold(DefenseData data)
+        // 이번 라운드 무리 한 마리 처치 금전(첫 라운드 killGoldFirst → 마지막 라운드 killGoldLast). 설정이 없으면 killGold.
+        public int KillGold(DefenseData data)
         {
-            if (data.hordeGoldFirst <= 0) return HordeCount(data) * data.killGold;
+            if (data.killGoldFirst <= 0) return data.killGold;
             double t = data.waves > 1 ? Math.Min(1, (wave - 1) / (double)(data.waves - 1)) : 1;
-            return Round(data.hordeGoldFirst + (data.hordeGoldLast - data.hordeGoldFirst) * t);
+            return Round(data.killGoldFirst + (data.killGoldLast - data.killGoldFirst) * t);
         }
+
+        // 적 강화 배율(2026-12-21): 라운드 w까지 오행 강화를 꾸준히 했다는 기준으로 적 체력·공격을 올린다.
+        public static double EnemyUpgradeScale(int w, DefenseData data) => 1 + data.enemyUpgrade * data.enemyUpgradeLevel * Math.Max(0, w - 1);
+        // 현상금 보스는 도전한 라운드가 아니라 그 보스의 목표 라운드(bounty.rounds)로 센다(늦게 도전해도 더 세지지 않게).
+        static double BountyScale(int boss, DefenseData data) =>
+            data.bounty.rounds != null && boss >= 1 && boss <= data.bounty.rounds.Length ? EnemyUpgradeScale(data.bounty.rounds[boss - 1], data) : 1;
 
         // 정규 보스가 나오는 순번(무리가 적으면 무리 뒤)
         int BossSlotOf(DefenseData data) => Math.Min(BossSlot, HordeCount(data));
@@ -382,8 +394,9 @@ namespace Cheonmyeongrok
             }
             period /= n;
             double early = data.hordeEarly != null && wave - 1 < data.hordeEarly.Length ? data.hordeEarly[wave - 1] : 1;
-            hp *= early;
-            dps *= data.enemyAttack * early;
+            double upgraded = EnemyUpgradeScale(wave, data);
+            hp *= early * upgraded;
+            dps *= data.enemyAttack * early * upgraded;
             int size = HordeCount(data);
             int attack = Math.Max(1, Round(dps * period / size));
             hordeCard = new DefenseData.EnemyType
@@ -418,7 +431,7 @@ namespace Cheonmyeongrok
         public static readonly string[] FortuneEffects =
         {
             "매 라운드 무료 리롤 +1", "라운드를 막을 때마다\n그 라운드 동물 새끼 1마리 합류", "아군이 받은 피해의 40%를\n때린 적에게 되돌림",
-            "아군 공격 속도 +25%", "적 이동 속도 −25%", "라이프 +3\n5라운드를 막을 때마다 +1", "적 처치 소울 2배",
+            "아군 공격 속도 +25%", "적 이동 속도 −25%", "라이프 +3\n5라운드를 막을 때마다 +1", "적 처치 금전 2배",
             "진영마다 레벨이 가장 높은 1마리\n공격·체력 2배", "적 무리 5마리 중 1마리는\n체력 1", "라운드마다 진영별로\n처음 쓰러진 1마리가 체력 50%로 부활"
         };
 
@@ -1211,15 +1224,15 @@ namespace Cheonmyeongrok
             var levels = special ? specialUpgrades : upgrades;
             if (!Editable || stage < 0 || stage >= levels.Length) return false;
             int cost = UpgradeCost(stage, special, data);
-            if (soul < cost) return false;
-            soul -= cost;
+            if (essence < cost) return false;   // 2026-12-21부터 소울 대신 정수
+            essence -= cost;
             levels[stage]++;
             return true;
         }
 
         // ── 정수 오행 업그레이드: 목화토금수 속성별로 그 오행 동물 전부(십이지·신수·영물)의 공격·체력을 올린다. ──
         public int ElementUpgradeCost(int element, DefenseData data) =>
-            data.elementUpgrade.cost + data.elementUpgrade.step * elementUpgrades[element];
+            data.elementUpgrade.cost + data.elementUpgrade.step * (elementUpgrades[element] / Math.Max(1, data.elementUpgrade.every));
 
         public bool UpgradeElement(int element, DefenseData data)
         {
@@ -1435,9 +1448,10 @@ namespace Cheonmyeongrok
                 if (BossRound(data) && i == bossSlot)
                 {
                     var card = data.EnemyAt("warden");
-                    int bossHp = Round(card.hp * (1 + (level - 1) * .258) * (1 + level * .037) * (1 + (level - 1) * .22) * data.enemyHealth);
+                    double upgraded = EnemyUpgradeScale(wave, data);
+                    int bossHp = Round(card.hp * (1 + (level - 1) * .258) * (1 + level * .037) * (1 + (level - 1) * .22) * data.enemyHealth * upgraded);
                     enemies.Add(new Enemy { type = "warden", art = BossArt(HordeAnimal(), 1), hp = bossHp, maxHp = bossHp, x = 1.035, cooldown = .35, lane = Center, element = HordeElement(data),
-                        attack = Round(card.attack * (1 + (level - 1) * .215) * 1.24 * (1 + (level - 1) * .19) * data.enemyAttack) });
+                        attack = Round(card.attack * (1 + (level - 1) * .215) * 1.24 * (1 + (level - 1) * .19) * data.enemyAttack * upgraded) });
                     continue;
                 }
                 int h = BossRound(data) && i > bossSlot ? i - 1 : i;
@@ -1454,7 +1468,7 @@ namespace Cheonmyeongrok
                     x = 1.035 + Chance(5, i) * .05 + late, dy = y - data.LaneCenter(lane),
                     pace = 1 + (Chance(1, i) * 2 - 1) * data.enemyPace, scale = 1 + (Chance(2, i) * 2 - 1) * data.enemySize,
                     lane = lane, attack = horde.attack, soul = Share(horde.soul, h, size), breach = Share(horde.breach, h, size), element = HordeElement(data),
-                    gold = Share(HordeGold(data), h, size) });
+                    gold = KillGold(data) });
             }
             foreach (var ally in allies)
                 if (ally.hp > 0) Act(ally, data, dt);
@@ -1488,19 +1502,23 @@ namespace Cheonmyeongrok
                         // 선택 소환권: 보스 4 성체 1 · 5 왕 1 · 6 왕 2(bounty.ticket 등급 + 1, ticketCount 장 수)
                         int ticket = BountyTicket(boss, data), many = BountyTicketCount(boss, data);
                         for (int t = 0; t < many; t++) (tickets ??= new List<int>()).Add(ticket - 1);
-                        log.Add($"임무 완수 · 현상금 보스 {boss} · 금전 +{coins}" + (reward > 0 ? $" · 정수 +{reward}" : "") + (many > 0 ? $" · {TierNames[ticket - 1]} 부적 {many}" : ""));
+                        log.Add($"임무 완수 · 현상금 보스 {boss}" + (coins > 0 ? $" · 금전 +{coins}" : "") + (reward > 0 ? $" · 정수 +{reward}" : "") + (many > 0 ? $" · {TierNames[ticket - 1]} 부적 {many}" : ""));
                     }
                     else
                     {
-                        if (enemy.type == "warden" && data.bossTicket > 0)
+                        if (enemy.type == "warden")
                         {
-                            (tickets ??= new List<int>()).Add(data.bossTicket - 1);
-                            log.Add($"보스 처치 · {TierNames[data.bossTicket - 1]} 부적");
+                            // 정규 보스: 부적 + 정수(2026-12-21, 낮은 라운드 1개 → 높을수록 많이)
+                            int bossIndex = data.bossEvery > 0 ? wave / data.bossEvery - 1 : 0;
+                            int gems = data.bossEssence != null && data.bossEssence.Length > 0 ? data.bossEssence[Math.Max(0, Math.Min(bossIndex, data.bossEssence.Length - 1))] : 0;
+                            essence += gems;
+                            if (data.bossTicket > 0) (tickets ??= new List<int>()).Add(data.bossTicket - 1);
+                            log.Add("보스 처치" + (data.bossTicket > 0 ? $" · {TierNames[data.bossTicket - 1]} 부적" : "") + (gems > 0 ? $" · 정수 +{gems}" : ""));
                         }
                         defeated++;
                         totalKills++;
-                        soul += (IsHorde(enemy.type) ? enemy.soul : card.soul) * (Has(Fortune.Fee) ? 2 : 1);
-                        if (IsHorde(enemy.type)) gold += enemy.gold > 0 ? enemy.gold : data.killGold;
+                        // 소울은 없앴다(2026-12-21 사용자 결정). 무리 처치는 금전만, 복채 대운이면 2배.
+                        if (IsHorde(enemy.type)) gold += (enemy.gold > 0 ? enemy.gold : data.killGold) * (Has(Fortune.Fee) ? 2 : 1);
                     }
                     enemies.RemoveAt(i);
                     continue;
@@ -1589,9 +1607,10 @@ namespace Cheonmyeongrok
                 if (bountyBosses == null || bountyBosses.Count == 0) bountyBosses = new List<int> { difficulty };
                 for (int k = 0; k < bountyBosses.Count; k++)
                 {
-                    int boss = bountyBosses[k], hp = data.bounty.hp[boss - 1];
+                    double upgraded = BountyScale(bountyBosses[k], data);
+                    int boss = bountyBosses[k], hp = Round(data.bounty.hp[boss - 1] * upgraded);
                     enemies.Add(new Enemy { type = "bounty", boss = boss, art = BossArt(Mix(hordeSeed, wave * 13 + boss) % 12, boss + 7), lane = Center,
-                        hp = hp, maxHp = hp, x = data.bounty.x + k * .08, cooldown = .35 + k * .2, attack = data.bounty.attack[boss - 1] });
+                        hp = hp, maxHp = hp, x = data.bounty.x + k * .08, cooldown = .35 + k * .2, attack = Round(data.bounty.attack[boss - 1] * upgraded) });
                 }
                 bounty = Bounty.Active;
                 bossTicks = 0;
