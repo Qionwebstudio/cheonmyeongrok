@@ -2815,16 +2815,11 @@ namespace Cheonmyeongrok
             }
             var first = layout.pillars[0];
             Rect allButton = BoardSlot(layout.right.all);
-            Rect boardLabel = BoardSlot(layout.right.label);
-            // 오른쪽 위 이름표는 "전체"(2026-12-21 사용자 요청: "명식" 대신). 음양 알약 줄 높이에 두고, 전체 리롤 버튼은 그 바로 밑.
-            boardLabel.x = allButton.center.x - boardLabel.width / 2;
-            boardLabel.y = BoardPillRect(first).center.y - boardLabel.height / 2;
-            allButton.y = boardLabel.yMax + 4;
+            // 오른쪽 위 이름표("전체")는 없애고 전체 리롤 버튼만 오른쪽 위, 음양 알약 줄 위 끝에 맞춘다(2026-12-21 사용자 요청).
+            allButton.y = BoardPillRect(first).y;
             Rect stemButton = BoardSlot(layout.right.stems), branchButton = BoardSlot(layout.right.branches);
             stemButton.center = new Vector2(allButton.center.x, BoardTileRect(first, true).center.y);
             branchButton.center = new Vector2(allButton.center.x, BoardTileRect(first, false).center.y);
-            BoardArt(boardLabel, files.rightLabel);
-            Label(boardLabel, "전체", 34, BoardInk(true), TextAnchor.MiddleCenter, FontStyle.Bold);
             GUI.enabled = on && afford;
             if (BoardControl(allButton, files.rightButton, "icon-reroll.png", layout.iconSlots.reroll)) Reroll(-1, Part.All);
             if (BoardControl(stemButton, files.rightButton, "icon-swap.png", layout.iconSlots.swapTop)) Reroll(-1, Part.Stem);
