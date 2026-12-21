@@ -2066,18 +2066,11 @@ namespace Cheonmyeongrok
                 // 모았으면 실제 동물 그림(그 등급), 아니면 필요한 등급 그림을 어둡게
                 string path = have != null ? ArtPath(have.species, have.tier) : ArtPath(recipe.species[k], recipe.tiers[k]);
                 Color tone = TierColor(recipe.species[k], recipe.tiers[k]);
-                // 영수 조합의 베이스는 최대 레벨 왕이라 칸 아래에 "왕30"
-                string caption = recipe.spirit && k == 0 ? $"{TierNames[recipe.tiers[k]]}{GrowthOf(recipe.species[k], data).maxLevel}" : TierNames[recipe.tiers[k]];
-                if (need > 1) caption += $"×{need}";
+                // 칸 아래는 등급 이름 대신 모은 수/필요한 수(2026-12-21 사용자 요청: 등급은 테두리 색으로).
+                //   다 모으면 금색, 모으는 중이면 흰색, 아직이면 흐리게.
                 var cell = new Rect(x, y, slotSize, slotSize);
-                RecipeSlot(cell, path, caption, owned >= need ? 1 : owned > 0 ? .6f : .2f, tone);
-                if (need > 1)
-                {
-                    // 모은 수(업적 창처럼): 다 모으면 금색, 모으는 중이면 흰색, 아직이면 흐리게
-                    var count = new Rect(cell.xMax - 27, cell.y + 1, 26, 16);
-                    Fill(count, new Color(0, 0, 0, .65f), 4);
-                    Label(count, $"{owned}/{need}", 11, owned >= need ? Gold : owned > 0 ? Color.white : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-                }
+                RecipeSlot(cell, path, $"{owned}/{need}", owned >= need ? 1 : owned > 0 ? .6f : .2f, tone,
+                    owned >= need ? Gold : owned > 0 ? Color.white : Muted);
                 // 베이스(신수의 대장, 영수가 될 왕)는 ★
                 if (k == 0) Label(new Rect(x - 5, y - 7, 18, 18), "★", 14, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
                 x += slotSize;
@@ -2087,24 +2080,31 @@ namespace Cheonmyeongrok
                 if (recipe.spirit) x += SpiritGap;
                 else { RecipeSymbol(x, cy, "+", symbol); x += symbol; }
                 var gem = new Rect(x, y, slotSize, slotSize);
+                // 정수 칸: 정보줄과 같은 보라 보석 아이콘(2026-12-21 사용자 요청), 칸 아래는 가진 정수/필요한 정수.
                 Fill(gem, essenceOk ? new Color(1, 1, 1, .10f) : new Color(0, 0, 0, .45f), 7);
-                Outline(gem, essenceOk ? Gold : new Color(1, 1, 1, .12f), essenceOk ? 1.5f : 1, 7);
-                Label(new Rect(gem.x, gem.y - 2, gem.width, gem.height - 10), "◆", 24, essenceOk ? Gold : new Color(.35f, .33f, .3f), TextAnchor.MiddleCenter);
-                Label(new Rect(gem.x, gem.yMax - 16, gem.width, 15), $"정수 {cost}", 11, essenceOk ? Paper : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Outline(gem, EssenceTone, 1.5f, 7);
+                var color = GUI.color;
+                if (!essenceOk) GUI.color = new Color(color.r * .55f, color.g * .55f, color.b * .55f, color.a);
+                EssenceIcon(new Vector2(gem.center.x, gem.y + (gem.height - 15) / 2 + 1), 12);
+                GUI.color = color;
+                Fill(new Rect(gem.x + 2, gem.yMax - 15, gem.width - 4, 13), new Color(0, 0, 0, .55f), 3);
+                string have = $"{Mathf.Min(run.essence, 99)}/{cost}";
+                Label(new Rect(gem.x, gem.yMax - 16, gem.width, 15), have, FitSize(have, 11, gem.width - 2, FontStyle.Bold), essenceOk ? Gold : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
             return ready && Hit(r) && run.Make(recipe, baseBeast != null ? baseBeast.id : -1, data);
         }
 
         // 조합식 칸: bright 1이면 선명하게, 낮을수록 어둡게. 칸 아래에 짧은 글자(등급·이름).
-        void RecipeSlot(Rect r, string path, string caption, float bright, Color tone)
+        // 테두리는 모으지 않았어도 등급 색 그대로(2026-12-21 사용자 요청: 어두워도 등급을 알게). captionColor를 주면 글자는 그 색.
+        void RecipeSlot(Rect r, string path, string caption, float bright, Color tone, Color? captionColor = null)
         {
             bool lit = bright >= .99f;
             Fill(r, lit ? new Color(1, 1, 1, .10f) : new Color(0, 0, 0, .45f), 7);
-            Outline(r, lit ? tone : new Color(tone.r, tone.g, tone.b, .25f), lit ? 1.5f : 1, 7);
+            Outline(r, tone, lit ? 2 : 1.5f, 7);
             float v = Mathf.Lerp(.22f, 1, bright);
             DrawArt(new Rect(r.x + 3, r.y + 2, r.width - 6, r.height - 15), path, new Color(v, v, v * 1.05f, Mathf.Lerp(.85f, 1, bright)));
             Fill(new Rect(r.x + 2, r.yMax - 15, r.width - 4, 13), new Color(0, 0, 0, .55f), 3);
-            Label(new Rect(r.x, r.yMax - 16, r.width, 15), caption, FitSize(caption, 11, r.width - 2, FontStyle.Bold), lit ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(r.x, r.yMax - 16, r.width, 15), caption, FitSize(caption, 11, r.width - 2, FontStyle.Bold), captionColor ?? (lit ? tone : Muted), TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
         // '=' '+' 동그라미
@@ -2695,11 +2695,13 @@ namespace Cheonmyeongrok
                 if (Hit(Grow(top, -6))) Reroll(i, Part.Stem);
                 if (Hit(Grow(bottom, -6))) Reroll(i, Part.Branch);
                 if (moving) { lit = false; same = 0; }
-                if (!moving && (lit || (GUI.enabled && (Hover(top) || Hover(bottom)))))
+                // 공명한 기둥은 두 칸 모두, 마우스를 올린 칸은 그 칸만 테두리가 빛난다(2026-12-21 사용자 요청: 기둥 전체 말고 그 칸만).
+                if (!moving)
                 {
                     float pad = layout.glowPad;
-                    BoardArt(new Rect(top.x - pad, top.y - pad, top.width + 2 * pad, top.height + 2 * pad), files.glow);
-                    BoardArt(new Rect(bottom.x - pad, bottom.y - pad, bottom.width + 2 * pad, bottom.height + 2 * pad), files.glow);
+                    bool hoverTop = GUI.enabled && Hover(Grow(top, -6)), hoverBottom = GUI.enabled && Hover(Grow(bottom, -6));
+                    if (lit || hoverTop) BoardArt(new Rect(top.x - pad, top.y - pad, top.width + 2 * pad, top.height + 2 * pad), files.glow);
+                    if (lit || hoverBottom) BoardArt(new Rect(bottom.x - pad, bottom.y - pad, bottom.width + 2 * pad, bottom.height + 2 * pad), files.glow);
                 }
                 // 공명 딱지는 이전 명식판처럼 천간·지지 칸 사이 정가운데. 같은 동물 공명 2개 이상이면 같은 자리에 소환될 등급(×2 성체)을 보인다
                 // (기둥 리롤 버튼이 지지 칸 바로 밑으로 와서 예전 등급 배지 자리가 없어짐).
