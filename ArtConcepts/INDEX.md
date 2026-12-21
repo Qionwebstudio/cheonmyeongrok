@@ -42,3 +42,5 @@
 - `2026-12-21_이전명식칸색복원/` · Codex imagegen·System.Drawing · 이전 `four-pillars/명식칸-목화토금수.png` 다섯 배경색을 현재 칸에 복원, 음은 같은 색의 어두운 버전. 이전안·시안·10종 확인본 보관 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/tile-*.png`
 
 - `2026-12-21_교체직전명식판색복원/` · Codex imagegen·System.Drawing · 새 두루마리 디자인으로 교체하기 직전 `Sanctuary.BoardTile`의 `TileTones`·음양 계산 색을 현재 칸 10종에 적용. 이전안·시안·확인 합본 보관 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/tile-*.png`
+
+- `2026-12-21_명식칸채도상향/` · Codex imagegen·System.Drawing · 교체 직전 코드 색상 기준 명식칸 오행×음양 10종 내부 배경 채도 35% 상향. 원본·시안·확인 합본 보관 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/tile-*.png`
