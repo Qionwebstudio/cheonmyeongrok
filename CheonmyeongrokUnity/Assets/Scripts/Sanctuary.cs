@@ -1058,7 +1058,7 @@ namespace Cheonmyeongrok
 
         Rect CombosButton(Rect area) => new Rect(area.x + 10, area.y + 8, 44, 40);
         // 영수 탭은 陽·陰 작은 탭 한 줄이 더 있어 조금 길다.
-        Rect CombosPanel(Rect area) => new Rect(area.x + 10, area.y + 56, 372, comboTab == SpiritTab ? 484 : 430);
+        Rect CombosPanel(Rect area) => new Rect(area.x + 10, area.y + 56, 372, comboTab == SpiritTab ? 504 : 430);
         // 도감: 조합표 버튼 바로 오른쪽, 같은 크기의 아이콘(펼친 책)
         Rect CodexButton(Rect area) => new Rect(area.x + 10 + 44 + 8, area.y + 8, 44, 40);
 
@@ -1148,7 +1148,8 @@ namespace Cheonmyeongrok
             float cell = SlotOf(compact), slot = cell + SymbolOf(compact), pad = PadOf(compact);
             Label(new Rect(x + pad, y, cell, 18), "결과", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             Label(new Rect(x + pad + slot - 4, y, cell + 8, 18), "베이스", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(x + pad + slot * 2, y, slot * (compact ? 4 : 2) + cell, 18), compact ? "재료 · 정수" : "재료", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (compact) Label(new Rect(x + pad + slot + cell + SpiritGap(1), y, cell * 5 + 28, 18), "성체 2 · 새끼 2 · 정수", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            else Label(new Rect(x + pad + slot * 2, y, slot * 2 + cell, 18), "재료", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             y += 20;
 
             foreach (var recipe in ComboTabRecipes(comboTab, spiritPage))
@@ -2025,15 +2026,23 @@ namespace Cheonmyeongrok
         const float SlotSize = 44, SlotSymbol = 18, RecipePad = 6;
         const float RecipeHeight = SlotSize + RecipePad * 2;
         // 조합표의 영수 탭은 줄이 길어(재료 4칸 + 정수) 칸을 작게 그린다(compact).
-        static float SlotOf(bool compact) => compact ? 36 : SlotSize;
+        static float SlotOf(bool compact) => compact ? 40 : SlotSize;
         static float SymbolOf(bool compact) => compact ? 12 : SlotSymbol;
         static float PadOf(bool compact) => compact ? 5 : RecipePad;
         static float RecipeHeightOf(bool compact) => SlotOf(compact) + PadOf(compact) * 2;
         static float RecipeWidth(Recipe recipe, bool compact = false)
         {
             int slots = recipe.species.Length + 1 + (recipe.essence || recipe.spirit ? 1 : 0);
+            if (recipe.spirit)
+            {
+                float gaps = SymbolOf(compact) + SpiritGap(recipe.species.Length);
+                for (int k = 1; k < recipe.species.Length; k++) gaps += SpiritGap(k);
+                return PadOf(compact) * 2 + slots * SlotOf(compact) + gaps;
+            }
             return PadOf(compact) * 2 + slots * SlotOf(compact) + (slots - 1) * SymbolOf(compact);
         }
+        // 영수 조합식은 '+' 없이(2026-12-21 사용자 요청) 칸 앞 틈만 둔다: 베이스 뒤·정수 앞 8, 짝 사이 6, 짝 안 3.
+        static float SpiritGap(int k) => k == 1 || k >= 5 ? 8 : k == 3 ? 6 : 3;
         // 정보창 아래 조합식 줄 자리(전장 좌표, 줄이 둘이면 둘을 합친 칸). 이 위를 누르면 아래 동물을 집지 않는다(OverStats).
         Rect recipeStrip;
         // 보유 동물 정보창 자리(전장 좌표). 정보창 위를 눌러도 선택이 풀리지 않게 OverStats에서 막는다.
@@ -2065,7 +2074,7 @@ namespace Cheonmyeongrok
             // 결과: 준비되면 밝게(커졌다 작아짐), 아니면 반쯤 어둡게. 영수 조합은 그 동물의 영수 그림.
             var result = new Rect(x, y, slotSize, slotSize);
             string resultArt = recipe.spirit ? ArtPath(recipe.result, SpiritTier) : ArtPath(recipe.result, DivineTier);
-            RecipeSlot(ready ? Grow(result, 2.5f * pulse) : result, resultArt, recipe.spirit ? TierNames[SpiritTier] : Name(recipe.result), ready ? 1 : .5f,
+            RecipeSlot(ready ? Grow(result, 2.5f * pulse) : result, resultArt, Name(recipe.result), ready ? 1 : .5f,
                 recipe.spirit ? TierColor(recipe.result, SpiritTier) : Gold);
             if (ready)
             {
@@ -2081,7 +2090,8 @@ namespace Cheonmyeongrok
             x += symbol;
             for (int k = 0; k < recipe.species.Length; k++)
             {
-                if (k > 0) { RecipeSymbol(x, cy, "+", symbol); x += symbol; }
+                if (k > 0 && recipe.spirit) x += SpiritGap(k);
+                else if (k > 0) { RecipeSymbol(x, cy, "+", symbol); x += symbol; }
                 var have = got[k];
                 // 모았으면 실제 동물 그림(그 등급), 아니면 필요한 등급 그림을 어둡게
                 string path = have != null ? ArtPath(have.species, have.tier) : ArtPath(recipe.species[k], recipe.tiers[k]);
@@ -2095,8 +2105,8 @@ namespace Cheonmyeongrok
             }
             if (cost > 0)
             {
-                RecipeSymbol(x, cy, "+", symbol);
-                x += symbol;
+                if (recipe.spirit) x += SpiritGap(recipe.species.Length);
+                else { RecipeSymbol(x, cy, "+", symbol); x += symbol; }
                 var gem = new Rect(x, y, slotSize, slotSize);
                 Fill(gem, essenceOk ? new Color(1, 1, 1, .10f) : new Color(0, 0, 0, .45f), 7);
                 Outline(gem, essenceOk ? Gold : new Color(1, 1, 1, .12f), essenceOk ? 1.5f : 1, 7);
@@ -2604,13 +2614,15 @@ namespace Cheonmyeongrok
         static readonly string[] BoardElements = { "wood", "fire", "earth", "metal", "water" };
         static readonly string[] BoardAnimals = { "rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig" };
         static Rect BoardSlot(float[] slot) => new Rect(slot[0], slot[1], slot[2], slot[3]);
-        // 칸 사이에 여백을 만들되, 각 기둥의 가운데와 높이는 유지한다.
-        static Rect BoardTileRect(float[] slot)
+        // 기둥 사이에 좌우 여백(12씩)을 둔다. 2026-12-21 사용자 요청: 이전 명식판처럼 천간·지지 칸이 거의 붙게(틈 TileGap),
+        // 칸을 위아래로 늘리고 기둥 리롤 버튼은 지지 칸 바로 밑(ColumnGap). 칸 높이 비율은 이전 명식판(천간 145 : 지지 155).
+        const float TileGap = 10, ColumnGap = 6, BoardPaperBottom = 735;
+        static Rect BoardTileRect(BoardPillar p, bool stem)
         {
-            Rect r = BoardSlot(slot);
-            r.x += 12;
-            r.width -= 24;
-            return r;
+            Rect top = BoardSlot(p.top), button = BoardSlot(p.button);
+            float total = BoardPaperBottom - button.height - ColumnGap - top.y - TileGap;
+            float stemHeight = Mathf.Round(total * 145 / 300);
+            return new Rect(top.x + 12, stem ? top.y : top.y + stemHeight + TileGap, top.width - 24, stem ? stemHeight : total - stemHeight);
         }
         static Rect BoardScreenSlot(float[] slot)
         {
@@ -2670,13 +2682,20 @@ namespace Cheonmyeongrok
                 bool lit = Resonates(card), yang = stem % 2 == 0;
                 int same = lit ? counts[branch] : 0;
                 var p = layout.pillars[i];
-                Rect top = BoardTileRect(p.top), bottom = BoardTileRect(p.bottom), pill = BoardSlot(p.pill);
+                Rect top = BoardTileRect(p, true), bottom = BoardTileRect(p, false), pill = BoardSlot(p.pill);
                 BoardArt(BoardSlot(p.label), files.label);
                 Label(BoardSlot(p.label), Pillars[i], 38, BoardInk(true), TextAnchor.MiddleCenter, FontStyle.Bold);
                 GUI.enabled = on && prepare;
-                BoardArt(pill, yang ? files.pillYang : files.pillYin);
-                Label(new Rect(pill.x, pill.y, pill.width * .6f, pill.height), yang ? "양" : "음", 34, BoardInk(yang), TextAnchor.MiddleCenter, FontStyle.Bold);
-                BoardArt(BoardSlot(p.taegeukIcon), "icon-taegeuk.png", true);
+                // 음양 전환 알약(2026-12-21 사용자 요청: 이전 명식판 색). 양은 금빛 갈색 바탕 "양 ☯", 음은 남색 바탕 "☯ 음".
+                // 위치표의 태극 자리는 기둥마다 고정이라 실제 음양과 어긋나 글자를 덮었으므로, 지금 음양에 맞춰 글자 반대편 가운데에 둔다.
+                Fill(pill, yang ? new Color32(104, 80, 44, 255) : new Color32(34, 46, 62, 255), pill.height / 2);
+                Outline(pill, GUI.enabled && Hover(pill) ? Gold : yang ? new Color(.92f, .79f, .51f, .7f) : new Color(.7f, .78f, .9f, .35f), GUI.enabled && Hover(pill) ? 4 : 3, pill.height / 2);
+                float half = pill.width / 2;
+                Rect word = new Rect(pill.x + (yang ? half * .2f : half), pill.y, half * .8f, pill.height);
+                Label(word, yang ? "양" : "음", 34, GUI.enabled ? (yang ? new Color32(250, 226, 170, 255) : (Color32)Cream) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                float mark = pill.height * .78f;
+                Vector2 markCenter = new Vector2(pill.x + (yang ? half * 1.4f : half * .6f), pill.center.y);
+                BoardArt(new Rect(markCenter.x - mark / 2, markCenter.y - mark / 2, mark, mark), "icon-taegeuk.png", true);
                 if (Hit(pill))
                 {
                     var before = (int[])run.hand.Clone();
@@ -2694,21 +2713,27 @@ namespace Cheonmyeongrok
                     BoardArt(new Rect(top.x - pad, top.y - pad, top.width + 2 * pad, top.height + 2 * pad), files.glow);
                     BoardArt(new Rect(bottom.x - pad, bottom.y - pad, bottom.width + 2 * pad, bottom.height + 2 * pad), files.glow);
                 }
-                if (lit)
-                {
-                    BoardArt(BoardSlot(p.resonance), files.resonance);
-                    Label(BoardSlot(p.resonance), "✦ 공명", 29, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-                }
+                // 공명 딱지는 이전 명식판처럼 천간·지지 칸 사이 정가운데. 같은 동물 공명 2개 이상이면 같은 자리에 소환될 등급(×2 성체)을 보인다
+                // (기둥 리롤 버튼이 지지 칸 바로 밑으로 와서 예전 등급 배지 자리가 없어짐).
+                float seam = (top.yMax + bottom.y) / 2;
                 if (same >= 2)
                 {
                     int tier = Mathf.Min(3, same - 1);
-                    BoardArt(BoardSlot(p.tier), files.tier);
-                    Label(BoardSlot(p.tier), $"×{same} {TierNames[tier]}", 29, TierColor(branch, tier), TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Rect tag = BoardSlot(p.tier);
+                    tag.center = new Vector2(bottom.center.x, seam);
+                    BoardArt(tag, files.tier);
+                    Label(tag, $"×{same} {TierNames[tier]}", 29, TierColor(branch, tier), TextAnchor.MiddleCenter, FontStyle.Bold);
+                }
+                else if (lit)
+                {
+                    Rect tag = BoardSlot(p.resonance);
+                    tag.center = new Vector2(bottom.center.x, seam);
+                    BoardArt(tag, files.resonance);
+                    Label(tag, "✦ 공명", 29, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
                 Rect columnButton = BoardSlot(p.button);
                 columnButton.x = bottom.center.x - columnButton.width / 2;
-                // 등급 배지가 표시되는 자리 아래에 고정해, 공명 여부에 따라 버튼이 움직이지 않게 한다.
-                columnButton.y = Mathf.Max(bottom.yMax, BoardSlot(p.tier).yMax) + 8;
+                columnButton.y = bottom.yMax + ColumnGap;
                 if (BoardControl(columnButton, files.button, "icon-column.png", p.columnIcon)) Reroll(i, Part.All);
                 GUI.enabled = on;
             }
@@ -2716,8 +2741,8 @@ namespace Cheonmyeongrok
             Rect allButton = BoardSlot(layout.right.all);
             allButton.y = BoardSlot(first.pill).center.y - allButton.height / 2;
             Rect stemButton = BoardSlot(layout.right.stems), branchButton = BoardSlot(layout.right.branches);
-            stemButton.center = new Vector2(allButton.center.x, BoardTileRect(first.top).center.y);
-            branchButton.center = new Vector2(allButton.center.x, BoardTileRect(first.bottom).center.y);
+            stemButton.center = new Vector2(allButton.center.x, BoardTileRect(first, true).center.y);
+            branchButton.center = new Vector2(allButton.center.x, BoardTileRect(first, false).center.y);
             Rect boardLabel = BoardSlot(layout.right.label);
             boardLabel.x = allButton.center.x - boardLabel.width / 2;
             boardLabel.y = BoardSlot(first.label).y;
@@ -3149,15 +3174,18 @@ namespace Cheonmyeongrok
             int element = stemRow ? StemElement(card) : BranchElements[index];
             bool yang = index % 2 == 0;
             Rect original = BoardSlot(stemRow ? p.top : p.bottom);
-            BoardArt(r, "tile-" + BoardElements[element] + (yang ? "-yang.png" : "-yin.png"));
-            Color ink = BoardInk(yang);
+            // 2026-12-21 사용자 요청: 음양오행 색은 이전 명식판 그대로(오행 색 세로 그라데이션, 음은 어둡게, 한자는 오행 색을 밝힌 색, 이름은 크림색, 오행 배지는 오행 색 바탕 흰 한자).
+            BoardTile(r, element, yang, stemRow);
             Label(TileSlot(r, original, stemRow ? p.stemText : p.branchText),
-                (stemRow ? Stems[index] : Branches[index]).ToString(), 78, ink, TextAnchor.MiddleCenter);
+                (stemRow ? Stems[index] : Branches[index]).ToString(), 78, HanjaTone(element, yang), TextAnchor.MiddleCenter);
             Label(TileSlot(r, original, stemRow ? p.stemNameText : p.nameText),
                 stemRow ? StemNames[index].ToString() : AnimalNames[index],
-                30, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(TileSlot(r, original, stemRow ? p.elementTopText : p.elementBottomText),
-                "木火土金水"[element].ToString(), 30, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+                30, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Rect slot0 = TileSlot(r, original, stemRow ? p.elementTopText : p.elementBottomText);
+            var badge = new Rect(slot0.center.x - 21, slot0.center.y - 23, 42, 46);
+            Fill(badge, Color.Lerp(TileTones[element], Color.black, .15f), 6);
+            Outline(badge, new Color(1, 1, 1, .55f), 3, 6);
+            Label(badge, "木火土金水"[element].ToString(), 30, Color.white, TextAnchor.MiddleCenter);
             if (!stemRow)
             {
                 Rect slot = TileSlot(r, original, p.animal);
