@@ -2833,13 +2833,18 @@ namespace Cheonmyeongrok
         }
         // ── 이미 소환한 명식(2026-12-21 사용자 요청): 소환한 뒤 다시 돌리기 전까지(돌리지 않은 채 라운드를 넘긴 명식도) 명식판 불이 꺼지듯
         //    전체가 어두워지고 가운데 '소환 완료' 딱지가 뜬다. 돌리면 다시 밝아진다. 어두워지고 밝아지는 데 약 0.3초. ──
+        //    전투 뒤 명식판이 다시 올라올 때는 어두워지는 연출 없이 '소환 완료' 상태 그대로 올라온다(2026-12-21 사용자 요청).
         float boardDim;
+        int boardDrawnFrame = -10;
 
         void UpdateSpentBoard()
         {
-            bool spent = run.Editable && !run.spun;
-            if (Event.current.type == EventType.Repaint)
-                boardDim = Mathf.MoveTowards(boardDim, spent ? 1 : 0, Mathf.Min(Time.unscaledDeltaTime, .05f) / .3f);
+            bool spent = !run.spun;
+            if (Event.current.type != EventType.Repaint) return;
+            // 전투 중이거나 명식판을 한동안 그리지 않았다가 다시 그리면 바로 그 상태로
+            if (!run.Editable || Time.frameCount - boardDrawnFrame > 2) boardDim = spent ? 1 : 0;
+            else boardDim = Mathf.MoveTowards(boardDim, spent ? 1 : 0, Mathf.Min(Time.unscaledDeltaTime, .05f) / .3f);
+            boardDrawnFrame = Time.frameCount;
         }
 
         void DrawSpentBoard(Rect frame)
