@@ -26,6 +26,9 @@ namespace Cheonmyeongrok
         // 오행 상극 피해(2026-12-17 사용자 결정): 아군 오행이 적 오행을 이기면(목→토, 화→금, 토→수, 금→목, 수→화) 주는 피해 +counterBonus.
         // 적 오행은 아직 정하지 않았다: hordeElement가 true면 십이지 무리·정규 보스가 그 라운드 동물의 오행을 갖고, false면 오행 없음(상극 없음).
         public double counterBonus = .5;
+        // 맵 상성(2026-12-21 사용자 결정): 오행 맵에서 그 맵 오행을 이기는(극하는) 오행 아군은 주는 피해 +mapCounter,
+        // 그 맵 오행에게 지는(극 당하는) 오행 아군은 적에게 받는 피해 +mapCounter. 예: 이끼마루(목) → 금 +20% 피해, 토 받는 피해 +20%.
+        public double mapCounter = .2;
         // 선택 소환권(2026-12-17 사용자 제안): 정규 보스를 잡으면 bossTicket, 현상금 보스 k는 bounty.ticket[k-1], 업적은 Achievement.ticket만큼
         // 동물 하나를 골라 소환하는 권을 받는다. 값 = 등급 + 1(0 없음 · 1 새끼 · 2 성체 · 3 왕). 현상금 보스를 일찍 잡을수록 업적에 쓸 동물을 빨리 모은다.
         public int bossTicket = 2;
@@ -250,6 +253,8 @@ namespace Cheonmyeongrok
             // 오행과 상극 피해 배율(counter = DefenseData.counterBonus, 예전 저장은 0이라 상극 피해 없음)
             public int element;
             public double counter;
+            // 맵 상성 배율(예전 저장은 0): mapAttack = 주는 피해 +, mapTaken = 받는 피해 +
+            public double mapAttack, mapTaken;
         }
 
         [Serializable] public sealed class Enemy
@@ -301,6 +306,8 @@ namespace Cheonmyeongrok
         static int CurveRounds(DefenseData data) => data.curveRounds > 1 ? data.curveRounds : Math.Max(2, data.waves);
         // 이 판의 맵 길이(라운드 수). 0이면 끝없는 모드. 맵이 없던 예전 저장은 data.waves.
         public int Waves(DefenseData data) { var m = data.MapAt(map); return m != null ? m.waves : data.waves; }
+        // 이 판 맵의 오행(오행 맵만, 사냥·끝없는 길·맵 이전 저장은 -1)
+        public int MapElement(DefenseData data) { var m = data.MapAt(map); return m != null && m.kind == "element" ? m.element : -1; }
         public bool Endless(DefenseData data) => Waves(data) <= 0;
         public bool LastRound(DefenseData data) => !Endless(data) && wave >= Waves(data);
         public bool BossRound(DefenseData data) => wave % data.bossEvery == 0;
@@ -1417,7 +1424,9 @@ namespace Cheonmyeongrok
                     hp = hp, maxHp = hp, range = unit.range, attack = attack,
                     period = unit.period / (1 + haste[b.lane]) / (1 + speed / 100d), cycle = Math.Max(2, 4 - quicken[b.lane]),
                     cooldown = .12 + order++ % 4 * .05, owner = b.id,
-                    guardBonus = guard - unit.skill.guard, bossDamage = boss, element = data.ElementOf(b.species), counter = data.counterBonus
+                    guardBonus = guard - unit.skill.guard, bossDamage = boss, element = data.ElementOf(b.species), counter = data.counterBonus,
+                    mapAttack = Overcomes(data.ElementOf(b.species), MapElement(data)) ? data.mapCounter : 0,
+                    mapTaken = Overcomes(MapElement(data), data.ElementOf(b.species)) ? data.mapCounter : 0
                 });
             }
             // 대운: 역마살(공격 속도 +25%), 괴강살(진영마다 레벨이 가장 높은 1마리 공격·체력 2배)
@@ -1610,7 +1619,7 @@ namespace Cheonmyeongrok
                     if (enemy.cooldown <= 0)
                     {
                         enemy.cooldown = card.period;
-                        double hit = Round(enemy.attack * (1 - Math.Min(.8, data.UnitAt(defender.species).skill.guard + defender.guardBonus)));
+                        double hit = Round(enemy.attack * (1 + defender.mapTaken) * (1 - Math.Min(.8, data.UnitAt(defender.species).skill.guard + defender.guardBonus)));
                         defender.taken += Math.Min(hit, defender.hp);
                         defender.hp = Math.Max(0, defender.hp - hit);
                         // 반조살 대운: 받은 피해의 40%를 때린 적에게 되돌린다(쓰러뜨리면 다음 틱에 처치된다).
@@ -1766,6 +1775,8 @@ namespace Cheonmyeongrok
             double before = foe.hp;
             // 오행 상극: 아군 오행이 적 오행을 이기면 피해 +counter
             if (Overcomes(ally.element, foe.element)) damage *= 1 + ally.counter;
+            // 맵 상성: 맵 오행을 이기는 오행이면 피해 +mapAttack
+            damage *= 1 + ally.mapAttack;
             // 금 오행 시너지: 정규·현상금 보스에게 주는 피해 +bossDamage%
             if (ally.bossDamage > 0 && (foe.type == "bounty" || foe.type == "warden")) damage *= 1 + ally.bossDamage / 100;
             foe.hp = Math.Max(0, foe.hp - damage);

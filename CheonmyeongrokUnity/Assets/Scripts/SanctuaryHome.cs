@@ -1330,6 +1330,77 @@ namespace Cheonmyeongrok
             GUI.EndClip();
         }
 
+        // ── 맵 상성표(2026-12-21 사용자 요청): 오행 맵에서 오른쪽 위(조합 시너지 현황 왼쪽)에 상극 별 모양 표를 크게 둔다.
+        //    다섯 오행을 상생 순서로 둥글게 놓고 상극(목→토→수→화→금→목) 화살표를 별 모양으로 잇는다.
+        //    맵 오행은 금테, 맵을 이기는 오행(주는 피해 +)은 초록, 맵에게 지는 오행(받는 피해 +)은 빨강. 옆에 효과를 짧게. ──
+        const float MapChartWidth = 286, MapChartHeight = 150;
+        bool mapChartShown;
+        static readonly Color GoodTone = new Color32(126, 214, 126, 255), BadTone = new Color32(236, 112, 100, 255);
+
+        Rect MapChartRect(Rect area) => new Rect(area.xMax - 10 - TrackerWidth - 8 - MapChartWidth, area.y + 56, MapChartWidth, MapChartHeight);
+
+        void DrawMapChart(Rect area)
+        {
+            mapChartShown = false;
+            int mapElement = run.MapElement(data);
+            if (mapElement < 0 || showStats || showSynergy || showAchievements || run.FortunePending) return;
+            mapChartShown = true;
+            var r = MapChartRect(area);
+            int strong = (mapElement + 3) % 5, weak = (mapElement + 2) % 5;   // strong이 맵을 이기고, 맵이 weak를 이긴다
+            Fill(r, new Color(.05f, .07f, .10f, .86f), 10);
+            Outline(r, new Color(.92f, .79f, .51f, .4f), 1.5f, 10);
+
+            // 왼쪽: 상극 별
+            var center = new Vector2(r.x + 74, r.y + 77);
+            const float radius = 52, node = 16;
+            var at = new Vector2[5];
+            for (int e = 0; e < 5; e++)
+            {
+                float angle = (-90 + 72 * e) * Mathf.Deg2Rad;
+                at[e] = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
+            }
+            for (int e = 0; e < 5; e++)
+            {
+                int to = (e + 2) % 5;
+                // 맵에 걸린 두 화살표(strong → 맵, 맵 → weak)는 밝게
+                bool hot = (e == strong && to == mapElement) || (e == mapElement && to == weak);
+                Color tone = hot ? (e == strong ? GoodTone : BadTone) : new Color(1, 1, 1, .22f);
+                Vector2 d = (at[to] - at[e]).normalized, perp = new Vector2(-d.y, d.x);
+                Vector2 from = at[e] + d * (node + 2), tip = at[to] - d * (node + 3);
+                Segment(from, tip, hot ? 3 : 1.5f, tone);
+                Segment(tip, tip - d * 9 + perp * 5, hot ? 3 : 1.5f, tone);
+                Segment(tip, tip - d * 9 - perp * 5, hot ? 3 : 1.5f, tone);
+            }
+            for (int e = 0; e < 5; e++)
+            {
+                var c = new Rect(at[e].x - node, at[e].y - node, node * 2, node * 2);
+                Fill(c, Tones[e], node);
+                Color ring = e == mapElement ? Gold : e == strong ? GoodTone : e == weak ? BadTone : new Color(0, 0, 0, .5f);
+                Outline(c, ring, e == mapElement || e == strong || e == weak ? 3 : 1.5f, node);
+                Label(c, "木火土金水".Substring(e, 1), 17, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+
+            // 오른쪽: 맵 이름 · 효과 두 줄
+            float x = r.x + 146, w = r.xMax - 8 - x;
+            var map = data.MapAt(run.map);
+            Label(new Rect(x, r.y + 8, w, 22), "맵 상성", 16, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(x, r.y + 30, w, 18), $"{map.name} · <color=#E9C982>{"木火土金水"[mapElement]}</color>", 12, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            int percent = Mathf.RoundToInt((float)data.mapCounter * 100);
+            MapChartLine(new Rect(x, r.y + 56, w, 40), strong, "주는 피해", $"+{percent}%", GoodTone);
+            MapChartLine(new Rect(x, r.y + 100, w, 40), weak, "받는 피해", $"+{percent}%", BadTone);
+        }
+
+        // 효과 한 줄: [오행 동그라미] 위 '주는 피해' / 아래 '+20%'
+        void MapChartLine(Rect r, int element, string what, string value, Color tone)
+        {
+            var c = new Rect(r.x, r.y + 3, 34, 34);
+            Fill(c, Tones[element], 17);
+            Outline(c, tone, 2.5f, 17);
+            Label(c, "木火土金水".Substring(element, 1), 18, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(c.xMax + 6, r.y, r.width - 40, 20), what, 14, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(c.xMax + 6, r.y + 19, r.width - 40, 22), value, 18, tone, TextAnchor.MiddleLeft, FontStyle.Bold);
+        }
+
         // ── 조합 시너지 현황(롤토체스식, 2026-12-15 사용자 요청): 오행·삼합·방합 중 한 종이라도 모이면(효과가 켜지지 않았어도)
         //    오른쪽 위 통계 버튼 바로 아래에 '조합 시너지' 제목을 단 한 창으로 묶어 보인다. 효과가 켜진 줄은 밝게, 아직이면 어둡게. 켜진 줄부터, 많이 모은 순.
         //    줄 = 문양(오행 한자 / 신수 그림) | 위: 이름 · 효과(켜진 단계 금색) / 아래: 단계 묶음 막대 · 모은 수/전체. 창을 누르면 조합 시너지 표를 연다. ──

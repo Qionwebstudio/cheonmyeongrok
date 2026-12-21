@@ -230,7 +230,7 @@ namespace Cheonmyeongrok
 
         // ── 연습 칸(연습 모드에서만): 등급을 고르고 동물 그림을 누르면 바로 필드에 놓인다. 신수·재화·라운드·필드 비우기. ──
         // 시너지 현황(통계 버튼 아래)이 보이면 그 왼쪽으로 비켜 선다.
-        Rect PracticeRect => new Rect(Width - 10 - 368 - (trackerShown ? TrackerWidth + 8 : 0), 56, 368, 312);
+        Rect PracticeRect => new Rect(Width - 10 - 368 - (trackerShown ? TrackerWidth + 8 : 0) - (mapChartShown ? MapChartWidth + 8 : 0), 56, 368, 312);
 
         void DrawPractice()
         {
@@ -1047,6 +1047,7 @@ namespace Cheonmyeongrok
             if (IntroHiding) return;   // 시작 연출 중에는 전장 위 버튼·창을 그리지 않는다
             DrawHud(area);
             DrawElementWheel(area);
+            DrawMapChart(area);
             DrawSynergyTracker(area);
             DrawSkull(area);
             DrawSynergy(area);

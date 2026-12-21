@@ -14,6 +14,7 @@
   "gateHp": 10,
   "bossLeak": 3,
   "counterBonus": 0.5,
+  "mapCounter": 0.2,
   "hordeElement": false,
   "bossTicket": 2,
   "rerolls": 2,
