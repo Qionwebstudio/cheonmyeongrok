@@ -1,6 +1,16 @@
 {
   "version": 5,
   "waves": 40,
+  "curveRounds": 40,
+  "maps": [
+    {"name": "이끼마루", "kind": "element", "element": 0, "waves": 20, "background": "backgrounds/field-wood"},
+    {"name": "노을재", "kind": "element", "element": 1, "waves": 20, "background": "backgrounds/field-fire"},
+    {"name": "선돌벌", "kind": "element", "element": 2, "waves": 20, "background": "backgrounds/field-earth"},
+    {"name": "해무리언덕", "kind": "element", "element": 3, "waves": 20, "background": "backgrounds/field-metal"},
+    {"name": "윤슬여울", "kind": "element", "element": 4, "waves": 20, "background": "backgrounds/field-water"},
+    {"name": "십이지 사냥터", "kind": "hunt", "element": -1, "waves": 40, "background": "backgrounds/crystal-cave"},
+    {"name": "끝없는 길", "kind": "endless", "element": -1, "waves": 0, "background": "backgrounds/crystal-cave", "soon": true}
+  ],
   "gateHp": 10,
   "bossLeak": 3,
   "counterBonus": 0.5,
@@ -160,7 +170,7 @@
     "warden": {"name": "산문귀", "hp": 189, "attack": 33, "period": 1.25, "speed": 0.16, "breach": 18, "soul": 10},
     "bounty": {"name": "금두꺼비", "hp": 1, "attack": 0, "period": 1, "speed": 0.16, "breach": 0}
   },
-  "bounty": {"start": 1, "cooldown": 3, "limit": 12, "x": 0.9, "stop": 0.5, "hp": [2900, 7100, 11400, 16500, 22600, 29900], "attack": [140, 245, 290, 335, 385, 440], "reward": [1, 2, 3, 10, 24, 44], "gold": [100, 150, 200, 0, 0, 0], "cooldowns": [3, 4, 5, 6, 7, 8], "penalty": [2, 3, 4, 5, 6, 10], "ticket": [1, 1, 1, 2, 2, 3], "ticketCount": [1, 1, 2, 1, 2, 1], "rounds": [6, 13, 19, 26, 32, 36]},
+  "bounty": {"start": 1, "cooldown": 3, "limit": 12, "x": 0.9, "stop": 0.5, "hp": [2900, 7100, 11400, 16500, 22600, 29900], "attack": [140, 245, 290, 335, 385, 440], "reward": [1, 2, 3, 5, 10, 20], "gold": [100, 150, 200, 0, 0, 0], "cooldowns": [3, 4, 5, 6, 7, 8], "penalty": [2, 3, 4, 5, 6, 10], "ticket": [1, 1, 1, 2, 2, 3], "ticketCount": [1, 1, 2, 1, 2, 1], "rounds": [6, 13, 19, 26, 32, 36]},
   "quests": [
     {"id": "wood","name": "녹림의 벗","goal": "목 동물 2종 수집","members": [2,3],"bonus": 2,"repair": 1},
     {"id": "fire","name": "불꽃의 벗","goal": "화 동물 2종 수집","members": [5,6],"bonus": 2,"repair": 1},

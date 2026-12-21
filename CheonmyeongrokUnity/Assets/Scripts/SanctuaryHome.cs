@@ -1027,10 +1027,10 @@ namespace Cheonmyeongrok
             if (GoldButton(new Rect(r.xMax - 200, r.yMax - 92, 170, 60), "시작")) { confirmNewRun = false; OpenMaps(false); }
         }
 
-        // ── 맵 선택(2026-12-17 사용자 요청): 홈 '게임 시작'·'연습' → 페이드 → 맵 5개 격자 → 고르면 페이드 → 그 맵으로 판 시작.
-        //    일시정지 '나가기'도 이 화면으로 온다. 판을 시작하면 끝까지 그 맵(DefenseRun.map).
-        //    순서는 FieldBackgrounds와 같다(목화토금수 그림). 이름은 오행이 드러나지 않게 풍경에서 따왔다. ──
-        static readonly string[] MapNames = { "이끼마루", "노을재", "선돌벌", "해무리언덕", "윤슬여울" };
+        // ── 맵 선택(2026-12-17 사용자 요청, 2026-12-21 맵 종류별 두 줄): 홈 '게임 시작'·'연습' → 페이드 → 맵 고르기 → 페이드 → 그 맵으로 판 시작.
+        //    일시정지 '나가기'도 이 화면으로 온다. 판을 시작하면 끝까지 그 맵(DefenseRun.map). 맵은 DefenseData.maps에서 읽는다.
+        //    위 줄 = 오행 맵(튜토리얼, 20라운드, 이름은 오행이 드러나지 않게 풍경에서), 아래 줄 = 동물 사냥 맵·끝없는 길.
+        //    칸 오른쪽 위에 라운드 수(끝없는 길은 ∞), 준비 중인 맵은 어둡게 잠긴다. ──
         bool mapPractice;   // 맵을 고르면 연습 판으로 들어가는지
 
         void OpenMaps(bool practice) => FadeTo(() => OpenMapsNow(practice));
@@ -1049,31 +1049,50 @@ namespace Cheonmyeongrok
             Label(new Rect(0, 82, Width, 26), mapPractice ? "연습" : "원정", 16, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             // 뒤로(홈)
             if (DarkButton(new Rect(24, 24, 120, 52), "← 홈", 18)) { FadeTo(() => EnterHome(false)); return; }
+            if (data.maps == null) return;
 
-            // 격자: 위 3칸 · 아래 2칸(가운데 맞춤), 칸은 전장 그림 16:9
-            const float w = 400, h = 225, gap = 26, top = 134;
-            for (int i = 0; i < MapNames.Length; i++)
+            // 두 줄: 오행 맵 / 그 밖(동물 사냥·끝없는 길). 칸은 전장 그림 16:9.
+            const float w = 256, h = 144, gap = 18;
+            float[] rowTop = { 150, 372 };
+            string[] rowName = { "오행 · 튜토리얼", "사냥 · 끝없는 길" };
+            for (int row = 0; row < 2; row++)
             {
-                int row = i < 3 ? 0 : 1, col = i < 3 ? i : i - 3, count = row == 0 ? 3 : MapNames.Length - 3;
+                int count = 0;
+                foreach (var m in data.maps) if ((m.kind == "element") == (row == 0)) count++;
+                if (count == 0) continue;
                 float left = (Width - (count * w + (count - 1) * gap)) / 2;
-                var r = new Rect(left + col * (w + gap), top + row * (h + gap), w, h);
-                bool over = Hover(r) && !FadeBusy;
-                if (over) r = Grow(r, 6);
-                Fill(Grow(r, 3), new Color(0, 0, 0, .45f), 14);
-                if (!Paint(r, FieldBackgrounds[i], ScaleMode.ScaleAndCrop)) Fill(r, Tones[i], 12);
-                // 아래쪽 이름 띠(그림 위에 어둡게 깔고 금빛 이름)
-                var band = new Rect(r.x, r.yMax - 52, r.width, 52);
-                Block(band, new Color(.03f, .04f, .07f, over ? .78f : .66f));
-                Label(new Rect(band.x + 2, band.y + 2, band.width, band.height), MapNames[i], 26, new Color(0, 0, 0, .6f), TextAnchor.MiddleCenter, FontStyle.Bold);
-                Label(band, MapNames[i], 26, over ? new Color(1, .93f, .72f) : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-                float glow = .5f + .5f * Mathf.Sin(t * 4);
-                Outline(r, over ? new Color(Gold.r, Gold.g, Gold.b, .75f + .25f * glow) : new Color(.92f, .79f, .51f, .45f), over ? 3 : 1.5f, 12);
-                if (Hit(r))
+                Label(new Rect(left, rowTop[row] - 34, 400, 28), rowName[row], 18, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
+                int col = 0;
+                for (int i = 0; i < data.maps.Length; i++)
                 {
-                    int map = i;
-                    bool practice = mapPractice;
-                    // 원정은 새 판(띠 동물 선물부터), 연습은 연습 판을 이어 쓰며 맵만 바꾼다.
-                    FadeTo(() => EnterGame(practice, !practice, map));
+                    var m = data.maps[i];
+                    if ((m.kind == "element") != (row == 0)) continue;
+                    var r = new Rect(left + col++ * (w + gap), rowTop[row], w, h);
+                    bool open = !m.soon, over = open && Hover(r) && !FadeBusy;
+                    if (over) r = Grow(r, 5);
+                    Fill(Grow(r, 3), new Color(0, 0, 0, .45f), 12);
+                    if (string.IsNullOrEmpty(m.background) || !Paint(r, m.background, ScaleMode.ScaleAndCrop))
+                        Fill(r, m.element >= 0 ? Tones[m.element] : new Color(.12f, .14f, .2f), 10);
+                    if (!open) Fill(r, new Color(.02f, .03f, .05f, .72f), 10);
+                    // 오른쪽 위: 라운드 수(끝없는 길 ∞)
+                    var tag = new Rect(r.xMax - 64, r.y + 8, 56, 26);
+                    Fill(tag, new Color(.03f, .04f, .07f, .82f), 13);
+                    Label(tag, m.waves > 0 ? $"{m.waves}R" : "∞", 15, open ? Gold : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    // 아래 이름 띠
+                    var band = new Rect(r.x, r.yMax - 42, r.width, 42);
+                    Block(band, new Color(.03f, .04f, .07f, over ? .78f : .66f));
+                    string caption = open ? m.name : $"{m.name} · 준비 중";
+                    Label(new Rect(band.x + 2, band.y + 2, band.width, band.height), caption, 21, new Color(0, 0, 0, .6f), TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Label(band, caption, 21, !open ? Muted : over ? new Color(1, .93f, .72f) : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    float glow = .5f + .5f * Mathf.Sin(t * 4);
+                    Outline(r, over ? new Color(Gold.r, Gold.g, Gold.b, .75f + .25f * glow) : new Color(.92f, .79f, .51f, open ? .45f : .15f), over ? 3 : 1.5f, 10);
+                    if (open && Hit(r))
+                    {
+                        int map = i;
+                        bool practice = mapPractice;
+                        // 원정은 새 판(띠 동물 선물부터), 연습은 연습 판을 이어 쓰며 맵만 바꾼다.
+                        FadeTo(() => EnterGame(practice, !practice, map));
+                    }
                 }
             }
         }
@@ -1154,7 +1173,7 @@ namespace Cheonmyeongrok
             else if (!confirmQuit)
             {
                 Label(new Rect(r.x, r.y + 44, r.width, 44), "일시정지", 30, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-                string mapName = run.map >= 0 && run.map < MapNames.Length ? " · " + MapNames[run.map] : "";
+                string mapName = data.MapAt(run.map) != null ? " · " + data.MapAt(run.map).name : "";
                 Label(new Rect(r.x, r.y + 86, r.width, 26), (practicing ? "연습" : $"원정 · ⚔ {run.wave}") + mapName, 16, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 if (GoldButton(new Rect(r.x + 50, r.y + 132, r.width - 100, 66), "▶ 계속하기", 24)) paused = false;
                 // 2026-12-18 사용자 요청: 오른쪽 위 "새 원정" 버튼을 일시정지 안 "새로 시작하기"로

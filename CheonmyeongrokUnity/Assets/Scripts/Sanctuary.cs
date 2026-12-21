@@ -981,7 +981,9 @@ namespace Cheonmyeongrok
             float fx = bossFxStart < 0 ? -1 : Time.unscaledTime - bossFxStart;
             split = SplitAmount(fx);
             // 전장 배경: 판을 시작할 때 고른 맵(맵 이전 저장이면 라운드 동물의 오행 전장). 없으면 수정 동굴 → 예전 배경. 등장 연출 중에는 위아래 반쪽이 벌어진다.
-            string background = run.map >= 0 && run.map < FieldBackgrounds.Length ? FieldBackgrounds[run.map]
+            var fieldMap = data.MapAt(run.map);
+            string background = fieldMap != null && !string.IsNullOrEmpty(fieldMap.background) ? fieldMap.background
+                : run.map >= 0 && run.map < FieldBackgrounds.Length ? FieldBackgrounds[run.map]
                 : run.wave >= 1 ? FieldBackgrounds[DefenseRun.BranchElements[run.HordeAnimal()]] : null;
             if (background == null || Load(background) == null)
                 background = Load("backgrounds/crystal-cave") != null ? "backgrounds/crystal-cave" : "battlefield";
@@ -1375,7 +1377,7 @@ namespace Cheonmyeongrok
                     case 1: HudCell(cell, 3, run.essence.ToString()); break;
                     case 2: HudCell(cell, 4, $"{run.defeated}/{total}"); break;
                     default:
-                        Label(cell, $"총 <color=#E9C982>{data.waves}</color>라운드", 18, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+                        Label(cell, run.Endless(data) ? "끝없는 길" : $"총 <color=#E9C982>{run.Waves(data)}</color>라운드", 18, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
                         break;
                 }
                 x += widths[i];
@@ -1393,12 +1395,12 @@ namespace Cheonmyeongrok
             int[] around = { run.wave - 2, run.wave - 1, run.wave + 1, run.wave + 2 };
             float lineFrom = 0, lineTo = 0;
             for (int i = 0; i < around.Length; i++)
-                if (around[i] >= 1 && around[i] <= data.waves) { lineFrom = Mathf.Min(lineFrom, slots[i]); lineTo = Mathf.Max(lineTo, slots[i]); }
+                if (around[i] >= 1 && (run.Endless(data) || around[i] <= run.Waves(data))) { lineFrom = Mathf.Min(lineFrom, slots[i]); lineTo = Mathf.Max(lineTo, slots[i]); }
             if (lineTo > lineFrom) Block(new Rect(cx + lineFrom, cy - 1, lineTo - lineFrom, 2), new Color(.92f, .79f, .51f, .25f));
             for (int i = 0; i < around.Length; i++)
             {
                 int round = around[i];
-                if (round < 1 || round > data.waves) continue;
+                if (round < 1 || (!run.Endless(data) && round > run.Waves(data))) continue;
                 bool boss = round % data.bossEvery == 0, past = round < run.wave;
                 var dot = new Rect(cx + slots[i] - 14, cy - 14, 28, 28);
                 Color edge = boss ? new Color(.91f, .42f, .38f, past ? .4f : .95f) : new Color(1, 1, 1, past ? .12f : .35f);

@@ -7,6 +7,16 @@ namespace Cheonmyeongrok
     [Serializable] public sealed class DefenseData
     {
         public int waves, gateHp, rerolls, rerollEssence, laneLimit, fuseEssence, bossEvery;
+        // 난도 기준 라운드(2026-12-21 사용자 결정): 맵 길이(20·30·40·끝없음)와 상관없이 라운드 w의 난도·마리 수·처치 금전은
+        //   늘 curveRounds(40)라운드 판의 w라운드와 같다. 20라운드 맵은 그 앞 20라운드, 끝없는 모드는 40 뒤로도 이어진다.
+        //   waves는 맵이 없던 예전 저장의 판 길이로만 쓴다.
+        public int curveRounds = 40;
+        // 맵(2026-12-21 사용자 결정): kind "element" = 목화토금수 튜토리얼 맵(20라운드), "hunt" = 동물 사냥 맵(30~40라운드),
+        //   "endless" = 끝없는 모드(waves 0, 라이프가 다할 때까지). soon이면 맵 선택에 '준비 중'으로 잠겨 보인다.
+        //   element: 그 맵의 오행(-1 없음, 지금은 배경·분류용). DefenseRun.map은 이 배열의 번호다(0–4는 예전 저장과 같은 목화토금수).
+        [Serializable] public sealed class MapRule { public string name, kind, background; public int waves, element = -1; public bool soon; }
+        public MapRule[] maps;
+        public MapRule MapAt(int index) => maps != null && index >= 0 && index < maps.Length ? maps[index] : null;
         // 진영 마리 수 늘리기(2026-12-17 사용자 결정): 기본 laneLimit(6)에서 금전으로 한 번에 양진·음진 모두 +1, 최대 laneBuyMax번.
         // 비용은 laneBuyGold부터 한 번마다 laneBuyStep씩 오른다(300 → 450 → 600 …).
         public int laneBuyGold = 300, laneBuyStep = 150, laneBuyMax = 6;
@@ -290,7 +300,13 @@ namespace Cheonmyeongrok
             new DefenseRun { gate = data.gateHp, hand = Deal(draw), spun = true, nextBounty = data.bounty.start, summoned = new int[5], gold = data.goldStart, goldVersion = 1, laneVersion = 1, lifeVersion = 1,
                 bountyReady = Enumerable.Repeat(data.bounty.start, data.bounty.hp.Length).ToArray(), challenges = new int[data.bounty.hp.Length], hordeSeed = draw(1000000), xpScale = XpScale, absorbVersion = 1 };
 
-        public double Level(DefenseData data) => 1 + (wave - 1) * 19.0 / Math.Max(1, data.waves - 1);
+        // 난도 레벨: 맵 길이가 아니라 난도 기준 라운드(curveRounds)로 센다(끝없는 모드는 40 뒤로도 계속 오른다).
+        public double Level(DefenseData data) => 1 + (wave - 1) * 19.0 / Math.Max(1, CurveRounds(data) - 1);
+        static int CurveRounds(DefenseData data) => data.curveRounds > 1 ? data.curveRounds : Math.Max(2, data.waves);
+        // 이 판의 맵 길이(라운드 수). 0이면 끝없는 모드. 맵이 없던 예전 저장은 data.waves.
+        public int Waves(DefenseData data) { var m = data.MapAt(map); return m != null ? m.waves : data.waves; }
+        public bool Endless(DefenseData data) => Waves(data) <= 0;
+        public bool LastRound(DefenseData data) => !Endless(data) && wave >= Waves(data);
         public bool BossRound(DefenseData data) => wave % data.bossEvery == 0;
         // 라운드 적 수: 십이지 무리 HordeCount마리 + 정규 보스 라운드면 산문귀 1
         public int EncounterCount(DefenseData data) => HordeCount(data) + (BossRound(data) ? 1 : 0);
@@ -310,7 +326,7 @@ namespace Cheonmyeongrok
         static int HordeBase(DefenseData data, int w)
         {
             int first = Math.Max(1, data.hordeFirst), last = Math.Max(first, data.hordeLast);
-            double t = data.waves > 1 ? Math.Min(1, (w - 1) / (double)(data.waves - 1)) : 1;
+            double t = Math.Min(1, (w - 1) / (double)(CurveRounds(data) - 1));   // 기준 라운드 뒤(끝없는 모드)는 마지막 값 그대로
             return (int)Math.Floor(first + (last - first) * t);
         }
 
@@ -318,7 +334,7 @@ namespace Cheonmyeongrok
         public int KillGold(DefenseData data)
         {
             if (data.killGoldFirst <= 0) return data.killGold;
-            double t = data.waves > 1 ? Math.Min(1, (wave - 1) / (double)(data.waves - 1)) : 1;
+            double t = Math.Min(1, (wave - 1) / (double)(CurveRounds(data) - 1));
             return Round(data.killGoldFirst + (data.killGoldLast - data.killGoldFirst) * t);
         }
 
@@ -1562,9 +1578,9 @@ namespace Cheonmyeongrok
                     }
                     // 적 무리 1마리 = 라이프 −1, 정규 보스 = −bossLeak, 마지막 라운드 정규 보스 = 바로 실패
                     bool warden = enemy.type == "warden";
-                    int lost = !warden ? 1 : wave >= data.waves ? gate : data.bossLeak;
+                    int lost = !warden ? 1 : LastRound(data) ? gate : data.bossLeak;
                     gate = Math.Max(0, gate - lost);
-                    if (warden) log.Add(wave >= data.waves ? "마지막 보스를 놓쳤다 · 실패" : $"보스를 놓쳤다 · 라이프 -{lost}");
+                    if (warden) log.Add(LastRound(data) ? "마지막 보스를 놓쳤다 · 실패" : $"보스를 놓쳤다 · 라이프 -{lost}");
                     leaks++;
                     enemies.RemoveAt(i);
                     continue;
@@ -1619,7 +1635,7 @@ namespace Cheonmyeongrok
             }
             if (cleared && bounty != Bounty.Active)
             {
-                phase = wave == data.waves ? Phase.Won : Phase.Clear;
+                phase = LastRound(data) ? Phase.Won : Phase.Clear;
             }
         }
 
@@ -1831,7 +1847,7 @@ namespace Cheonmyeongrok
         public void PracticeWave(int delta, DefenseData data)
         {
             if (!practice || !Editable) return;
-            wave = Math.Max(1, Math.Min(data.waves, wave + delta));
+            wave = Math.Max(1, Math.Min(Endless(data) ? 999 : Waves(data), wave + delta));
         }
 
         public void Advance(DefenseData data, Func<int, int> draw)
