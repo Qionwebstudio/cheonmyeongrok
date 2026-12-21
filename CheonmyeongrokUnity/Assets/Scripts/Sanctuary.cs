@@ -1688,7 +1688,7 @@ namespace Cheonmyeongrok
                 Fill(confirmRect, new Color(.05f, .08f, .09f, .96f), 7);
                 Outline(confirmRect, Gold, 1.5f, 7);
                 int target = pendingTarget, fodder = pendingFodder;
-                if (Click(new Rect(confirmRect.x + 5, confirmRect.y + 5, confirmRect.width - 10, 40), "<b>합성</b>"))
+                if (Click(new Rect(confirmRect.x + 5, confirmRect.y + 5, confirmRect.width - 10, 40), "합성"))
                 {
                     pendingTarget = pendingFodder = -1;
                     Merge(target, fodder);
