@@ -803,6 +803,7 @@ namespace Cheonmyeongrok
                 case "bounty": now = bountyTotal; break;
                 case "summon": goal = a.tier + 1; now = bestSummon; break;
                 case "lanes": now = Math.Min(LaneCount(0), LaneCount(1)); break;
+                case "lanebuy": now = laneBought; break;   // 금전으로 진영을 늘린 횟수(집들이)
                 case "level": now = beasts.Where(b => b.species < 12).Select(b => b.level).DefaultIfEmpty(0).Max(); break;
                 case "start": goal = 1; now = 1; break;
                 case "yinyang":

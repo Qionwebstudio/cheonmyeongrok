@@ -1811,6 +1811,7 @@ namespace Cheonmyeongrok
                 case "bounty": SkullAndBones(r.center, done ? Muted : Gold); return;
                 case "summon": glyph = "✦"; break;
                 case "lanes": glyph = "☯"; break;
+                case "lanebuy": glyph = "陣"; break;
                 case "level": glyph = "Lv"; break;
                 case "start": glyph = "▶"; break;
                 case "peek": glyph = "?"; break;
