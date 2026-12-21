@@ -3143,6 +3143,9 @@ namespace Cheonmyeongrok
         // 명식 칸: 그림·글자색은 Codex가 만든 칸 그대로. 칸이 위아래로 길어져(원래 281×151 → 거의 정사각형) 빈 곳이 많아,
         //   2026-12-21 사용자 요청으로 글자를 조금씩 키우고 칸 크기에 맞춰 다시 배치한다(위치표 비율로 늘리지 않음).
         //   천간 칸: 한자 가운데 크게 · 그 아래 이름 · 오른쪽 위 오행. 지지 칸: 왼쪽 한자 · 그 아래 동물 이름 · 오른쪽 동물 그림 · 오른쪽 위 오행.
+        // 명식 칸 안쪽 색(목·화·토(은)·금·수). 양은 밝게, 음은 깊게.
+        static readonly Color[] TileYang = { new Color32(148,196,140,255), new Color32(232,146,120,255), new Color32(196,200,206,255), new Color32(232,192,102,255), new Color32(132,176,222,255) };
+        static readonly Color[] TileYin = { new Color32(40,92,62,255), new Color32(124,44,44,255), new Color32(74,82,96,255), new Color32(120,86,30,255), new Color32(34,62,112,255) };
         void TileFace(Rect r, int row, int card, int column)
         {
             bool stemRow = row == 0;
@@ -3150,6 +3153,11 @@ namespace Cheonmyeongrok
             int element = stemRow ? StemElement(card) : BranchElements[index];
             bool yang = index % 2 == 0;
             BoardArt(r, "tile-" + BoardElements[element] + (yang ? "-yang.png" : "-yin.png"));
+            // 칸 안쪽 색만 바꾼다(2026-12-21 사용자 요청): 교체 전 명식판 오행색(TileTones)에서 가져와 두루마리 색과 어울리게 다듬고,
+            //   양 = 밝은 색(짙은 글자), 음 = 깊은 색(밝은 글자)으로 음양이 한눈에 갈리게 한다. 테두리·글자·배치는 그대로.
+            //   안쪽 자리는 칸 그림(281×151)의 테두리 안(왼 11 · 위 10 · 폭 259 · 높이 128)을 칸 크기 비율로 옮긴 것.
+            float sx = r.width / 281f, sy = r.height / 151f;
+            Fill(new Rect(r.x + 11 * sx, r.y + 10 * sy, 259 * sx, 128 * sy), (yang ? TileYang : TileYin)[element], 20 * sx);
             Color ink = BoardInk(yang);
             float w = r.width, h = r.height;
             // 오른쪽 위 오행 글자
