@@ -120,7 +120,7 @@ namespace Cheonmyeongrok
             var point = At(gift, area);
             float rise = (1 - Mathf.Clamp01(t / .3f)) * 12;
             string caption = $"{AnimalNames[gift.species]}띠 선물";
-            text.fontSize = 17; text.fontStyle = FontStyle.Bold;
+            text.fontSize = 17; text.fontStyle = FontStyle.Normal;
             float w = text.CalcSize(new GUIContent(caption)).x + 34;
             var r = new Rect(point.x - w / 2, point.y - Size(gift.species, gift.tier) * 1.05f - 40 + rise, w, 32);
             var keep = GUI.color;
@@ -1267,7 +1267,7 @@ namespace Cheonmyeongrok
         void HudCell(Rect r, int icon, string value)
         {
             text.fontSize = 18;
-            text.fontStyle = FontStyle.Bold;
+            text.fontStyle = FontStyle.Normal;
             float tw = text.CalcSize(new GUIContent(value)).x;
             const float iw = 20, gap = 6;
             float x0 = r.center.x - (iw + gap + tw) / 2;
@@ -1301,7 +1301,7 @@ namespace Cheonmyeongrok
                 goldShown = Mathf.MoveTowards(goldShown, target, Mathf.Max((target - goldShown) * 6 * dt, 40 * dt));
             }
             text.fontSize = 18;
-            text.fontStyle = FontStyle.Bold;
+            text.fontStyle = FontStyle.Normal;
             if (digitWidth <= 0)
                 foreach (var d in Digits) digitWidth = Mathf.Max(digitWidth, text.CalcSize(new GUIContent(d)).x);
             int digits = 1;
@@ -1584,7 +1584,7 @@ namespace Cheonmyeongrok
             }
             // 위: 이름(왼쪽) · 효과(오른쪽, 단계마다 숫자, 켜진 단계 금색)
             float tx = emblem.xMax + 5, rx = r.xMax - 2;
-            text.fontSize = 11; text.fontStyle = FontStyle.Bold;
+            text.fontSize = 11; text.fontStyle = FontStyle.Normal;
             float nameW = Mathf.Min(text.CalcSize(new GUIContent(name)).x + 3, 46);
             Label(new Rect(tx, r.y, nameW, 14), name, FitSize(name, 11, nameW, FontStyle.Bold), on ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
             SynergyEffect(new Rect(tx + nameW + 3, r.y, rx - tx - nameW - 3, 14), effect, values, kinds, 10, TextAnchor.MiddleRight);
@@ -1833,7 +1833,7 @@ namespace Cheonmyeongrok
         bool FitsTwoLines(string value, float width)
         {
             if (conditionFits.TryGetValue(value, out bool fits)) return fits;
-            text.fontSize = 12; text.fontStyle = FontStyle.Bold;
+            text.fontSize = 12; text.fontStyle = FontStyle.Normal;
             bool wrap = text.wordWrap;
             text.wordWrap = true;
             float two = text.CalcHeight(new GUIContent("가\n가"), width) + 1;
@@ -1848,7 +1848,7 @@ namespace Cheonmyeongrok
 
         void RewardLine(Rect r, int gold, int essence, int ticket, int ticketCount, int size, float alpha)
         {
-            text.fontSize = size; text.fontStyle = FontStyle.Bold; text.wordWrap = false;
+            text.fontSize = size; text.fontStyle = FontStyle.Normal; text.wordWrap = false;
             string goldText = gold > 0 ? gold.ToString() : null;
             string essenceText = essence > 0 ? essence.ToString() : null;
             string ticketText = ticket > 0 ? $"{TierNames[ticket - 1]} 부적" + (ticketCount > 1 ? $"×{ticketCount}" : "") : null;

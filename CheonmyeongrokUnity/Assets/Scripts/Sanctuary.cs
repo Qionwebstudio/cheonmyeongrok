@@ -533,7 +533,7 @@ namespace Cheonmyeongrok
         void IconAmount(Rect r, int icon, string value, int size, Color color)
         {
             text.fontSize = size;
-            text.fontStyle = FontStyle.Bold;
+            text.fontStyle = FontStyle.Normal;
             float tw = text.CalcSize(new GUIContent(value)).x, s = size * .42f, iw = s * 2, gap = 4;
             float x0 = r.center.x - (iw + gap + tw) / 2;
             var c = new Vector2(x0 + s, r.center.y);
@@ -1774,7 +1774,7 @@ namespace Cheonmyeongrok
             string title = $"{Name(species)} · {TierName(species, tier)}";
             Label(new Rect(x, y, 140, 20), title, 14, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
             text.fontSize = 14;
-            text.fontStyle = FontStyle.Bold;
+            text.fontStyle = FontStyle.Normal;
             // 음양·오행 네모(2026-12-15 사용자 요청으로 크게, 12 → 22px): 두 네모가 같은 크기로 보이도록 정수 좌표에 놓는다.
             float cx = Mathf.Round(x + text.CalcSize(new GUIContent(title)).x + 6), cy = Mathf.Round(y - 1);
             const float size = 22, gap = 4;
@@ -1796,7 +1796,7 @@ namespace Cheonmyeongrok
                 {
                     padding = new RectOffset(0, 0, 0, 0), margin = new RectOffset(0, 0, 0, 0), contentOffset = Vector2.zero,
                     alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Overflow, wordWrap = false,
-                    fontSize = 14, fontStyle = FontStyle.Bold, richText = false
+                    fontSize = 14, fontStyle = FontStyle.Normal, richText = false
                 };
             chipStyle.normal.textColor = ink;
             SharpLabel(r, glyph, chipStyle, 14);
@@ -1927,7 +1927,7 @@ namespace Cheonmyeongrok
         // 글자가 width 안에 들어가도록 글씨 크기를 줄인다(최소 8). 정보창 숫자가 길어져도 잘리지 않게.
         int FitSize(string value, int size, float width, FontStyle style)
         {
-            text.fontStyle = style;
+            text.fontStyle = FontStyle.Normal;
             text.wordWrap = false;
             for (; size > 8; size--)
             {
@@ -2775,7 +2775,7 @@ namespace Cheonmyeongrok
                     if (paid)
                     {
                         string rollPrice = cost.ToString();
-                        text.fontSize = 13; text.fontStyle = FontStyle.Bold;
+                        text.fontSize = 13; text.fontStyle = FontStyle.Normal;
                         float tw = text.CalcSize(new GUIContent(rollPrice)).x, left = tag.center.x - (12 + 4 + tw) / 2;
                         EssenceIcon(new Vector2(left + 6, tag.center.y), 6);
                         Label(new Rect(left + 16, tag.y, tw + 6, tag.height), rollPrice, 13, poor ? Warn : Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -2801,7 +2801,7 @@ namespace Cheonmyeongrok
                 if (spin)
                 {
                     Label(new Rect(r.x, r.center.y - 28, r.width, 26), "돌리기", 18, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
-                    text.fontSize = 16; text.fontStyle = FontStyle.Bold;
+                    text.fontSize = 16; text.fontStyle = FontStyle.Normal;
                     float pw = text.CalcSize(new GUIContent(price.ToString())).x, px = r.center.x - (14 + 4 + pw) / 2;
                     GoldIcon(new Vector2(px + 7, r.center.y + 13), 7);
                     Label(new Rect(px + 18, r.center.y + 1, pw + 6, 24), price.ToString(), 16, can ? new Color32(110, 70, 20, 255) : (Color32)Warn, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -3462,9 +3462,10 @@ namespace Cheonmyeongrok
             return hit;
         }
 
+        // 글꼴 굵기: 주아는 굵은 글꼴이라 Unity가 덧그리는 Bold를 쓰지 않는다(2026-12-21 사용자 요청: 작은 글씨가 뭉개짐). style 인자는 남겨 두되 무시한다.
         void Label(Rect rect, string value, int size, Color color, TextAnchor anchor = TextAnchor.MiddleLeft, FontStyle style = FontStyle.Normal, bool wrap = false)
         {
-            text.fontStyle = style;
+            text.fontStyle = FontStyle.Normal;
             text.normal.textColor = color;
             text.alignment = anchor;
             text.wordWrap = wrap;
