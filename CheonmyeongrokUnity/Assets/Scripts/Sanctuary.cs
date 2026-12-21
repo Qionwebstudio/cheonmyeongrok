@@ -2686,10 +2686,12 @@ namespace Cheonmyeongrok
                 BoardArt(BoardSlot(p.label), files.label);
                 Label(BoardSlot(p.label), Pillars[i], 38, BoardInk(true), TextAnchor.MiddleCenter, FontStyle.Bold);
                 GUI.enabled = on && prepare;
-                // 음양 전환 알약(2026-12-21 사용자 요청: 이전 명식판 색). 양은 금빛 갈색 바탕 "양 ☯", 음은 남색 바탕 "☯ 음".
-                // 위치표의 태극 자리는 기둥마다 고정이라 실제 음양과 어긋나 글자를 덮었으므로, 지금 음양에 맞춰 글자 반대편 가운데에 둔다.
-                Fill(pill, yang ? new Color32(104, 80, 44, 255) : new Color32(34, 46, 62, 255), pill.height / 2);
-                Outline(pill, GUI.enabled && Hover(pill) ? Gold : yang ? new Color(.92f, .79f, .51f, .7f) : new Color(.7f, .78f, .9f, .35f), GUI.enabled && Hover(pill) ? 4 : 3, pill.height / 2);
+                // 음양 전환 알약(2026-12-21 사용자 요청: 새 알약 그림은 그대로, 색만 이전 명식판). 테두리 안쪽(그림에서 위아래 5·좌우 6)을 양은 금빛 갈색, 음은 남색으로 덮는다.
+                // 위치표의 태극 자리는 기둥마다 고정이라 실제 음양과 어긋나 글자를 덮었으므로, 지금 음양에 맞춰 글자 반대편 가운데에 둔다("양 ☯" · "☯ 음").
+                BoardArt(pill, yang ? files.pillYang : files.pillYin);
+                var pillInner = new Rect(pill.x + 6, pill.y + 5, pill.width - 12, pill.height - 10);
+                Fill(pillInner, yang ? new Color32(104, 80, 44, 255) : new Color32(34, 46, 62, 255), pillInner.height / 2);
+                if (GUI.enabled && Hover(pill)) Outline(pill, Gold, 4, pill.height / 2);
                 float half = pill.width / 2;
                 Rect word = new Rect(pill.x + (yang ? half * .2f : half), pill.y, half * .8f, pill.height);
                 Label(word, yang ? "양" : "음", 34, GUI.enabled ? (yang ? new Color32(250, 226, 170, 255) : (Color32)Cream) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -3174,18 +3176,22 @@ namespace Cheonmyeongrok
             int element = stemRow ? StemElement(card) : BranchElements[index];
             bool yang = index % 2 == 0;
             Rect original = BoardSlot(stemRow ? p.top : p.bottom);
-            // 2026-12-21 사용자 요청: 음양오행 색은 이전 명식판 그대로(오행 색 세로 그라데이션, 음은 어둡게, 한자는 오행 색을 밝힌 색, 이름은 크림색, 오행 배지는 오행 색 바탕 흰 한자).
-            BoardTile(r, element, yang, stemRow);
+            // 2026-12-21 사용자 요청: 새 명식 칸 그림(금테)은 그대로 두고 색만 이전 명식판 음양오행 색으로.
+            // 금테 안쪽(그림 281×151에서 좌우·위 11, 아래 13, 모서리 약 22)을 이전 색 세로 그라데이션(음은 어둡게)으로 덮고, 왼쪽 위 광택만 다시 얹는다.
+            BoardArt(r, "tile-" + BoardElements[element] + (yang ? "-yang.png" : "-yin.png"));
+            float kx = r.width / original.width, ky = r.height / original.height;
+            var inner = new Rect(r.x + 11 * kx, r.y + 11 * ky, r.width - 22 * kx, r.height - 24 * ky);
+            Fill(inner, TileTone(element, yang), 20 * Mathf.Min(kx, ky), Vertical);
+            Fill(new Rect(inner.x + inner.width * .05f, inner.y + inner.height * .04f, inner.width * .17f, inner.height * .045f), new Color(1, 1, 1, .45f), 6);
+            // 글자색도 이전 명식판: 한자는 오행 색을 밝힌 색, 이름은 크림색
+            Color hanja = HanjaTone(element, yang);
             Label(TileSlot(r, original, stemRow ? p.stemText : p.branchText),
-                (stemRow ? Stems[index] : Branches[index]).ToString(), 78, HanjaTone(element, yang), TextAnchor.MiddleCenter);
+                (stemRow ? Stems[index] : Branches[index]).ToString(), 78, hanja, TextAnchor.MiddleCenter);
             Label(TileSlot(r, original, stemRow ? p.stemNameText : p.nameText),
                 stemRow ? StemNames[index].ToString() : AnimalNames[index],
                 30, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Rect slot0 = TileSlot(r, original, stemRow ? p.elementTopText : p.elementBottomText);
-            var badge = new Rect(slot0.center.x - 21, slot0.center.y - 23, 42, 46);
-            Fill(badge, Color.Lerp(TileTones[element], Color.black, .15f), 6);
-            Outline(badge, new Color(1, 1, 1, .55f), 3, 6);
-            Label(badge, "木火土金水"[element].ToString(), 30, Color.white, TextAnchor.MiddleCenter);
+            Label(TileSlot(r, original, stemRow ? p.elementTopText : p.elementBottomText),
+                "木火土金水"[element].ToString(), 30, hanja, TextAnchor.MiddleCenter, FontStyle.Bold);
             if (!stemRow)
             {
                 Rect slot = TileSlot(r, original, p.animal);
