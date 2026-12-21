@@ -1318,7 +1318,8 @@ namespace Cheonmyeongrok
                 float rise = 34 * (1 - (1 - t) * (1 - t));
                 float alpha = t > .65f ? 1 - (t - .65f) / .35f : 1;
                 string label = "+" + p.amount;
-                int size = Mathf.RoundToInt(17 * pop);
+                // 글자 크기는 세 단계만(크기마다 글꼴 캐시에 글자가 따로 쌓여 캐시가 넘치지 않게)
+                int size = pop > 1.18f ? 21 : pop < .85f ? 14 : 17;
                 var c = new Vector2(p.point.x, p.point.y - rise);
                 float w = 12 * pop + 3 + label.Length * size * .55f;
                 Fade = alpha;

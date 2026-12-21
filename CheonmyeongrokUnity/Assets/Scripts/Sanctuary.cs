@@ -174,6 +174,7 @@ namespace Cheonmyeongrok
             }
             clipStack.Clear(); ClipShift = Vector2.zero;   // 지난 프레임에 닫히지 않은 클립 기록이 남지 않게
             float scale = Mathf.Min(Screen.width / Width, Screen.height / Height);
+            WarmFont(scale);
             var shake = ShakeOffset() * scale;
             GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - Width * scale) / 2 + shake.x, (Screen.height - Height * scale) / 2 + shake.y),
                 Quaternion.identity, new Vector3(scale, scale, 1));
@@ -183,6 +184,25 @@ namespace Cheonmyeongrok
             if (view != View.Game || run == null) DrawFront();
             else { DrawGame(); DrawHurt(); }
             DrawFade();
+        }
+
+        // 글꼴 캐시 미리 채우기(2026-12-21: 명식판 한자·숫자가 다른 글자(金 → 주)로 찍히던 문제).
+        //   Unity 동적 글꼴은 처음 쓰는 글자·크기를 그때그때 캐시(글자 그림판)에 넣다가 넘치면 판을 다시 만드는데,
+        //   그 순간 이미 그려 둔 글자가 엉뚱한 칸을 가리켜 다른 글자로 보일 수 있다. 화면 배율이 바뀔 때 명식판·정보줄 글자를
+        //   실제 그릴 크기로 한꺼번에 넣어, 판을 다시 만드는 일이 화면을 그리는 도중에 일어나지 않게 한다.
+        float warmedScale;
+        const string WarmBoardGlyphs = "木火土金水甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥갑을병정무기경신임계자축인묘진사오미유술해";
+        const string WarmDigits = "0123456789+-/×◆↻ 무료회부터";
+        void WarmFont(float scale)
+        {
+            var font = text != null ? text.font : null;
+            if (font == null || Event.current.type != EventType.Layout || Mathf.Abs(scale - warmedScale) < .001f) return;
+            warmedScale = scale;
+            float board = scale * BoardScreenWidth / Mathf.Max(1, BoardWidth);
+            foreach (int size in new[] { 100, 96, 38, 36 })
+                font.RequestCharactersInTexture(WarmBoardGlyphs, Mathf.Max(1, Mathf.RoundToInt(size * board)), FontStyle.Normal);
+            for (int size = 10; size <= 22; size++)
+                font.RequestCharactersInTexture(WarmDigits, Mathf.Max(1, Mathf.RoundToInt(size * scale)), FontStyle.Normal);
         }
 
         void DrawGame()
@@ -1930,12 +1950,16 @@ namespace Cheonmyeongrok
         {
             text.fontStyle = FontStyle.Normal;
             text.wordWrap = false;
-            for (; size > 8; size--)
-            {
-                text.fontSize = size;
-                if (text.CalcSize(new GUIContent(value)).x <= width) break;
-            }
-            return size;
+            // 2026-12-21: 크기를 1씩 줄이며 재면 글자마다 여러 크기가 글꼴 캐시에 쌓여(큰 한자와 함께) 캐시가 넘쳐 다시 만들어지고,
+            //   그 순간 다른 글자가 찍히는(金이 주로 보이는) 일이 생긴다. 한 번 재고 비율로 줄인 뒤, 넘치면 그 아래 짝수 크기만 다시 잰다.
+            text.fontSize = size;
+            float w = text.CalcSize(new GUIContent(value)).x;
+            if (w <= width) return size;
+            int fit = Mathf.Max(8, Mathf.FloorToInt(size * width / Mathf.Max(1, w)));
+            fit -= fit % 2;
+            text.fontSize = fit;
+            if (fit > 8 && text.CalcSize(new GUIContent(value)).x > width) fit = Mathf.Max(8, fit - 2);
+            return fit;
         }
 
         // 승급 버튼: 금빛 띠에 "영수 ◆5"(최대 레벨 왕) 또는 "왕 ◆3"(Lv13 성체). 정수가 모자라면 어둡게(누를 수 없음).
