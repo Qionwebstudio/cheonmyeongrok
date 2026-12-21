@@ -3185,8 +3185,8 @@ namespace Cheonmyeongrok
                 return;
             }
             float left = w * .54f;
-            Label(new Rect(r.x + 10, r.y + h * .06f, left, h * .60f), Branches[index].ToString(), 110, ink, TextAnchor.MiddleCenter);
-            Label(new Rect(r.x + 10, r.y + h * .64f, left, h * .27f), BranchNames[index].ToString(), 44, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(r.x + 22, r.y + h * .10f, left, h * .60f), Branches[index].ToString(), 110, ink, TextAnchor.MiddleCenter);
+            Label(new Rect(r.x + 22, r.y + h * .64f, left, h * .27f), BranchNames[index].ToString(), 44, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
             // 동물 그림: 오른쪽, 오행 글자 아래부터 칸 아래 끝 가까이까지. 정사각형 원본을 발끝 아래·가로 가운데에 맞춘다(왼쪽 보기 유지).
             var slot = new Rect(r.x + left + 4, r.y + h * .26f, w - left - 22, h * .64f);
             float size = Mathf.Min(slot.width, slot.height);
