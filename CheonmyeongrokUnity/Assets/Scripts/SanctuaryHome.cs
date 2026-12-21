@@ -913,7 +913,7 @@ namespace Cheonmyeongrok
             y += 56;
             int day = DayElement(pillars), lane = DayLane(pillars);
             string dayName = "목화토금수"[day].ToString();
-            int percent = data.birthElementUpgrade * data.elementUpgrade.attack;
+            int percent = data.birthElementUpgrade * data.upgrade.attack;
             // ① 띠 동물
             var icon = BlessingCard(new Rect(x, y, w, 108), "띠 동물", $"{AnimalNames[animal]} 새끼 1마리",
                 "태어난 해의 동물이 첫 동료가 되어 함께 떠나요.");

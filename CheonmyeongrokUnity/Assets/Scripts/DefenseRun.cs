@@ -113,13 +113,9 @@ namespace Cheonmyeongrok
 
         // 레벨 성장: stageStart[i] 레벨에 i단계로 진화, xpPerLevel[i]는 그 단계에서 한 레벨에 필요한 경험치, perLevel은 단계 안 레벨당 능력치 증가율
         [Serializable] public sealed class Growth { public int[] stageStart, xpPerLevel; public int maxLevel; public double perLevel; }
-        // 등급 업그레이드(2026-12-21부터 소울 대신 정수): 단계(새끼·성체·왕·영수)별 첫 비용 cost, 신수(삼합·방합) 한 칸 첫 비용 specialCost[0],
-        // 한 번 할 때마다 비용 + 첫 비용 × growth, 한 번당 공격·체력 +attack%·+health%
-        [Serializable] public sealed class UpgradeRule { public int[] cost, specialCost; public double growth; public int attack, health; }
-        // 정수 오행 업그레이드: 첫 비용 cost, every번 할 때마다 +step(every 0·1이면 매번), 한 번당 그 오행 동물 공격·체력 +attack%·+health%
-        //   2026-12-21: 1·1·2·2·3·3…(cost 1, step 1, every 2), 한 번 +6%(작게 여러 번 올리게).
-        [Serializable] public sealed class ElementRule { public int cost, step, every, attack, health; }
-        public ElementRule elementUpgrade;
+        // 정수 업그레이드(등급 새끼·성체·왕·영수·신수, 오행 목화토금수 모두 같은 규칙, 2026-12-21 사용자 결정: 형평성):
+        //   첫 비용 cost, every번 할 때마다 +step(every 0·1이면 매번) = 1·1·2·2·3·3…, 한 번당 공격·체력 +attack%·+health%(작게 여러 번 올리게)
+        [Serializable] public sealed class UpgradeRule { public int cost, step, every, attack, health; }
 
         // 진영 0(양)·1(음)의 가운데, 2는 음양 구분선(보스 길)
         public double LaneCenter(int lane) => lane >= 2 ? (laneBottom[0] + laneTop[1]) / 2 : (laneTop[lane] + laneBottom[lane]) / 2;
@@ -1245,16 +1241,18 @@ namespace Cheonmyeongrok
             int lane = withUpgrades && birthLane >= 0 && SpeciesLane(species) == birthLane ? data.birthLaneBonus : 0;
             Synergy(species, tier, data, out int synergyAttack, out int synergyHealth, out _, out _, out _);
             health = Round(unit.hp * (special ? data.specialHealth : data.tierHealth)[tier] * level
-                           * (1 + (synergyHealth + lane + upgraded * data.upgrade.health + element * data.elementUpgrade.health) / 100d));
+                           * (1 + (synergyHealth + lane + upgraded * data.upgrade.health + element * data.upgrade.health) / 100d));
             attack = Round(unit.attack * (special ? data.specialAttack : data.tierAttack)[tier] * level
-                           * (1 + (buff + synergyAttack + lane + upgraded * data.upgrade.attack + element * data.elementUpgrade.attack) / 100d));
+                           * (1 + (buff + synergyAttack + lane + upgraded * data.upgrade.attack + element * data.upgrade.attack) / 100d));
         }
 
         // ── 소울 업그레이드: 기본 동물은 새끼·성체·왕·영수 단계별, 신수(삼합·방합)는 한 칸(stage 0)으로 공격·체력을 올린다. 할 때마다 비용이 늘어난다. ──
-        // 비용은 할 때마다 첫 비용 × growth씩 일정하게 늘어난다(곱으로 불어나지 않게 해 수입이 일정하면 구매 간격도 일정하다).
+        // 비용은 오행 업그레이드와 같은 규칙(1·1·2·2·3·3…), 곱으로 불어나지 않게 해 수입이 일정하면 구매 간격도 일정하다.
         public int UpgradeCost(int stage, bool special, DefenseData data) =>
-            Round((special ? data.upgrade.specialCost : data.upgrade.cost)[stage]
-                  * (1 + data.upgrade.growth * (special ? specialUpgrades : upgrades)[stage]));
+            EssenceUpgradeCost((special ? specialUpgrades : upgrades)[stage], data);
+        // 등급·오행 업그레이드 공통 비용: 이미 level번 했을 때 다음 비용
+        public static int EssenceUpgradeCost(int level, DefenseData data) =>
+            data.upgrade.cost + data.upgrade.step * (level / Math.Max(1, data.upgrade.every));
 
         public bool Upgrade(int stage, bool special, DefenseData data)
         {
@@ -1269,7 +1267,7 @@ namespace Cheonmyeongrok
 
         // ── 정수 오행 업그레이드: 목화토금수 속성별로 그 오행 동물 전부(십이지·신수·영물)의 공격·체력을 올린다. ──
         public int ElementUpgradeCost(int element, DefenseData data) =>
-            data.elementUpgrade.cost + data.elementUpgrade.step * (elementUpgrades[element] / Math.Max(1, data.elementUpgrade.every));
+            EssenceUpgradeCost(elementUpgrades[element], data);
 
         public bool UpgradeElement(int element, DefenseData data)
         {

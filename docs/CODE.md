@@ -11,7 +11,7 @@
   - 소환·정비(`Editable` = 명식·정비 단계): `Summon`(소환 구간 무작위 배치), `ComboTier`, `EnsurePlaced`, `Move`, `CanFeed`/`Feed`(제물), `XpNeed`, `Fuse`/`CanFuse`(도깨비), `BountyAvailable`/`SetChallenge`, `Kinds`/`SynergyBonus`, `CanFight`
   - 전투: `Start`(진영 지원 효과와 시너지 계산 후 `allies` 생성), `Tick`(0.1초), `Act`(아군 접근·공격), `Cast`, `Advance`
   - 레벨: `GrowthOf`, `StageOf`(레벨 → 진화 단계), `XpNeed`(다음 레벨까지), `FeedGain`/`FeedPreview`(합성 미리보기, 실제로 바꾸지 않음), `StageRange`/`XpToNextStage`(진화까지), `Migrate`(예전 저장의 단계·경험치를 레벨로 변환), `StatsOf`(체력·공격·방어 계산, `Start`와 능력치 창이 같이 씀)
-  - 소울: `soul`, `upgrades[4]`(십이지 단계별), `specialUpgrades[3]`(신수 단계별), `UpgradeCost`, `Upgrade` / 정수: `elementUpgrades[5]`(목화토금수), `ElementUpgradeCost`, `UpgradeElement`
+  - 소울: `soul`, `upgrades[4]`(십이지 단계별), `specialUpgrades[3]`(신수 단계별), `UpgradeCost`, `Upgrade`, 공통 비용 `EssenceUpgradeCost`(등급·오행 같은 규칙 `upgrade`) / 정수: `elementUpgrades[5]`(목화토금수), `ElementUpgradeCost`, `UpgradeElement`
   - `IsSpecial`/`MaxTier`/`TierName`: 삼합·방합 유닛(종 12–19)은 3단계, 나머지는 4등급
 - `Beast`와 `Ally`는 전장 비율 좌표 `x, y`를 가진다. 소환 구간은 JSON의 `zoneLeft/zoneRight`, 이동 범위는 `moveLeft/moveRight`, 진영 세로 범위는 `laneTop/laneBottom`이다. 적·보스의 `lane` 2(`Center`)는 음양 구분선이다.
 - `Ally.strike·tx·ty`는 공격 연출(근거리 찌르기, 원거리 투사체)에만 쓴다.

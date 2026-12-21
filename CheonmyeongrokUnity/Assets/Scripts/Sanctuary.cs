@@ -3117,7 +3117,7 @@ namespace Cheonmyeongrok
         {
             DockFrame(r, "업그레이드");
             // 1회 효과는 제목 줄 오른쪽에 한 번만
-            Label(new Rect(r.x + 120, r.y + 4, r.width - 132, DockHead - 6), $"1회 등급 +{data.upgrade.attack}% · 오행 +{data.elementUpgrade.attack}%", 11, Muted, TextAnchor.MiddleRight);
+            Label(new Rect(r.x + 120, r.y + 4, r.width - 132, DockHead - 6), $"1회 공격·체력 +{data.upgrade.attack}%", 11, Muted, TextAnchor.MiddleRight);
             const float gap = 6;
             float x = r.x + 10, cards = x + UpgradeSide + gap, w = (r.xMax - 10 - cards - gap * 4) / 5, y = r.y + DockHead;
             // 2026-12-21: 소울을 없애 두 줄 모두 정수로 산다.
@@ -3168,12 +3168,12 @@ namespace Cheonmyeongrok
             int cost = run.ElementUpgradeCost(element, data), done = run.elementUpgrades[element];
             Color tone = Color.Lerp(Tones[element], Color.white, .25f);
             string name = "목화토금수"[element].ToString();
-            if (UpgradeCardBox(cell, tone, $"{"木火土金水"[element]} {name}", done, done * data.elementUpgrade.attack, 3, cost, run.essence >= cost)
+            if (UpgradeCardBox(cell, tone, $"{"木火土金水"[element]} {name}", done, done * data.upgrade.attack, 3, cost, run.essence >= cost)
                 && run.UpgradeElement(element, data))
             {
                 Save();
                 done++;
-                Notify($"{name} 오행 업그레이드 +{done}: {name} 동물 공격·체력 +{done * data.elementUpgrade.attack}%", false);
+                Notify($"{name} 오행 업그레이드 +{done}: {name} 동물 공격·체력 +{done * data.upgrade.attack}%", false);
             }
         }
 

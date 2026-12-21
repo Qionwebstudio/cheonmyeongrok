@@ -123,8 +123,7 @@
   "specialFodderXp": [20, 40, 80],
   "basicGrowth": {"stageStart": [1, 5, 13, 20], "xpPerLevel": [1, 1, 1, 1], "maxLevel": 30, "perLevel": 0.06},
   "specialGrowth": {"stageStart": [1, 5, 9], "xpPerLevel": [5, 10, 20], "maxLevel": 9, "perLevel": 0.04},
-  "upgrade": {"cost": [1, 2, 3, 4], "specialCost": [4], "growth": 0.5, "attack": 6, "health": 6},
-  "elementUpgrade": {"cost": 1, "step": 1, "every": 2, "attack": 6, "health": 6},
+  "upgrade": {"cost": 1, "step": 1, "every": 2, "attack": 6, "health": 6},
   "elementSynergy": [
     {"kind": "health", "values": [0, 0, 10, 10, 24]},
     {"kind": "attack", "values": [0, 0, 10, 10, 24]},
