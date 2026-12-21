@@ -1,6 +1,6 @@
 # 게임 글꼴
 
-`CheonmyeongrokUnity/Assets/Resources/Cheonmyeongrok.otf` = **Palja Defense** 합본 글꼴(속은 TrueType, 파일 이름과 .meta는 예전 그대로 유지)이다. 2026-12-17 Claude가 만들고, 2026-12-21 사용자 결정으로 둥근 글꼴(주아)로 바꿨다(쿠키런 폰트는 게임 사용이 금지된 라이선스라 쓰지 않음).
+`CheonmyeongrokUnity/Assets/Resources/Cheonmyeongrok.otf` = **Palja Defense** 합본 글꼴(속은 TrueType, 파일 이름과 .meta는 예전 그대로 유지), 글꼴 안 이름은 2026-12-21부터 **Palja Defense Round**(예전 합본과 이름이 같으면 Unity가 예전 글꼴 캐시를 써서 글자가 뒤바뀜)이다. 2026-12-17 Claude가 만들고, 2026-12-21 사용자 결정으로 둥근 글꼴(주아)로 바꿨다(쿠키런 폰트는 게임 사용이 금지된 라이선스라 쓰지 않음).
 
 - 한글·라틴: 주아(Jua, 한글 2,367자·라틴). 주아에 없는 한글(나머지 8,805자)은 Noto Sans KR Bold
 - 한자(KS X 1001 4,888자 + 게임에 쓰인 한자)·전각 기호: Noto Sans KR Bold

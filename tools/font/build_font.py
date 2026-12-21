@@ -78,13 +78,13 @@ base['post'].extraNames = []
 base['post'].mapping = {}
 
 # 이름: OFL은 고친 글꼴에 원래 이름을 쓰지 말라고 권하므로 새 이름을 붙인다.
-family = 'Palja Defense'
+family = 'Palja Defense Round'   # 2026-12-21: 예전 합본(고운바탕)과 이름이 같으면 Unity가 예전 글꼴 캐시를 써서 글자가 뒤바뀜
 name = base['name']
 for rec in list(name.names):
     if rec.nameID in (1, 3, 4, 6, 16, 17):
         name.removeNames(nameID=rec.nameID)
 name.setName(family, 1, 3, 1, 0x409); name.setName('Regular', 2, 3, 1, 0x409)
-name.setName(family + ' Regular', 4, 3, 1, 0x409); name.setName('PaljaDefense-Regular', 6, 3, 1, 0x409)
+name.setName(family + ' Regular', 4, 3, 1, 0x409); name.setName('PaljaDefenseRound-Regular', 6, 3, 1, 0x409)
 name.setName(family + ';2026-12-21', 3, 3, 1, 0x409)
 name.setName('Copyright 2018 The Jua Project Authors. '
              'Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name \'Source\'. '

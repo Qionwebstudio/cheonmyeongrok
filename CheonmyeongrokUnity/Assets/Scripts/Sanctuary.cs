@@ -199,7 +199,7 @@ namespace Cheonmyeongrok
             if (font == null || Event.current.type != EventType.Layout || Mathf.Abs(scale - warmedScale) < .001f) return;
             warmedScale = scale;
             float board = scale * BoardScreenWidth / Mathf.Max(1, BoardWidth);
-            foreach (int size in new[] { 100, 96, 38, 36 })
+            foreach (int size in new[] { 114, 110, 46, 44, 42 })
                 font.RequestCharactersInTexture(WarmBoardGlyphs, Mathf.Max(1, Mathf.RoundToInt(size * board)), FontStyle.Normal);
             for (int size = 10; size <= 22; size++)
                 font.RequestCharactersInTexture(WarmDigits, Mathf.Max(1, Mathf.RoundToInt(size * scale)), FontStyle.Normal);
@@ -3175,16 +3175,16 @@ namespace Cheonmyeongrok
             Color ink = BoardInk(yang);
             float w = r.width, h = r.height;
             // 오른쪽 위 오행 글자
-            Label(new Rect(r.xMax - 18 - 46, r.y + 14, 46, 46), "木火土金水"[element].ToString(), 36, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(r.xMax - 16 - 52, r.y + 12, 52, 52), "木火土金水"[element].ToString(), 42, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
             if (stemRow)
             {
-                Label(new Rect(r.x, r.y + h * .10f, w, h * .58f), Stems[index].ToString(), 100, ink, TextAnchor.MiddleCenter);
-                Label(new Rect(r.x, r.y + h * .66f, w, h * .22f), StemNames[index].ToString(), 38, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(r.x, r.y + h * .06f, w, h * .62f), Stems[index].ToString(), 114, ink, TextAnchor.MiddleCenter);
+                Label(new Rect(r.x, r.y + h * .64f, w, h * .27f), StemNames[index].ToString(), 46, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
                 return;
             }
             float left = w * .54f;
-            Label(new Rect(r.x + 10, r.y + h * .10f, left, h * .56f), Branches[index].ToString(), 96, ink, TextAnchor.MiddleCenter);
-            Label(new Rect(r.x + 10, r.y + h * .66f, left, h * .22f), BranchNames[index].ToString(), 36, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(r.x + 10, r.y + h * .06f, left, h * .60f), Branches[index].ToString(), 110, ink, TextAnchor.MiddleCenter);
+            Label(new Rect(r.x + 10, r.y + h * .64f, left, h * .27f), BranchNames[index].ToString(), 44, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
             // 동물 그림: 오른쪽, 오행 글자 아래부터 칸 아래 끝 가까이까지. 정사각형 원본을 발끝 아래·가로 가운데에 맞춘다(왼쪽 보기 유지).
             var slot = new Rect(r.x + left + 4, r.y + h * .26f, w - left - 22, h * .64f);
             float size = Mathf.Min(slot.width, slot.height);
