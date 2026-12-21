@@ -1,7 +1,7 @@
-# 게임 글꼴 만들기: 고운바탕 Bold(한글 11,172자 전체) + Noto Serif KR Bold(한자 KS X 1001 4,888자·기호)
+# 게임 글꼴 만들기: 주아(Jua, 둥근 글꼴, 한글 2,367자) + Noto Sans KR Bold(나머지 한글·한자 KS X 1001 4,888자·기호)
 # + Noto Sans Symbols 2 / Noto Sans Symbols / Noto Sans Math(나머지 기호)를 한 TTF로 합친다. 모두 SIL OFL 1.1.
 # 사용: python build_font.py <원본 글꼴 폴더> <출력 파일>
-#   원본 폴더에 GowunBatang-Bold.ttf, NotoSerifKR-Bold.otf, NotoSansSymbols2-Regular.ttf,
+#   원본 폴더에 Jua-Regular.ttf, NotoSansKR-Bold.otf, NotoSansSymbols2-Regular.ttf,
 #   NotoSansSymbols[wght].ttf(→ NotoSansSymbols.ttf로 저장), NotoSansMath-Regular.ttf를 둔다(받는 곳은 README).
 # 필요: pip install fonttools
 import sys, os
@@ -12,16 +12,16 @@ from fontTools.pens.recordingPen import DecomposingRecordingPen
 from fontTools import subset
 
 src, out = sys.argv[1], sys.argv[2]
-base = TTFont(os.path.join(src, 'GowunBatang-Bold.ttf'))
+base = TTFont(os.path.join(src, 'Jua-Regular.ttf'))
 donors = [
-    (TTFont(os.path.join(src, 'NotoSerifKR-Bold.otf')), None),
+    (TTFont(os.path.join(src, 'NotoSansKR-Bold.otf')), None),
     (TTFont(os.path.join(src, 'NotoSansSymbols2-Regular.ttf')), None),
     (TTFont(os.path.join(src, 'NotoSansSymbols.ttf')), {'wght': 700}),
     (TTFont(os.path.join(src, 'NotoSansMath-Regular.ttf')), None),
 ]
 
-# 넣을 글자: 한자(KS X 1001, EUC-KR로 쓸 수 있는 한자) + 기호 구역들
-wanted = set()
+# 넣을 글자: 한글 11,172자 전체(주아에 없는 글자는 Noto Sans KR) + 한자(KS X 1001, EUC-KR로 쓸 수 있는 한자) + 기호 구역들
+wanted = set(range(0xAC00, 0xD7A4))
 for cp in range(0x4E00, 0xA000):
     try:
         chr(cp).encode('euc-kr'); wanted.add(cp)
@@ -85,11 +85,11 @@ for rec in list(name.names):
         name.removeNames(nameID=rec.nameID)
 name.setName(family, 1, 3, 1, 0x409); name.setName('Regular', 2, 3, 1, 0x409)
 name.setName(family + ' Regular', 4, 3, 1, 0x409); name.setName('PaljaDefense-Regular', 6, 3, 1, 0x409)
-name.setName(family + ';2026-12-17', 3, 3, 1, 0x409)
-name.setName('Copyright 2021 The Gowun Batang Project Authors (https://github.com/yangheeryu/Gowun-Batang). '
+name.setName(family + ';2026-12-21', 3, 3, 1, 0x409)
+name.setName('Copyright 2018 The Jua Project Authors. '
              'Copyright 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name \'Source\'. '
              'Copyright 2022 The Noto Project Authors (https://github.com/notofonts).', 0, 3, 1, 0x409)
-name.setName('Gowun Batang Bold + Noto Serif KR Bold + Noto Sans Symbols 2 / Symbols / Math 합본, 8자 디펜스용', 10, 3, 1, 0x409)
+name.setName('Jua + Noto Sans KR Bold + Noto Sans Symbols 2 / Symbols / Math 합본, 8자 디펜스용', 10, 3, 1, 0x409)
 base.save(out + '.tmp')
 
 # 힌팅을 빼서 용량을 줄인다(IMGUI는 힌팅 없이 그려도 된다).

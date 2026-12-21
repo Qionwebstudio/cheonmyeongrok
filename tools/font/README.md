@@ -1,9 +1,9 @@
 # 게임 글꼴
 
-`CheonmyeongrokUnity/Assets/Resources/Cheonmyeongrok.otf` = **Palja Defense** 합본 글꼴(속은 TrueType, 파일 이름과 .meta는 예전 그대로 유지)이다. 2026-12-17 Claude가 만들었다.
+`CheonmyeongrokUnity/Assets/Resources/Cheonmyeongrok.otf` = **Palja Defense** 합본 글꼴(속은 TrueType, 파일 이름과 .meta는 예전 그대로 유지)이다. 2026-12-17 Claude가 만들고, 2026-12-21 사용자 결정으로 둥근 글꼴(주아)로 바꿨다(쿠키런 폰트는 게임 사용이 금지된 라이선스라 쓰지 않음).
 
-- 한글·라틴: 고운바탕 Bold(Gowun Batang, 한글 11,172자 전체)
-- 한자(KS X 1001 4,888자 + 게임에 쓰인 한자)·전각 기호: Noto Serif KR Bold
+- 한글·라틴: 주아(Jua, 한글 2,367자·라틴). 주아에 없는 한글(나머지 8,805자)은 Noto Sans KR Bold
+- 한자(KS X 1001 4,888자 + 게임에 쓰인 한자)·전각 기호: Noto Sans KR Bold
 - 그 밖 기호(☠ ✦ ✔ ⚡ ⚠ / ⚔ / ↺ ↻): Noto Sans Symbols 2 / Noto Sans Symbols(굵기 700) / Noto Sans Math
 - 모두 SIL Open Font License 1.1이라 상업 출시에 쓸 수 있다. 원문은 `licenses/`. 출시할 때 앱의 크레딧·오픈소스 고지에 이 라이선스를 넣는다. 고친 글꼴이라 원래 이름 대신 새 이름(Palja Defense)을 붙였다.
 
@@ -16,8 +16,8 @@ python tools/font/build_font.py <원본 폴더> CheonmyeongrokUnity/Assets/Resou
 ```
 
 원본 폴더에 받을 파일:
-- https://github.com/google/fonts/raw/main/ofl/gowunbatang/GowunBatang-Bold.ttf
-- https://github.com/notofonts/noto-cjk/raw/main/Serif/SubsetOTF/KR/NotoSerifKR-Bold.otf
+- https://github.com/google/fonts/raw/main/ofl/jua/Jua-Regular.ttf
+- https://github.com/notofonts/noto-cjk/raw/main/Sans/SubsetOTF/KR/NotoSansKR-Bold.otf
 - https://github.com/google/fonts/raw/main/ofl/notosanssymbols2/NotoSansSymbols2-Regular.ttf
 - https://github.com/google/fonts/raw/main/ofl/notosanssymbols/NotoSansSymbols%5Bwght%5D.ttf → `NotoSansSymbols.ttf`로 저장
 - https://github.com/google/fonts/raw/main/ofl/notosansmath/NotoSansMath-Regular.ttf
