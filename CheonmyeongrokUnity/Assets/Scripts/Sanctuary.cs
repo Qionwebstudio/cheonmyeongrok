@@ -1042,6 +1042,7 @@ namespace Cheonmyeongrok
                 }
                 PickFoe(area);
                 DrawSkillFx(area);
+                DrawGoldDrops(area);
                 DrawFoeCard(area);
                 // 전투 중에도 마우스를 올린 아군의 능력치를 보여준다(체력은 현재값).
                 var mouse = Event.current.mousePosition;

@@ -217,6 +217,9 @@ namespace Cheonmyeongrok
         public bool blanked;
         // 이번에 새로 달성한 업적(화면이 '업적 달성' 알림을 띄우고 비운다, 저장하지 않음)
         [NonSerialized] public List<DefenseData.Achievement> freshAchievements = new List<DefenseData.Achievement>();
+        // 이번에 무리를 잡아 얻은 금전(화면이 적 자리에 "+n"을 띄우고 비운다, 저장하지 않음, 2026-12-21 사용자 요청)
+        public struct GoldDrop { public int lane, amount; public double x, dy; }
+        [NonSerialized] public List<GoldDrop> goldDrops;
         public int pets, birthAnimal = -1;
         // 오락가락 업적(2026-12-21): 한 판에 음양 전환한 횟수
         public int flips;
@@ -1561,7 +1564,12 @@ namespace Cheonmyeongrok
                         defeated++;
                         totalKills++;
                         // 소울은 없앴다(2026-12-21 사용자 결정). 무리 처치는 금전만, 복채 대운이면 2배.
-                        if (IsHorde(enemy.type)) gold += (enemy.gold > 0 ? enemy.gold : data.killGold) * (Has(Fortune.Fee) ? 2 : 1);
+                        if (IsHorde(enemy.type))
+                        {
+                            int coins = (enemy.gold > 0 ? enemy.gold : data.killGold) * (Has(Fortune.Fee) ? 2 : 1);
+                            gold += coins;
+                            (goldDrops ??= new List<GoldDrop>()).Add(new GoldDrop { lane = enemy.lane, x = enemy.x, dy = enemy.dy, amount = coins });
+                        }
                     }
                     enemies.RemoveAt(i);
                     continue;

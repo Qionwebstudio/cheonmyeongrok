@@ -1290,15 +1290,66 @@ namespace Cheonmyeongrok
         float digitWidth;
         static readonly string[] Digits = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9" };
 
+        // 처치 금전 "+n"(2026-12-21 사용자 요청): 무리를 잡은 자리 위에 엽전 아이콘 + 숫자가 톡 튀어 올라 약 0.9초 뒤 사라진다.
+        struct GoldPop { public Vector2 point; public int amount; public float at; }
+        readonly List<GoldPop> goldPops = new List<GoldPop>();
+        const float GoldPopLife = .9f;
+        float goldKickAt = -9;
+        int goldLast = -1;
+
+        void DrawGoldDrops(Rect area)
+        {
+            if (run.goldDrops != null && run.goldDrops.Count > 0)
+            {
+                foreach (var d in run.goldDrops)
+                {
+                    float x = (float)d.x * area.width, y = (float)(data.LaneCenter(d.lane) + d.dy) * area.height + Shift(d.lane);
+                    goldPops.Add(new GoldPop { point = new Vector2(x, y - 62 * CharacterScale), amount = d.amount, at = Time.unscaledTime });
+                }
+                run.goldDrops.Clear();
+            }
+            for (int i = goldPops.Count - 1; i >= 0; i--)
+            {
+                var p = goldPops[i];
+                float t = (Time.unscaledTime - p.at) / GoldPopLife;
+                if (t >= 1) { goldPops.RemoveAt(i); continue; }
+                // 처음 0.15초는 커지며 톡 튀고(1.35배 → 1), 그 뒤 천천히 떠오르며 마지막 35%에 흐려진다.
+                float pop = t < .17f ? Mathf.Lerp(.6f, 1.35f, t / .17f) : Mathf.Lerp(1.35f, 1f, Mathf.Clamp01((t - .17f) / .15f));
+                float rise = 34 * (1 - (1 - t) * (1 - t));
+                float alpha = t > .65f ? 1 - (t - .65f) / .35f : 1;
+                string label = "+" + p.amount;
+                int size = Mathf.RoundToInt(17 * pop);
+                var c = new Vector2(p.point.x, p.point.y - rise);
+                float w = 12 * pop + 3 + label.Length * size * .55f;
+                Fade = alpha;
+                GoldIcon(new Vector2(c.x - w / 2 + 6 * pop, c.y), 7 * pop);
+                Color shadow = new Color(.12f, .07f, .02f, .8f * alpha), gold = new Color(1f, .86f, .36f, alpha);
+                var tr = new Rect(c.x - w / 2 + 12 * pop + 3, c.y - 14, w, 28);
+                Label(new Rect(tr.x + 1.5f, tr.y + 1.5f, tr.width, tr.height), label, size, shadow);
+                Label(tr, label, size, gold);
+                Fade = 1;
+            }
+        }
+
         void HudGoldCell(Rect r)
         {
             int target = run.gold;
-            if (goldRun != run || target < goldShown) { goldRun = run; goldShown = target; }
+            if (goldRun != run || target < goldShown) { goldRun = run; goldShown = target; goldLast = target; }
+            if (target > goldLast) goldKickAt = Time.unscaledTime;
+            goldLast = target;
             if (Event.current.type == EventType.Repaint && goldShown < target)
             {
-                // 차이가 클수록 빠르게(약 0.5초 안에), 작아도 초당 40 이상
+                // 2026-12-21 사용자 요청: 더 빠르고 경쾌하게. 차이가 클수록 빠르게(약 0.25초 안에), 작아도 초당 150 이상
                 float dt = Mathf.Min(Time.unscaledDeltaTime, .05f);
-                goldShown = Mathf.MoveTowards(goldShown, target, Mathf.Max((target - goldShown) * 6 * dt, 40 * dt));
+                goldShown = Mathf.MoveTowards(goldShown, target, Mathf.Max((target - goldShown) * 14 * dt, 150 * dt));
+            }
+            // 오를 때 숫자 전체가 살짝 흔들린다(오르는 동안 + 멈춘 뒤 0.2초에 걸쳐 잦아듦).
+            float shake = goldShown < target ? 1 : Mathf.Clamp01(1 - (Time.unscaledTime - goldKickAt - .05f) / .2f);
+            if (shake > 0)
+            {
+                float now = Time.unscaledTime;
+                r.x += Mathf.Sin(now * 71) * 1.6f * shake;
+                r.y += Mathf.Cos(now * 53) * 1.4f * shake;
             }
             text.fontSize = 18;
             text.fontStyle = FontStyle.Normal;
