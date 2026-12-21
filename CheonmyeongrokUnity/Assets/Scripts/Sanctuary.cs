@@ -554,8 +554,8 @@ namespace Cheonmyeongrok
             SkullAndBones(skull.center, chosenBosses.Count > 0 || dock == Dock.Bounty ? Gold : Cream);
             // 고른 보스 번호들(중복 도전이면 여럿)
             if (chosenBosses.Count > 0) Label(new Rect(skull.x, skull.yMax - 18, skull.width - 5, 16), string.Join("·", chosenBosses), 12, Gold, TextAnchor.MiddleRight, FontStyle.Bold);
-            // 지금 도전할 수 없으면 칸을 열지 않고 아이콘 위에 이유를 1초 보여 준다.
-            if (dock == Dock.Bounty && !canBounty)
+            // 정비 단계면 도전할 보스가 아직 없어도 칸을 연다(2026-12-21 사용자 요청: 카드마다 "4R부터"처럼 보임). 전투 중에만 이유를 1초 알림으로.
+            if (dock == Dock.Bounty && !run.Editable)
             {
                 int next = int.MaxValue;
                 for (int boss = 1; boss <= run.bountyReady.Length; boss++) if (run.BountyUnlocked(boss, data)) next = Mathf.Min(next, run.BountyReady(boss, data));
@@ -722,7 +722,7 @@ namespace Cheonmyeongrok
                 Outline(cell, chosen ? Gold : ready ? new Color(.92f, .79f, .51f, .6f) : new Color(1, 1, 1, .12f), chosen ? 2 : 1, 7);
                 Label(new Rect(cell.x, cell.y + 3, cell.width, 18), $"보스 {boss}", 12, lit ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 // 업적이 모자라 잠긴 보스: "업적 달성 수/필요 수"
-                string state = chosen ? "도전" : ready ? "가능" : locked ? $"업적 {run.AchievedCount(data)}/{run.BountyUnlockNeed(boss, data)}" : $"{run.BountyReady(boss, data)}R";
+                string state = chosen ? "도전" : ready ? "가능" : locked ? $"업적 {run.AchievedCount(data)}/{run.BountyUnlockNeed(boss, data)}" : $"{run.BountyReady(boss, data)}R부터";
                 Label(new Rect(cell.x, cell.y + 20, cell.width, 15), state, 11, chosen ? Gold : ready ? new Color32(142, 224, 122, 255) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 Block(new Rect(cell.x + 6, cell.y + 38, cell.width - 12, 1), new Color(1, 1, 1, .12f));
                 // 보상: 금전 · 정수(없으면 –)
@@ -1019,6 +1019,7 @@ namespace Cheonmyeongrok
                 dragging = -1;
                 foreach (var ally in run.allies.OrderBy(a => a.y)) DrawAlly(ally, area);
                 // 아래쪽(앞)에 있는 적을 나중에 그려 앞에 보이게 한다.
+                foeUnder = null;
                 foreach (var enemy in run.enemies.OrderBy(e => data.LaneCenter(e.lane) + e.dy))
                 {
                     float x = (float)enemy.x * area.width;
@@ -1035,17 +1036,13 @@ namespace Cheonmyeongrok
                     float bar = size * (giant ? .45f : .6f), barHeight = giant ? 7 : 5;
                     var meter = new Rect(x - bar / 2, Mathf.Max(4, head - barHeight - 3), bar, barHeight);
                     Meter(meter, (float)(enemy.hp / enemy.maxHp), EnemyHealth);
-                    // 적 오행(2026-12-21 사용자 요청: 오행 맵의 적이 무슨 오행인지 뚜렷이): 체력 막대 왼쪽에 오행 색 동그라미 + 한자
-                    if (enemy.element >= 0 && enemy.element < 5)
-                    {
-                        float badge = giant ? 26 : 18;
-                        var c = new Rect(meter.x - badge - 2, meter.center.y - badge / 2, badge, badge);
-                        Fill(c, Tones[enemy.element], badge / 2);
-                        Outline(c, new Color(0, 0, 0, .6f), 1.5f, badge / 2);
-                        Label(c, "木火土金水".Substring(enemy.element, 1), giant ? 16 : 12, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-                    }
+                    // 누르면 정보창(2026-12-21 사용자 요청: 오행은 체력 막대 옆이 아니라 정보창으로). 나중에 그린(앞의) 적이 먼저.
+                    if (box.Contains(Event.current.mousePosition)) foeUnder = enemy;
+                    if (enemy == pickedFoe) { pickedPoint = new Vector2(x, y); pickedSize = size; }
                 }
+                PickFoe(area);
                 DrawSkillFx(area);
+                DrawFoeCard(area);
                 // 전투 중에도 마우스를 올린 아군의 능력치를 보여준다(체력은 현재값).
                 var mouse = Event.current.mousePosition;
                 var aimed = run.allies.OrderByDescending(a => a.y).FirstOrDefault(a =>
@@ -3142,10 +3139,7 @@ namespace Cheonmyeongrok
         }
         // 명식 칸: 그림·글자색은 Codex가 만든 칸 그대로. 칸이 위아래로 길어져(원래 281×151 → 거의 정사각형) 빈 곳이 많아,
         //   2026-12-21 사용자 요청으로 글자를 조금씩 키우고 칸 크기에 맞춰 다시 배치한다(위치표 비율로 늘리지 않음).
-        //   천간 칸: 한자 가운데 크게 · 그 아래 이름 · 오른쪽 위 오행. 지지 칸: 왼쪽 한자 · 그 아래 동물 이름 · 오른쪽 동물 그림 · 오른쪽 위 오행.
-        // 명식 칸 안쪽 색(목·화·토(은)·금·수). 양은 밝게, 음은 깊게.
-        static readonly Color[] TileYang = { new Color32(148,196,140,255), new Color32(232,146,120,255), new Color32(196,200,206,255), new Color32(232,192,102,255), new Color32(132,176,222,255) };
-        static readonly Color[] TileYin = { new Color32(40,92,62,255), new Color32(124,44,44,255), new Color32(74,82,96,255), new Color32(120,86,30,255), new Color32(34,62,112,255) };
+        //   천간 칸: 한자 가운데 크게 · 그 아래 이름 · 오른쪽 위 오행. 지지 칸: 왼쪽 한자 · 그 아래 지지 이름(자·축…, 동물은 그림으로) · 오른쪽 동물 그림 · 오른쪽 위 오행.
         void TileFace(Rect r, int row, int card, int column)
         {
             bool stemRow = row == 0;
@@ -3153,11 +3147,6 @@ namespace Cheonmyeongrok
             int element = stemRow ? StemElement(card) : BranchElements[index];
             bool yang = index % 2 == 0;
             BoardArt(r, "tile-" + BoardElements[element] + (yang ? "-yang.png" : "-yin.png"));
-            // 칸 안쪽 색만 바꾼다(2026-12-21 사용자 요청): 교체 전 명식판 오행색(TileTones)에서 가져와 두루마리 색과 어울리게 다듬고,
-            //   양 = 밝은 색(짙은 글자), 음 = 깊은 색(밝은 글자)으로 음양이 한눈에 갈리게 한다. 테두리·글자·배치는 그대로.
-            //   안쪽 자리는 칸 그림(281×151)의 테두리 안(왼 11 · 위 10 · 폭 259 · 높이 128)을 칸 크기 비율로 옮긴 것.
-            float sx = r.width / 281f, sy = r.height / 151f;
-            Fill(new Rect(r.x + 11 * sx, r.y + 10 * sy, 259 * sx, 128 * sy), (yang ? TileYang : TileYin)[element], 20 * sx);
             Color ink = BoardInk(yang);
             float w = r.width, h = r.height;
             // 오른쪽 위 오행 글자
@@ -3170,7 +3159,7 @@ namespace Cheonmyeongrok
             }
             float left = w * .54f;
             Label(new Rect(r.x + 10, r.y + h * .10f, left, h * .56f), Branches[index].ToString(), 96, ink, TextAnchor.MiddleCenter);
-            Label(new Rect(r.x + 10, r.y + h * .66f, left, h * .22f), AnimalNames[index], 36, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(r.x + 10, r.y + h * .66f, left, h * .22f), BranchNames[index].ToString(), 36, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
             // 동물 그림: 오른쪽, 오행 글자 아래부터 칸 아래 끝 가까이까지. 정사각형 원본을 발끝 아래·가로 가운데에 맞춘다(왼쪽 보기 유지).
             var slot = new Rect(r.x + left + 4, r.y + h * .26f, w - left - 22, h * .64f);
             float size = Mathf.Min(slot.width, slot.height);

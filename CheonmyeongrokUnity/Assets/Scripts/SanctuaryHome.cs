@@ -1429,6 +1429,60 @@ namespace Cheonmyeongrok
             Label(new Rect(text.x + pad, line + 17, text.width - pad * 2, 17), $"−{percent}%", 13, ScrollGood, TextAnchor.MiddleRight, FontStyle.Bold);
         }
 
+        // ── 적 정보창(2026-12-21 사용자 요청): 전투 중 적을 누르면 그 옆에 뜬다. 이름 · 체력 · 공격 · 오행(약점 오행). 빈 곳을 누르거나 적이 쓰러지면 닫힌다. ──
+        Enemy foeUnder, pickedFoe;
+        Vector2 pickedPoint;
+        float pickedSize;
+
+        void PickFoe(Rect area)
+        {
+            var e = Event.current;
+            if (e.type == EventType.MouseDown && e.button == 0 && GUI.enabled) pickedFoe = foeUnder;
+            if (pickedFoe != null && (pickedFoe.hp <= 0 || !run.enemies.Contains(pickedFoe))) pickedFoe = null;
+        }
+
+        void DrawFoeCard(Rect area)
+        {
+            if (pickedFoe == null) return;
+            var f = pickedFoe;
+            const float h = 128;
+            var r = CardRect(pickedPoint, pickedSize, h, area);
+            bool boss = f.type == "warden" || f.type == "bounty";
+            Color tone = f.element >= 0 && f.element < 5 ? Tones[f.element] : new Color(.6f, .6f, .62f);
+            Fill(r, new Color(.06f, .07f, .10f, .95f), 10);
+            Outline(r, new Color(tone.r, tone.g, tone.b, .9f), 2, 10);
+            float x = r.x + 12, w = r.width - 24;
+            // 초상화 · 이름 · 종류
+            var face = new Rect(x, r.y + 8, 44, 44);
+            Fill(face, new Color(1, 1, 1, .06f), 7);
+            string art = "enemies/" + (string.IsNullOrEmpty(f.art) ? f.type : f.art);
+            DrawArt(Grow(face, -2), art, Color.white);
+            string name = f.type == "bounty" ? $"현상금 보스 {f.boss}" : f.type == "warden" ? "정규 보스" : $"{Name(run.HordeAnimal())} 무리";
+            Label(new Rect(face.xMax + 8, r.y + 8, w - 52, 22), name, FitSize(name, 15, w - 52, FontStyle.Bold), boss ? Warn : Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(face.xMax + 8, r.y + 30, w - 52, 18), boss ? "보스" : "적", 11, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            // 체력 막대
+            var bar = new Rect(x, r.y + 58, w, 15);
+            float ratio = (float)(f.hp / System.Math.Max(1, f.maxHp));
+            Fill(bar, new Color(0, 0, 0, .45f), 4);
+            if (ratio > 0) Fill(new Rect(bar.x + 1, bar.y + 1, (bar.width - 2) * ratio, bar.height - 2), EnemyHealth, 3);
+            string hp = $"♥ {Mathf.CeilToInt((float)f.hp)}/{f.maxHp:0}";
+            Label(bar, hp, FitSize(hp, 11, bar.width - 8, FontStyle.Bold), Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            // 공격 · 오행(약점)
+            StatCell(new Rect(x, r.y + 80, w * .34f - 3, 38), "⚔", $"{f.attack}", "공격", new Color32(240, 128, 112, 255));
+            var cell = new Rect(x + w * .34f, r.y + 80, w * .66f, 38);
+            Fill(cell, new Color(1, 1, 1, .05f), 6);
+            if (f.element >= 0 && f.element < 5)
+            {
+                int weak = (f.element + 3) % 5;   // 이 오행을 극하는 오행
+                var chip = new Rect(cell.x + 6, cell.y + 6, 26, 26);
+                Fill(chip, tone, 13);
+                Label(chip, "木火土金水".Substring(f.element, 1), 14, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(chip.xMax + 5, cell.y + 2, cell.width - 40, 17), $"{"목화토금수"[f.element]} 속성", 12, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Label(new Rect(chip.xMax + 5, cell.y + 19, cell.width - 40, 16), $"약점 <color=#{ColorUtility.ToHtmlStringRGB(Color.Lerp(Tones[weak], Color.white, .35f))}>{"木火土金水"[weak]}</color>", 11, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            }
+            else Label(cell, "속성 없음", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+        }
+
         // ── 조합 시너지 현황(롤토체스식, 2026-12-15 사용자 요청): 오행·삼합·방합 중 한 종이라도 모이면(효과가 켜지지 않았어도)
         //    오른쪽 위 통계 버튼 바로 아래에 '조합 시너지' 제목을 단 한 창으로 묶어 보인다. 효과가 켜진 줄은 밝게, 아직이면 어둡게. 켜진 줄부터, 많이 모은 순.
         //    줄 = 문양(오행 한자 / 신수 그림) | 위: 이름 · 효과(켜진 단계 금색) / 아래: 단계 묶음 막대 · 모은 수/전체. 창을 누르면 조합 시너지 표를 연다. ──
