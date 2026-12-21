@@ -1059,8 +1059,14 @@ namespace Cheonmyeongrok
         bool showCombos;
 
         Rect CombosButton(Rect area) => new Rect(area.x + 10, area.y + 8, 44, 40);
-        // 영수 탭은 陽·陰 작은 탭 한 줄이 더 있어 조금 길다.
-        Rect CombosPanel(Rect area) => new Rect(area.x + 10, area.y + 56, 372, comboTab == SpiritTab ? 504 : 430);
+        // 줄 수만큼 길어지되, 아래 끝은 왼쪽 아래 임무·업그레이드 아이콘 위까지(넘치면 줄 목록을 끌어 넘긴다).
+        Rect CombosPanel(Rect area)
+        {
+            float want = ComboHead + ComboTabRecipes(comboTab).Count() * (RecipeHeight + ComboRowGap) + 4 + ComboFoot;
+            float max = DockButton(Dock.Upgrade).y - 8 - (area.y + 56);
+            return new Rect(area.x + 10, area.y + 56, 372, Mathf.Min(want, max));
+        }
+        const float ComboHead = 6 + 32 + 38 + 22, ComboFoot = 56, ComboRowGap = 4;
         // 도감: 조합표 버튼 바로 오른쪽, 같은 크기의 아이콘(펼친 책)
         Rect CodexButton(Rect area) => new Rect(area.x + 10 + 44 + 8, area.y + 8, 44, 40);
 
@@ -1111,81 +1117,107 @@ namespace Cheonmyeongrok
             Fill(panel, new Color(.05f, .07f, .10f, .95f), 10);
             Outline(panel, new Color(.92f, .79f, .51f, .45f), 1.5f, 10);
             float x = panel.x + 14, w = panel.width - 28, y = panel.y + 6;
-            Label(new Rect(x, y, w, 26), "조합표", 15, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(x, y, w, 26), "필드 · 밝은 칸 = 보유", 11, Muted, TextAnchor.MiddleRight);
-            y += 30;
+            Label(new Rect(x, y, w, 28), "조합표", 17, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(x, y, w, 28), "필드 · 밝은 칸 = 보유", 12, Muted, TextAnchor.MiddleRight);
+            y += 32;
 
-            // 탭: 삼합(사신) · 방합(계절 동물) · 영수
-            float tw = (w - 8) / ComboTabs.Length;
+            // 탭: 삼합 · 방합(신수 8종) · 영수(12종)
+            float tw = (w - 4) / ComboTabs.Length;
             for (int k = 0; k < ComboTabs.Length; k++)
             {
-                var tab = new Rect(x + k * (tw + 4), y, tw, 30);
+                var tab = new Rect(x + k * (tw + 4), y, tw, 32);
                 bool on = comboTab == k, overTab = Hover(tab);
                 bool anyReady = ComboTabRecipes(k).Any(rc => run.CanMake(rc, null, data));
                 Fill(tab, on ? new Color32(70, 56, 30, 255) : overTab ? new Color32(40, 46, 56, 255) : new Color32(22, 26, 34, 255), 7);
                 Outline(tab, on ? Gold : new Color(.92f, .79f, .51f, .3f), on ? 2 : 1, 7);
-                Label(tab, ComboTabs[k], 13, on ? Gold : Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(tab, ComboTabs[k], 15, on ? Gold : Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
                 // 그 탭에 지금 조합할 수 있는 것이 있으면 금색 점
-                if (anyReady) Fill(new Rect(tab.xMax - 11, tab.y + 4, 7, 7), new Color(Gold.r, Gold.g, Gold.b, .6f + .4f * Mathf.Sin(Time.unscaledTime * 5)), 4);
-                if (Hit(tab)) comboTab = k;
+                if (anyReady) Fill(new Rect(tab.xMax - 12, tab.y + 4, 8, 8), new Color(Gold.r, Gold.g, Gold.b, .6f + .4f * Mathf.Sin(Time.unscaledTime * 5)), 4);
+                if (Hit(tab) && comboTab != k) { comboTab = k; comboScroll = 0; }
             }
-            y += 36;
-
-            // 영수 탭: 陽(양진 동물) · 陰(음진 동물) 6종씩 나눠 보인다(12줄은 한 창에 다 들어가지 않음).
-            bool compact = comboTab == SpiritTab;
-            if (compact)
-            {
-                float sw = (w - 4) / 2;
-                for (int k = 0; k < 2; k++)
-                {
-                    var sub = new Rect(x + k * (sw + 4), y, sw, 30);
-                    bool on = spiritPage == k, overSub = Hover(sub);
-                    bool anyReady = ComboTabRecipes(SpiritTab, k).Any(rc => run.CanMake(rc, null, data));
-                    Fill(sub, on ? new Color32(56, 46, 28, 255) : overSub ? new Color32(36, 42, 52, 255) : new Color32(18, 22, 30, 255), 6);
-                    Outline(sub, on ? Gold : new Color(.92f, .79f, .51f, .25f), on ? 1.5f : 1, 6);
-                    Label(sub, k == 0 ? "陽 · 양진" : "陰 · 음진", 12, on ? Gold : Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
-                    if (anyReady) Fill(new Rect(sub.xMax - 10, sub.y + 4, 6, 6), new Color(Gold.r, Gold.g, Gold.b, .6f + .4f * Mathf.Sin(Time.unscaledTime * 5)), 3);
-                    if (Hit(sub)) spiritPage = k;
-                }
-                y += 34;
-            }
+            y += 38;
 
             // 열 제목: 결과 | 베이스 | 재료
-            float cell = SlotOf(compact), slot = cell + SymbolOf(compact), pad = PadOf(compact);
-            Label(new Rect(x + pad, y, cell, 18), "결과", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(x + pad + slot - 4, y, cell + 8, 18), "베이스", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            if (compact) Label(new Rect(x + pad + slot + cell + SpiritGap, y, cell * 3 + SpiritGap * 2, 18), "성체 · 새끼 · 정수", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            else Label(new Rect(x + pad + slot * 2, y, slot * 2 + cell, 18), "재료", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            y += 20;
+            bool spiritTab = comboTab == SpiritTab;
+            float cell = SlotSize, slot = cell + SlotSymbol, pad = RecipePad;
+            Label(new Rect(x + pad - 4, y, cell + 8, 20), "결과", 13, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(x + pad + slot - 6, y, cell + 12, 20), "베이스", 13, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (spiritTab) Label(new Rect(x + pad + slot * 2, y, cell * 3 + SpiritGap * 2, 20), "성체 · 새끼 · 정수", 13, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            else Label(new Rect(x + pad + slot * 2, y, slot + cell, 20), "재료", 13, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            y += 22;
 
-            foreach (var recipe in ComboTabRecipes(comboTab, spiritPage))
+            // 줄 목록: 창보다 길면 휠이나 위아래로 끌어 넘긴다. 줄을 누르면 조합되므로 8px 넘게 끌었을 때만 넘김으로 본다.
+            float footTop = panel.yMax - ComboFoot;
+            var list = new Rect(panel.x + 2, y - 8, panel.width - 4, footTop - (y - 8));
+            var recipes = ComboTabRecipes(comboTab);
+            float content = 8 + recipes.Count() * (RecipeHeight + ComboRowGap), maxScroll = Mathf.Max(0, content - list.height);
+            var e = Event.current;
+            if (maxScroll > 0)
             {
-                var row = new Rect(x, y, RecipeWidth(recipe, compact), RecipeHeightOf(compact));
-                if (RecipeRow(row, recipe, null, true, compact))
+                if (e.type == EventType.ScrollWheel && list.Contains(e.mousePosition)) { comboScroll += e.delta.y * 24; e.Use(); }
+                else if (e.type == EventType.MouseDown && e.button == 0 && list.Contains(e.mousePosition))
+                { comboPressed = true; comboDragged = false; comboDragY = e.mousePosition.y; comboDragFrom = comboScroll; }
+            }
+            if (comboPressed)
+            {
+                if (e.type == EventType.MouseDrag)
+                {
+                    float d = e.mousePosition.y - comboDragY;
+                    if (Mathf.Abs(d) > 8) comboDragged = true;
+                    if (comboDragged) comboScroll = comboDragFrom - d;
+                }
+                else if (e.type == EventType.MouseUp)
+                {
+                    comboPressed = false;
+                    // 끌어서 넘겼으면 손을 뗄 때 아래 줄이 조합되지 않게 한다.
+                    if (comboDragged) { GUIUtility.hotControl = 0; e.Use(); }
+                }
+            }
+            comboScroll = Mathf.Clamp(comboScroll, 0, maxScroll);
+
+            GUI.BeginClip(list);
+            clipDepth++;
+            float ry = 8 - comboScroll, rx = x - list.x;
+            foreach (var recipe in recipes)
+            {
+                var row = new Rect(rx, ry, RecipeWidth(recipe), RecipeHeight);
+                if (ry < list.height && ry + RecipeHeight > -8 && RecipeRow(row, recipe, null, true))
                 {
                     Save();
                     selected = -1;
                     Notify(recipe.spirit ? $"{Name(recipe.result)} 영수 조합" : $"{Name(recipe.result)} 조합", false);
                 }
-                y += row.height + (compact ? 4 : 6);
+                ry += RecipeHeight + ComboRowGap;
+            }
+            clipDepth--;
+            GUI.EndClip();
+            if (maxScroll > 0)
+            {
+                float thumb = Mathf.Max(24, list.height * list.height / content);
+                float top = list.y + (list.height - thumb) * (comboScroll / maxScroll);
+                Fill(new Rect(list.xMax - 5, list.y, 3, list.height), new Color(1, 1, 1, .06f), 1.5f);
+                Fill(new Rect(list.xMax - 5, top, 3, thumb), new Color(.92f, .79f, .51f, .6f), 1.5f);
             }
 
             // 아래: 소환 규칙·오행 시너지 한 줄씩
-            y = panel.yMax - 50;
+            y = footTop + 2;
             Block(new Rect(x, y, w, 1), new Color(1, 1, 1, .12f));
-            Label(new Rect(x, y + 4, w, 20), "소환 · 같은 동물 공명 1 새끼 · 2 성체 · 3 왕 · 4 영수", 11, Paper);
-            Label(new Rect(x, y + 24, w, 20), "시너지 · 오행 왕부터 · 삼합 공격 · 방합 체력 영수부터", 11, Paper);
+            string summon = "소환 · 같은 동물 공명 1 새끼 · 2 성체 · 3 왕 · 4 영수", synergy = "시너지 · 오행 왕부터 · 삼합 공격 · 방합 체력 영수부터";
+            Label(new Rect(x, y + 5, w, 22), summon, FitSize(summon, 13, w, FontStyle.Normal), Paper);
+            Label(new Rect(x, y + 28, w, 22), synergy, FitSize(synergy, 13, w, FontStyle.Normal), Paper);
         }
 
-        // 2026-12-21 사용자 요청: 영수 조합 탭을 더함
-        static readonly string[] ComboTabs = { "삼합 · 사신", "방합 · 계절", "영수" };
-        const int SpiritTab = 2;
-        int comboTab, spiritPage;
+        // 2026-12-21 사용자 요청: 삼합·방합은 한 탭(신수 8종), 영수는 음양 구분 없이 子丑寅卯辰巳午未申酉戌亥 순서로 한 탭
+        static readonly string[] ComboTabs = { "삼합 · 방합", "영수" };
+        const int SpiritTab = 1;
+        int comboTab;
+        float comboScroll, comboDragY, comboDragFrom;
+        bool comboPressed, comboDragged;
 
-        // 탭별 조합식: 0 삼합 4종, 1 방합 4종, 2 영수 12종(page 0 양 동물 · 1 음 동물 6종씩)
-        static IEnumerable<Recipe> ComboTabRecipes(int tab, int page = 0) =>
-            tab == SpiritTab ? Recipes.Where(rc => rc.spirit && rc.result % 2 == page)
-            : Recipes.Where(rc => !rc.spirit && (tab == 0 ? rc.result >= 12 && rc.result < 16 : rc.result >= 16 && rc.result < 20));
+        // 탭별 조합식: 0 신수 8종(삼합 4 · 방합 4), 1 영수 12종(Recipes에 쥐부터 돼지 순서로 들어 있음)
+        static IEnumerable<Recipe> ComboTabRecipes(int tab) =>
+            tab == SpiritTab ? Recipes.Where(rc => rc.spirit)
+            : Recipes.Where(rc => !rc.spirit && rc.result >= 12 && rc.result < 20);
 
         // ── 소환 오행 룰렛: 전장 오른쪽 아래. 위쪽부터 시계 방향으로 목화토금수 칸을 두고,
         //    칸의 넓이가 지금까지 소환한 비율과 같다. 비율이 바뀌면 구분선이 부드럽게 움직여 넓이가 늘고 준다.
@@ -2046,26 +2078,22 @@ namespace Cheonmyeongrok
         //    모은 칸은 밝게, 아직 없는 칸은 어둡게 그린다(칸 아래 글자는 필요한 등급).
         //    모두 모이면 줄 바깥 금테가 숨 쉬고 빛 띠가 훑고 지나가며, 결과 칸이 커졌다 작아지고 '合' 딱지가 통통 튄다.
         //    그때 줄 어디를 눌러도 조합된다. 정보창 아래(베이스 = 누른 동물)와 왼쪽 위 조합표(베이스 = 가장 높은 등급)가 함께 쓴다. ──
-        const float SlotSize = 44, SlotSymbol = 18, RecipePad = 6;
+        // 2026-12-21 사용자 요청: 글씨가 작아 칸(44 → 48)과 글자를 키움
+        const float SlotSize = 48, SlotSymbol = 18, RecipePad = 6;
         const float RecipeHeight = SlotSize + RecipePad * 2;
-        // 조합표의 영수 탭은 줄이 길어(재료 4칸 + 정수) 칸을 작게 그린다(compact).
-        static float SlotOf(bool compact) => compact ? 40 : SlotSize;
-        static float SymbolOf(bool compact) => compact ? 12 : SlotSymbol;
-        static float PadOf(bool compact) => compact ? 5 : RecipePad;
-        static float RecipeHeightOf(bool compact) => SlotOf(compact) + PadOf(compact) * 2;
-        static float RecipeWidth(Recipe recipe, bool compact = false)
+        static float RecipeWidth(Recipe recipe)
         {
-            int slots = recipe.species.Length + 1 + (recipe.essence || recipe.spirit ? 1 : 0);
             if (recipe.spirit)
             {
-                // 같은 동물 짝은 한 칸(×2)으로 그린다.
+                // 같은 동물 짝은 한 칸(×2)으로 그린다. '+'는 왕 뒤에만, 나머지 칸 사이는 틈만.
                 int groups = 0;
                 for (int k = 0; k < recipe.species.Length; k++) if (!SameAsBefore(recipe, k)) groups++;
-                return PadOf(compact) * 2 + (groups + 2) * SlotOf(compact) + SymbolOf(compact) + SpiritGap * groups;
+                return RecipePad * 2 + (groups + 2) * SlotSize + SlotSymbol * 2 + SpiritGap * (groups - 1);
             }
-            return PadOf(compact) * 2 + slots * SlotOf(compact) + (slots - 1) * SymbolOf(compact);
+            int slots = recipe.species.Length + 1 + (recipe.essence ? 1 : 0);
+            return RecipePad * 2 + slots * SlotSize + (slots - 1) * SlotSymbol;
         }
-        // 영수 조합식은 '+' 없이(2026-12-21 사용자 요청) 칸 사이 틈만 둔다. 같은 동물 짝은 업적 창처럼 한 칸에 ×2와 모은 수(1/2)로.
+        // 영수 조합식(2026-12-21 사용자 요청): [영수] = [왕] + [성체×2] [새끼×2] [정수]. 같은 동물 짝은 업적 창처럼 한 칸에 ×2와 모은 수(1/2)로.
         const float SpiritGap = 8;
         static bool SameAsBefore(Recipe recipe, int k) => k > 0 && recipe.species[k] == recipe.species[k - 1] && recipe.tiers[k] == recipe.tiers[k - 1];
         // 정보창 아래 조합식 줄 자리(전장 좌표, 줄이 둘이면 둘을 합친 칸). 이 위를 누르면 아래 동물을 집지 않는다(OverStats).
@@ -2076,9 +2104,9 @@ namespace Cheonmyeongrok
         static Rect Grow(Rect r, float d) => new Rect(r.x - d, r.y - d, r.width + d * 2, r.height + d * 2);
 
         // 조합하면 true. baseBeast가 null이면 그 종의 가장 높은 등급을 베이스로 본다.
-        bool RecipeRow(Rect r, Recipe recipe, Beast baseBeast, bool background, bool compact = false)
+        bool RecipeRow(Rect r, Recipe recipe, Beast baseBeast, bool background)
         {
-            float slotSize = SlotOf(compact), symbol = SymbolOf(compact);
+            float slotSize = SlotSize, symbol = SlotSymbol;
             var got = run.Gather(recipe, baseBeast, data);
             int cost = EssenceOf(recipe, data);
             bool essenceOk = run.essence >= cost;
@@ -2095,7 +2123,7 @@ namespace Cheonmyeongrok
             }
             else if (background) Outline(r, new Color(.92f, .79f, .51f, .4f), 1.5f, 8);
 
-            float x = r.x + PadOf(compact), y = r.y + (r.height - slotSize) / 2, cy = y + slotSize / 2;
+            float x = r.x + RecipePad, y = r.y + (r.height - slotSize) / 2, cy = y + slotSize / 2;
             // 결과: 준비되면 밝게(커졌다 작아짐), 아니면 반쯤 어둡게. 영수 조합은 그 동물의 영수 그림.
             var result = new Rect(x, y, slotSize, slotSize);
             string resultArt = recipe.spirit ? ArtPath(recipe.result, SpiritTier) : ArtPath(recipe.result, DivineTier);
@@ -2105,10 +2133,10 @@ namespace Cheonmyeongrok
             {
                 // '合' 딱지가 결과 칸 오른쪽 위에서 통통 튄다.
                 float hop = Mathf.Abs(Mathf.Sin(t * 6)) * 4;
-                var badge = new Rect(result.xMax - 12, result.y - 8 - hop, 18, 18);
-                Fill(badge, Gold, 9);
-                Outline(badge, Ink, 1.5f, 9);
-                Label(badge, "合", 11, Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+                var badge = new Rect(result.xMax - 13, result.y - 9 - hop, 20, 20);
+                Fill(badge, Gold, 10);
+                Outline(badge, Ink, 1.5f, 10);
+                Label(badge, "合", 13, Ink, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
             x += slotSize;
             RecipeSymbol(x, cy, "=", symbol);
@@ -2116,7 +2144,8 @@ namespace Cheonmyeongrok
             for (int k = 0; k < recipe.species.Length; k++)
             {
                 if (recipe.spirit && SameAsBefore(recipe, k)) continue;
-                if (k > 0 && recipe.spirit) x += SpiritGap;
+                // 영수 조합은 왕 뒤에만 '+', 그다음 칸 사이는 틈만
+                if (recipe.spirit && k > 1) x += SpiritGap;
                 else if (k > 0) { RecipeSymbol(x, cy, "+", symbol); x += symbol; }
                 // 같은 동물·같은 등급이 이어지면 한 칸으로 묶어 센다(영수 조합의 성체 짝·새끼 짝).
                 int need = 1, owned = got[k] != null ? 1 : 0;
@@ -2133,12 +2162,12 @@ namespace Cheonmyeongrok
                 if (need > 1)
                 {
                     // 모은 수(업적 창처럼): 다 모으면 금색, 모으는 중이면 흰색, 아직이면 흐리게
-                    var count = new Rect(cell.xMax - 22, cell.y + 1, 21, 13);
-                    Fill(count, new Color(0, 0, 0, .6f), 4);
-                    Label(count, $"{owned}/{need}", 9, owned >= need ? Gold : owned > 0 ? Color.white : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    var count = new Rect(cell.xMax - 27, cell.y + 1, 26, 16);
+                    Fill(count, new Color(0, 0, 0, .65f), 4);
+                    Label(count, $"{owned}/{need}", 11, owned >= need ? Gold : owned > 0 ? Color.white : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
                 // 베이스(신수의 대장, 영수가 될 왕)는 ★
-                if (k == 0) Label(new Rect(x - 4, y - 6, 16, 16), "★", 12, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+                if (k == 0) Label(new Rect(x - 5, y - 7, 18, 18), "★", 14, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
                 x += slotSize;
             }
             if (cost > 0)
@@ -2148,8 +2177,8 @@ namespace Cheonmyeongrok
                 var gem = new Rect(x, y, slotSize, slotSize);
                 Fill(gem, essenceOk ? new Color(1, 1, 1, .10f) : new Color(0, 0, 0, .45f), 7);
                 Outline(gem, essenceOk ? Gold : new Color(1, 1, 1, .12f), essenceOk ? 1.5f : 1, 7);
-                Label(new Rect(gem.x, gem.y - 2, gem.width, gem.height - 10), "◆", compact ? 18 : 22, essenceOk ? Gold : new Color(.35f, .33f, .3f), TextAnchor.MiddleCenter);
-                Label(new Rect(gem.x, gem.yMax - 14, gem.width, 13), $"정수 {cost}", 9, essenceOk ? Paper : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(gem.x, gem.y - 2, gem.width, gem.height - 10), "◆", 24, essenceOk ? Gold : new Color(.35f, .33f, .3f), TextAnchor.MiddleCenter);
+                Label(new Rect(gem.x, gem.yMax - 16, gem.width, 15), $"정수 {cost}", 11, essenceOk ? Paper : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
             return ready && Hit(r) && run.Make(recipe, baseBeast != null ? baseBeast.id : -1, data);
         }
@@ -2161,18 +2190,18 @@ namespace Cheonmyeongrok
             Fill(r, lit ? new Color(1, 1, 1, .10f) : new Color(0, 0, 0, .45f), 7);
             Outline(r, lit ? tone : new Color(tone.r, tone.g, tone.b, .25f), lit ? 1.5f : 1, 7);
             float v = Mathf.Lerp(.22f, 1, bright);
-            DrawArt(new Rect(r.x + 3, r.y + 2, r.width - 6, r.height - 12), path, new Color(v, v, v * 1.05f, Mathf.Lerp(.85f, 1, bright)));
-            Fill(new Rect(r.x + 2, r.yMax - 13, r.width - 4, 11), new Color(0, 0, 0, .55f), 3);
-            Label(new Rect(r.x, r.yMax - 14, r.width, 13), caption, 9, lit ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            DrawArt(new Rect(r.x + 3, r.y + 2, r.width - 6, r.height - 15), path, new Color(v, v, v * 1.05f, Mathf.Lerp(.85f, 1, bright)));
+            Fill(new Rect(r.x + 2, r.yMax - 15, r.width - 4, 13), new Color(0, 0, 0, .55f), 3);
+            Label(new Rect(r.x, r.yMax - 16, r.width, 15), caption, FitSize(caption, 11, r.width - 2, FontStyle.Bold), lit ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
         // '=' '+' 동그라미
         void RecipeSymbol(float x, float cy, string glyph, float width = SlotSymbol)
         {
-            var c = new Rect(x + width / 2 - 8, cy - 8, 16, 16);
-            Fill(c, new Color32(30, 26, 20, 255), 8);
-            Outline(c, new Color(Gold.r, Gold.g, Gold.b, .7f), 1, 8);
-            Label(c, glyph, 12, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            var c = new Rect(x + width / 2 - 9, cy - 9, 18, 18);
+            Fill(c, new Color32(30, 26, 20, 255), 9);
+            Outline(c, new Color(Gold.r, Gold.g, Gold.b, .7f), 1, 9);
+            Label(c, glyph, 14, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
         // 진화까지의 레벨 칸 막대(칸 하나 = 레벨 하나): 파랑은 지금, 초록은 합치면 늘어나는 부분(반복해서 차오른다).
@@ -2957,6 +2986,13 @@ namespace Cheonmyeongrok
             if (run.CanFight(data) && run.Start(data))
             {
                 selected = -1; dragging = -1; notice = ""; paused = false; elapsed = 0; Save();
+            }
+            else if (run.Editable && run.Unsummoned)
+            {
+                // 돌리고 소환하지 않음(2026-12-21 사용자 요청): 마리 수 초과처럼 화면이 흔들리고 짧은 알림
+                Notify("⚠ 돌린 명식 · 소환 먼저", true);
+                noticeShown = "";
+                shakeAt = Time.unscaledTime;
             }
             else if (run.LaneCrowded(data))
             {

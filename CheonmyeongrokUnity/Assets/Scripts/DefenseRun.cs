@@ -666,8 +666,10 @@ namespace Cheonmyeongrok
 
         // ── 돌리기 → 소환(2026-12-18 사용자 결정): 돌리기에 금전 SummonCost(라운드 안에서 한 번마다 오름)를 내면 명식판 전체가 새로 나오고
         //    무료 리롤이 처음부터 주어진다. 원하는 명식이 되면 소환(추가 비용 없음)하고, 소환은 명식을 바꾸지 않는다.
-        //    돌리고 소환하지 않은 채 라운드를 시작하면 돌린 것은 사라진다(리롤을 다음 라운드로 쌓지 못하게). ──
+        //    금전을 내고 돌렸으면 소환해야 라운드를 시작할 수 있다(2026-12-21 사용자 요청). 판 처음의 무료 첫 명식은 소환하지 않아도 된다. ──
         public bool spun;
+        // 돌리기(금전)를 하고 아직 소환하지 않음: 전투 시작을 막는다. summons는 이번 라운드에 돌린 횟수(라운드마다 0).
+        public bool Unsummoned => spun && summons > 0;
         public int SummonCost(DefenseData data) => data.summonGold + summons * data.summonGoldStep;
         public bool CanSpin(DefenseData data) => Editable && !FortunePending && !spun && gold >= SummonCost(data);
         public bool CanSummon(DefenseData data) => Editable && !FortunePending && spun;
@@ -1382,9 +1384,9 @@ namespace Cheonmyeongrok
             health += GroupSynergyValue(true, GroupKinds(SeasonOf(species)), data);
         }
 
-        // 소환하지 않고(금전이 모자라도) 가진 동물로 바로 싸울 수 있다.
+        // 소환하지 않고(금전이 모자라도) 가진 동물로 바로 싸울 수 있다. 단 돌려 놓고 소환하지 않았으면 싸울 수 없다.
         public bool CanFight(DefenseData data) => Editable && !FortunePending && beasts.Count > 0 &&
-            !LaneCrowded(data);
+            !LaneCrowded(data) && !Unsummoned;
 
         // ── 전투 ──
         public bool Start(DefenseData data)
