@@ -1333,7 +1333,10 @@ namespace Cheonmyeongrok
         // ── 오행 상성표(2026-12-21 사용자 요청): 어느 맵에서나 같은 그림을 오른쪽 위 맨 끝(통계 버튼 아래, 조합 시너지 현황 위)에 작게 띄운다.
         //    오각형 안에 다섯 오행을 상생 순서로 둥글게 놓고 상극(목→토→수→화→금→목) 화살표를 별 모양으로 잇는다.
         //    아래에 짧게: 극하는 속성 · 주는 피해 +10% · 받는 피해 −10%(맵 설명 없음). ──
-        const float MapChartWidth = 152, MapChartPentagon = 132, MapChartHeight = MapChartPentagon + 54;
+        const float MapChartWidth = 152, MapChartPentagon = 132, MapChartHeight = MapChartPentagon + 6 + 64;
+        // 명식판 두루마리와 같은 색(2026-12-21 사용자 요청: 어둡지 않게): 종이 바탕 · 나무 갈색 테 · 짙은 갈색 글자
+        static readonly Color ScrollPaper = new Color32(241, 214, 180, 245), ScrollWood = new Color32(150, 94, 62, 255),
+            ScrollInk = new Color32(84, 50, 30, 255), ScrollGood = new Color32(46, 128, 58, 255);
         bool mapChartShown;
         static readonly Color GoodTone = new Color32(126, 214, 126, 255);
         Texture2D pentagonTexture;
@@ -1382,11 +1385,11 @@ namespace Cheonmyeongrok
             var r = MapChartRect(area);
             var center = new Vector2(r.center.x, r.y + MapChartPentagon / 2 + 4);
             float outer = MapChartPentagon / 2;
-            // 오각형 판: 금색 테두리(조금 큰 오각형) 위에 어두운 오각형
+            // 오각형 판: 나무 갈색 테두리(조금 큰 오각형) 위에 종이색 오각형
             var keep = GUI.color;
-            GUI.color = new Color(Gold.r, Gold.g, Gold.b, .75f * keep.a);
+            GUI.color = new Color(ScrollWood.r, ScrollWood.g, ScrollWood.b, keep.a);
             GUI.DrawTexture(new Rect(center.x - outer, center.y - outer, outer * 2, outer * 2), Pentagon);
-            GUI.color = new Color(.05f, .07f, .10f, .92f * keep.a);
+            GUI.color = new Color(ScrollPaper.r, ScrollPaper.g, ScrollPaper.b, ScrollPaper.a * keep.a);
             GUI.DrawTexture(new Rect(center.x - outer + 3, center.y - outer + 3, outer * 2 - 6, outer * 2 - 6), Pentagon);
             GUI.color = keep;
 
@@ -1397,7 +1400,7 @@ namespace Cheonmyeongrok
                 float angle = (-90 + 72 * e) * Mathf.Deg2Rad;
                 at[e] = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
             }
-            var arrow = new Color(Gold.r, Gold.g, Gold.b, .8f);
+            var arrow = new Color(ScrollInk.r, ScrollInk.g, ScrollInk.b, .75f);
             for (int e = 0; e < 5; e++)
             {
                 int to = (e + 2) % 5;
@@ -1417,11 +1420,17 @@ namespace Cheonmyeongrok
 
             // 아래 설명(맵과 상관없이 같은 글)
             int percent = Mathf.RoundToInt((float)data.counterBonus * 100);
-            var text = new Rect(r.x, r.y + MapChartPentagon + 6, r.width, 46);
-            Fill(text, new Color(.05f, .07f, .10f, .86f), 8);
-            Outline(text, new Color(.92f, .79f, .51f, .35f), 1, 8);
-            Label(new Rect(text.x, text.y + 3, text.width, 18), "극하는 속성", 12, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(text.x, text.y + 22, text.width, 20), $"주는 피해 <color=#7ED67E>+{percent}%</color> · 받는 피해 <color=#7ED67E>−{percent}%</color>", 11, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+            // 세 줄: 제목 / 주는 피해 … +10% / 받는 피해 … −10%(좌우가 잘리지 않게 줄마다 이름은 왼쪽, 수치는 오른쪽)
+            var text = new Rect(r.x, r.y + MapChartPentagon + 6, r.width, 64);
+            Fill(text, ScrollWood, 9);
+            Fill(Grow(text, -2.5f), ScrollPaper, 7);
+            Label(new Rect(text.x, text.y + 4, text.width, 18), "극하는 속성", 13, ScrollInk, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Block(new Rect(text.x + 14, text.y + 23, text.width - 28, 1), new Color(ScrollInk.r, ScrollInk.g, ScrollInk.b, .25f));
+            float pad = 14, line = text.y + 26;
+            Label(new Rect(text.x + pad, line, text.width - pad * 2, 17), "주는 피해", 12, ScrollInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(text.x + pad, line, text.width - pad * 2, 17), $"+{percent}%", 13, ScrollGood, TextAnchor.MiddleRight, FontStyle.Bold);
+            Label(new Rect(text.x + pad, line + 17, text.width - pad * 2, 17), "받는 피해", 12, ScrollInk, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(text.x + pad, line + 17, text.width - pad * 2, 17), $"−{percent}%", 13, ScrollGood, TextAnchor.MiddleRight, FontStyle.Bold);
         }
 
         // ── 조합 시너지 현황(롤토체스식, 2026-12-15 사용자 요청): 오행·삼합·방합 중 한 종이라도 모이면(효과가 켜지지 않았어도)
