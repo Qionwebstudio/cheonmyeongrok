@@ -751,10 +751,10 @@ namespace Cheonmyeongrok
                     : cooling ? $"{readyAt - run.wave}라운드 남음"
                     : "정비 때 도전";
                 Label(new Rect(cell.x, cell.y + 3, cell.width, 18), $"보스 {boss}", 12, lit ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-                // 쿨타임 글자는 칸이 꺼져 있어도 잘 보이게 켠다(2026-12-21 사용자 요청).
+                // 쿨타임 글자("n라운드 남음")는 칸이 꺼져 있어도 잘 보이게 빨간색으로 켠다(2026-12-21 사용자 요청).
                 GUI.enabled = on;
                 Label(new Rect(cell.x, cell.y + 20, cell.width, 15), state, FitSize(state, 11, cell.width - 4, FontStyle.Bold),
-                    chosen ? Gold : ready ? new Color32(142, 224, 122, 255) : cooling ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    chosen ? Gold : ready ? new Color32(142, 224, 122, 255) : cooling ? new Color32(240, 92, 84, 255) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 GUI.enabled = on && run.Editable && lit;
                 Block(new Rect(cell.x + 6, cell.y + 38, cell.width - 12, 1), new Color(1, 1, 1, .12f));
                 // 보상: 금전 · 정수(없으면 –)
