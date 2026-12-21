@@ -740,31 +740,32 @@ namespace Cheonmyeongrok
                 GUI.enabled = on && run.Editable && lit;
                 Fill(cell, chosen ? new Color(.35f, .26f, .10f, .96f) : CellFill(Hover(cell)), 7);
                 Outline(cell, chosen ? Gold : ready ? new Color(.92f, .79f, .51f, .6f) : new Color(1, 1, 1, .12f), chosen ? 2 : 1, 7);
-                // 제목 줄: 해골 아이콘 + "보스 n". 지금 도전할 수 없는 보스는 해골 위에 빨간 X(2026-12-21 사용자 요청: 한눈에 보이게).
-                bool blocked = !lit;
-                const float skull = 16;
-                text.fontSize = 12;
-                float titleW = text.CalcSize(new GUIContent($"보스 {boss}")).x;
-                float tx = cell.center.x - (skull + 4 + titleW) / 2;
-                var mark = new Vector2(tx + skull / 2, cell.y + 12);
-                MiniSkull(mark, 14, blocked ? new Color(.62f, .60f, .58f) : lit ? Cream : Muted);
-                if (blocked)
-                {
-                    Color red = new Color32(232, 72, 64, 255);
-                    Segment(mark + new Vector2(-7, -7), mark + new Vector2(7, 7), 2.5f, red);
-                    Segment(mark + new Vector2(-7, 7), mark + new Vector2(7, -7), 2.5f, red);
-                }
-                Label(new Rect(tx + skull + 4, cell.y + 3, titleW + 4, 18), $"보스 {boss}", 12, lit ? Cream : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
                 // 상태: 아직 열리지 않은 보스 = "n라운드부터 가능", 잡았거나 도전한 뒤 쿨타임 = "n라운드 남음"(2026-12-21 사용자 요청).
                 //   업적이 모자라 잠긴 보스(지금은 쓰지 않음): "업적 달성 수/필요 수"
                 int opens = BountyOpen(boss, data), readyAt = run.BountyReady(boss, data);
+                bool unopened = !lit && !locked && run.wave < opens && readyAt <= opens;
+                bool cooling = !lit && !locked && !unopened && readyAt > run.wave;
                 string state = chosen ? "도전" : ready ? "가능"
                     : locked ? $"업적 {run.AchievedCount(data)}/{run.BountyUnlockNeed(boss, data)}"
-                    : run.wave < opens && readyAt <= opens ? $"{opens}라운드부터 가능"
-                    : readyAt > run.wave ? $"{readyAt - run.wave}라운드 남음"
+                    : unopened ? $"{opens}라운드부터 가능"
+                    : cooling ? $"{readyAt - run.wave}라운드 남음"
                     : "정비 때 도전";
-                Label(new Rect(cell.x, cell.y + 20, cell.width, 15), state, FitSize(state, 11, cell.width - 4, FontStyle.Bold), chosen ? Gold : ready ? new Color32(142, 224, 122, 255) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(cell.x, cell.y + 3, cell.width, 18), $"보스 {boss}", 12, lit ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                // 쿨타임 글자는 칸이 꺼져 있어도 잘 보이게 켠다(2026-12-21 사용자 요청).
+                GUI.enabled = on;
+                Label(new Rect(cell.x, cell.y + 20, cell.width, 15), state, FitSize(state, 11, cell.width - 4, FontStyle.Bold),
+                    chosen ? Gold : ready ? new Color32(142, 224, 122, 255) : cooling ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                GUI.enabled = on && run.Editable && lit;
                 Block(new Rect(cell.x + 6, cell.y + 38, cell.width - 12, 1), new Color(1, 1, 1, .12f));
+                if (unopened)
+                {
+                    // 아직 열리지 않은 보스(2026-12-21 사용자 요청): 보상 대신 가운데 큰 해골, 칸 전체를 빨간 X로 긋는다.
+                    SkullAndBones(new Vector2(cell.center.x, cell.y + 66), new Color(.55f, .53f, .50f));
+                    Color red = new Color(.91f, .28f, .25f, .75f);
+                    Segment(new Vector2(cell.x + 5, cell.y + 5), new Vector2(cell.xMax - 5, cell.yMax - 5), 3, red);
+                    Segment(new Vector2(cell.x + 5, cell.yMax - 5), new Vector2(cell.xMax - 5, cell.y + 5), 3, red);
+                    continue;
+                }
                 // 보상: 금전 · 정수(없으면 –)
                 Color amount = chosen ? Gold : lit ? Paper : Muted;
                 // 금전이 없는 보스(4–6, 2026-12-21)는 그 자리에 부적(등급 이름 × 장 수)
