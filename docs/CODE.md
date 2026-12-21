@@ -33,13 +33,13 @@
 - `Bootstrap()`(`RuntimeInitializeOnLoadMethod`)가 씬 로드 후 GameObject를 만든다. 씬에 오브젝트를 배치하지 않는다.
 - `Awake`: JSON을 로드하고 내 명식을 읽어 생년월일 화면이나 홈 화면으로 간다. 판은 홈에서 고를 때 `LoadRun`으로 복원한다(비정상이면 새 판).
 - `Update`: `unscaledDeltaTime × 배속(1~3)`을 누적해 `data.tick`마다 `run.Tick`을 호출한다.
-- `OnGUI`: 16:9 가상 캔버스(`Width`×`Height` = 1422×800, 2026-12-14에 1360×800에서 바꿈). 전장이 화면 전체를 쓰고, 명식판(폭 640, `BoardRect`)을 화면 가운데 아래에 겹쳐 놓는다. 화면 제목 글씨는 없다.
-  - 명식판(폭 640) 왼쪽 아이콘 버튼(`DrawDock`/`DockIcon`, `Dock`, 좌우로 나란히): 업그레이드(굵은 위 화살표 `UpArrow`), 현상금 보스(해골과 엇갈린 뼈 `SkullAndBones`). 누르면 아이콘 바로 위(명식판 왼쪽)에 칸이 열린다(`DockPanel`). 회전은 `GUIUtility.RotateAroundPivot` 대신 기존 행렬 안쪽에서 직접 한다(`Segment`, 배율이 있으면 RotateAroundPivot의 축이 어긋남). 현상금 보스를 지금 도전할 수 없으면 칸 대신 아이콘 위에 이유를 1초 보여 준다(`dockToast`).
+- `OnGUI`: 16:9 가상 캔버스(`Width`×`Height` = 1422×800, 2026-12-14에 1360×800에서 바꿈). 전장이 화면 전체를 쓰고, 명식판(폭 460, `BoardRect`)을 화면 가운데 아래에 겹쳐 놓는다. 화면 제목 글씨는 없다.
+  - 명식판(폭 460) 왼쪽 아이콘 버튼(`DrawDock`/`DockIcon`, `Dock`, 좌우로 나란히): 업그레이드(굵은 위 화살표 `UpArrow`), 현상금 보스(해골과 엇갈린 뼈 `SkullAndBones`). 누르면 아이콘 바로 위(명식판 왼쪽)에 칸이 열린다(`DockPanel`). 회전은 `GUIUtility.RotateAroundPivot` 대신 기존 행렬 안쪽에서 직접 한다(`Segment`, 배율이 있으면 RotateAroundPivot의 축이 어긋남). 현상금 보스를 지금 도전할 수 없으면 칸 대신 아이콘 위에 이유를 1초 보여 준다(`dockToast`).
   - 영물 합성(`FuseStrip`): 왕 개(영수 포함) 정보창 아래에 [왕 개]+[성체 소]+[성체 원숭이]+[정수] 그림 줄과 '合' 버튼. 갖춘 재료는 선명, 모자란 재료는 어둡게. 정보창은 마우스를 올리거나 눌러 선택하면 나온다(버튼을 누르려면 선택).
   - 위쪽 아이콘 버튼(44×40): 왼쪽 위 조합표(삼각형)·도감(펼친 책, `DrawCodexButton`), 오른쪽 위 조합 시너지(오행 다섯 점, `DrawSynergy`)·전투 통계(막대). 시너지 창과 통계 창은 한 번에 하나만 열린다. 오른쪽 위 글자 버튼은 '새 원정'뿐(디자인 전환 버튼은 없앰, `caveTheme`은 저장값 유지).
   - `DrawNotice`: 명식판 바로 위 안내·기록 한 줄. 위쪽 오른쪽 버튼(`TopRects`): 새 원정·도감·디자인 전환.
   - `OverInterface`: 명식판·버튼·열린 칸 위에서는 전장 동물을 집지 않는다.
-  - 명식판은 `Art/ui/myeongsik/layout.json` v2의 1584×801 조립 좌표를 폭 640으로 축소한다. 오른쪽 동그란 버튼(`DrawBoardSide`): 명식 단계 '소환', 전투 중 배속(`RoundButton`). 일시정지는 오른쪽 위 ㅣㅣ.
+  - 명식판은 `Art/ui/myeongsik/layout.json` v2의 1584×801 조립 좌표를 이전 명식판과 같은 460×206.8 화면 크기에 맞춘다(가로·세로 별도 배율, 아래 여백 8). 오른쪽 동그란 버튼(`DrawBoardSide`): 명식 단계 '소환', 전투 중 배속(`RoundButton`). 일시정지는 오른쪽 위 ㅣㅣ.
   - 라운드 시작(`DrawSkull`): 정비 단계에 전장 오른쪽 구분선 높이에 원 안의 해골. 진영 마리 수 제한을 넘으면 눌러도 아무 일 없음. 방어 성공 뒤 1.5초면 `Update`가 자동으로 `Advance`.
   - 전장 왼쪽 위 조합표(`DrawCombos`), 오른쪽 아래 소환 오행 룰렛(`DrawElementWheel`: 지름 58, 칸 넓이 = 소환 비율, 구분선이 부드럽게 움직임, 칸 가운데 오행 한자, 누르면 % 목록).
   - `DrawHud`: 전장 위 정보줄(성문·소울·정수·처치·보스까지)과 라운드 띠(지난·이번·다음 라운드, 보스 라운드는 붉게), 단계·현상금 표시. 그룹 밖에서 그려 글씨가 선명하다.
@@ -57,7 +57,7 @@
 ## `Assets/Editor/ArtImport.cs`
 - `AssetPostprocessor`: `Resources/Art/` 그림을 원래 크기로 가져온다(`npotScale = None`, `alphaIsTransparency`). 설정을 바꾸면 `GetVersion()` 값을 올린다.
 - 메뉴 `8자 디펜스 > 그림 다시 가져오기`: Art 폴더 전체를 강제로 다시 가져온다.
-  - `DrawBoard`: `BoardLayout`으로 `Resources/Art/ui/myeongsik/layout.json` v2를 한 번 읽고 두루마리·기둥 이름표·음양 알약·오행 칸·공명/등급 배지·리롤/소환 버튼을 조립한다. 글자는 코드로 표시하고 양은 짙은 갈색, 음은 밝은 크림색이다. `TileFace`는 전용 십이지 아이콘을 왼쪽 보기·가로 가운데·발끝 아래로 맞춘다. 칸 전체를 누르면 한 칸 리롤, 아래 버튼은 기둥, 오른쪽 버튼은 전체/천간 행/지지 행 리롤이다. 알약·리롤 버튼은 그림 비율을 유지하고 `BoardTouch`로 40px 이상 클릭 영역을 확보한다. `AnimatedTile`의 이동·회전·뒤집기 및 `DrawSpentBoard`의 소환 완료 표시를 유지한다. `BoardScreenSlot`은 비용표·소환 버튼과 전장 입력 차단에 같은 좌표를 제공한다.
+  - `DrawBoard`: `BoardLayout`으로 `Resources/Art/ui/myeongsik/layout.json` v2를 한 번 읽고 두루마리·기둥 이름표·음양 알약·오행 칸·공명/등급 배지·리롤/소환 버튼을 조립한다. 글자는 코드로 표시하고 양은 짙은 갈색, 음은 밝은 크림색이다. `TileFace`는 전용 십이지 아이콘을 왼쪽 보기·가로 가운데·발끝 아래로 맞춘다. 칸 전체를 누르면 한 칸 리롤, 아래 버튼은 기둥, 오른쪽 버튼은 전체/천간 행/지지 행 리롤이다. 사용자가 요청한 이전 크기를 유지하며 알약·리롤 입력은 위치표의 영역에 맞춘다(작은 판에서 이웃 버튼을 덮던 확대 클릭 영역 제거). 리롤 버튼·화살표는 `BoardArt(keepAspect: true)`로 화면상 원본 비율을 보존하고 화살표를 버튼 정중앙에 놓는다. `AnimatedTile`의 이동·회전·뒤집기 및 `DrawSpentBoard`의 소환 완료 표시를 유지한다. `UpdateSpentBoard`의 어둡기를 그림 색에 곱해 투명한 두루마리 외곽에 검은 사각형이 생기지 않게 한다. `BoardScreenSlot`은 비용표·소환 버튼과 전장 입력 차단에 같은 좌표를 제공한다.
   - 선명한 글씨: `Label`·`Click`은 `GUI.matrix` 배율만큼 글자 크기를 바꿔 실제 화면 픽셀 크기로 그린다(`TextScale`). 그룹 안(`clipDepth > 0`, 전장·도감)에서는 예전 방식.
   - `DrawUpgrades`/`UpgradeCell`/`ElementCell`: '업그레이드' 버튼으로 여는 칸(1줄 십이지 4칸·소울, 2줄 신수 3칸·소울, 3줄 오행 5칸·정수)
   - 합성 확인: `Drop`이 `pendingTarget/pendingFodder`를 정하면 `DrawRoster`가 `ConfirmRect` 위치에 '합성/취소' 창을 그리고, '합성'이면 `Merge`(→ `Feed`)

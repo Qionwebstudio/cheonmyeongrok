@@ -485,9 +485,10 @@ namespace Cheonmyeongrok
 
         // ── 화면 배치(Width×Height 기준, 오른쪽·가운데 요소는 Width에 맞춰 둔다) ──
         // 명식판: 폭 460(디자인 1130×508을 축소) → 화면 가운데 아래. 오른쪽에 동그란 소환 버튼(전투 중엔 멈춤·배속).
-        const float BoardScreenWidth = 640;
-        static Rect BoardRect => new Rect((Width - BoardScreenWidth) / 2, Height - 8 - BoardScreenWidth * BoardHeight / BoardWidth,
-            BoardScreenWidth, BoardScreenWidth * BoardHeight / BoardWidth);
+        // 새 그림도 이전 명식판과 같은 화면 크기·아래 기준선을 사용한다.
+        const float BoardScreenWidth = 460, BoardScreenHeight = BoardScreenWidth * 508 / 1130;
+        static Rect BoardRect => new Rect((Width - BoardScreenWidth) / 2, Height - 8 - BoardScreenHeight,
+            BoardScreenWidth, BoardScreenHeight);
         // 오른쪽 위: 새 원정(도감은 왼쪽 위 아이콘, 디자인 전환 버튼은 없앴다)
         // 2026-12-17 사용자 요청: 가운데 정보줄(라이프·재화·총 라운드)과 겹치지 않게 작게 줄여, 정보줄 오른쪽 끝 ~ 일시정지 버튼 사이 가운데에 둔다.
         //   [0] 새 원정(오른쪽) · [1] 연습(왼쪽)
@@ -2568,7 +2569,7 @@ namespace Cheonmyeongrok
         static readonly Color[] TileTones = { new Color32(58,120,86,255), new Color32(140,66,62,255), new Color32(100,108,120,255), new Color32(136,108,56,255), new Color32(54,92,138,255) };
         static Texture2D vertical;
 
-        // 위치와 그림 이름은 보관된 조립표 v2를 그대로 읽는다. 화면 좌표는 한 배율로 바꾼다.
+        // 위치와 그림 이름은 보관된 조립표 v2를 읽고, 이전 명식판의 가로·세로 크기에 맞춰 바꾼다.
         [System.Serializable] sealed class BoardSize { public float w, h; public string file; }
         [System.Serializable] sealed class BoardPillar
         {
@@ -2606,41 +2607,54 @@ namespace Cheonmyeongrok
         static Rect BoardScreenSlot(float[] slot)
         {
             Rect r = BoardSlot(slot);
-            float s = BoardRect.width / BoardWidth;
-            return new Rect(BoardRect.x + r.x * s, BoardRect.y + r.y * s, r.width * s, r.height * s);
+            float sx = BoardRect.width / BoardWidth, sy = BoardRect.height / BoardHeight;
+            return new Rect(BoardRect.x + r.x * sx, BoardRect.y + r.y * sy, r.width * sx, r.height * sy);
         }
-        bool BoardArt(Rect r, string file) => Paint(r, "ui/myeongsik/" + System.IO.Path.GetFileNameWithoutExtension(file), ScaleMode.StretchToFill);
+        bool BoardArt(Rect r, string file, bool keepAspect = false)
+        {
+            string resource = "ui/myeongsik/" + System.IO.Path.GetFileNameWithoutExtension(file);
+            if (keepAspect)
+            {
+                var texture = Load(resource);
+                if (texture == null) return false;
+                // 명식판의 가로·세로 배율이 달라도 버튼과 아이콘 자체는 찌그러지지 않게 한다.
+                Vector3 scale = GUI.matrix.lossyScale;
+                float fit = Mathf.Min(r.width * scale.x / texture.width, r.height * scale.y / texture.height);
+                Vector2 size = new Vector2(texture.width * fit / scale.x, texture.height * fit / scale.y);
+                r = new Rect(r.center - size / 2, size);
+            }
+            return Paint(r, resource, ScaleMode.StretchToFill);
+        }
         static Color BoardInk(bool yang)
         {
             ColorUtility.TryParseHtmlString(yang ? Layout.polarityStyle.yangText : Layout.polarityStyle.yinText, out var color);
             return color;
         }
-        // 작은 부품도 손가락으로 누를 수 있도록 그림은 유지하고 클릭 영역만 40px 이상으로 넓힌다.
-        static Rect BoardTouch(Rect r)
-        {
-            float min = 40 * BoardWidth / BoardScreenWidth;
-            return new Rect(r.center.x - Mathf.Max(min, r.width) / 2, r.center.y - Mathf.Max(min, r.height) / 2,
-                Mathf.Max(min, r.width), Mathf.Max(min, r.height));
-        }
         bool BoardControl(float[] slot, string file, string icon, float[] iconSlot)
         {
             Rect r = BoardSlot(slot);
-            BoardArt(r, file);
-            BoardArt(BoardSlot(iconSlot), icon);
-            if (GUI.enabled && Hover(BoardTouch(r))) Outline(r, Gold, 3, 15);
-            return Hit(BoardTouch(r));
+            BoardArt(r, file, true);
+            Rect glyph = BoardSlot(iconSlot);
+            glyph.center = r.center;
+            BoardArt(glyph, icon, true);
+            // 작은 판에서 이웃 리롤 버튼을 덮지 않도록 위치표의 영역만 입력을 받는다.
+            return Hit(r);
         }
 
         float DrawBoard(Rect area)
         {
-            float s = area.width / BoardWidth;
+            float sx = area.width / BoardWidth, sy = BoardScreenHeight / BoardHeight;
             Matrix4x4 screen = GUI.matrix;
-            GUI.matrix = screen * Matrix4x4.TRS(area.position, Quaternion.identity, new Vector3(s, s, 1));
+            GUI.matrix = screen * Matrix4x4.TRS(area.position, Quaternion.identity, new Vector3(sx, sy, 1));
             bool prepare = run.Editable && !run.FortunePending && run.spun;
             bool afford = run.CanRoll(data), on = GUI.enabled;
             var frame = new Rect(0, 0, BoardWidth, BoardHeight);
             var layout = Layout;
             var files = layout.files;
+            UpdateSpentBoard();
+            Color boardColor = GUI.color;
+            float shade = 1 - .68f * boardDim * boardDim * (3 - 2 * boardDim);
+            GUI.color = new Color(boardColor.r * shade, boardColor.g * shade, boardColor.b * shade, boardColor.a);
             BoardArt(frame, layout.board.file);
             var counts = run.ResonanceCounts();
             for (int i = 0; i < run.hand.Length; i++)
@@ -2655,11 +2669,8 @@ namespace Cheonmyeongrok
                 GUI.enabled = on && prepare;
                 BoardArt(pill, yang ? files.pillYang : files.pillYin);
                 Label(new Rect(pill.x, pill.y, pill.width * .6f, pill.height), yang ? "양" : "음", 34, BoardInk(yang), TextAnchor.MiddleCenter, FontStyle.Bold);
-                BoardArt(BoardSlot(p.taegeukIcon), "icon-taegeuk.png");
-                var pillHit = BoardTouch(pill);
-                // 넓힌 음양 버튼이 천간 칸을 가리지 않도록 위쪽 여백으로 옮긴다.
-                if (pillHit.yMax > top.y) pillHit.y = top.y - pillHit.height;
-                if (Hit(pillHit))
+                BoardArt(BoardSlot(p.taegeukIcon), "icon-taegeuk.png", true);
+                if (Hit(pill))
                 {
                     var before = (int[])run.hand.Clone();
                     if (run.Flip(i)) { StartTileFx(before, TileFx.Flip, i, 0, 0); StartTileFx(before, TileFx.Flip, i, 1, .05f); Save(); }
@@ -2697,23 +2708,28 @@ namespace Cheonmyeongrok
             if (BoardControl(layout.right.stems, files.rightButton, "icon-swap.png", layout.iconSlots.swapTop)) Reroll(-1, Part.Stem);
             if (BoardControl(layout.right.branches, files.rightButton, "icon-swap.png", layout.iconSlots.swapBottom)) Reroll(-1, Part.Branch);
             GUI.enabled = on;
+            GUI.color = boardColor;
             DrawSpentBoard(frame);
             GUI.matrix = screen;
             DrawBoardSide();
-            return area.y + BoardHeight * s;
+            return area.y + BoardScreenHeight;
         }
         // ── 이미 소환한 명식(2026-12-21 사용자 요청): 소환한 뒤 다시 돌리기 전까지(돌리지 않은 채 라운드를 넘긴 명식도) 명식판 불이 꺼지듯
         //    전체가 어두워지고 가운데 '소환 완료' 딱지가 뜬다. 돌리면 다시 밝아진다. 어두워지고 밝아지는 데 약 0.3초. ──
         float boardDim;
 
-        void DrawSpentBoard(Rect frame)
+        void UpdateSpentBoard()
         {
             bool spent = run.Editable && !run.spun;
             if (Event.current.type == EventType.Repaint)
                 boardDim = Mathf.MoveTowards(boardDim, spent ? 1 : 0, Mathf.Min(Time.unscaledDeltaTime, .05f) / .3f);
+        }
+
+        void DrawSpentBoard(Rect frame)
+        {
             if (boardDim <= 0) return;
             float k = boardDim * boardDim * (3 - 2 * boardDim);   // 부드럽게
-            Fill(frame, new Color(.01f, .015f, .03f, .68f * k), 10);
+            // 어둡기는 각 그림에 곱한다. 두루마리의 투명한 가장자리에 사각형을 덮지 않는다.
             var seal = new Rect(frame.center.x - 170, frame.center.y - 44, 340, 88);
             Fill(seal, new Color(.05f, .06f, .09f, .94f * k), 44);
             Outline(seal, new Color(Gold.r, Gold.g, Gold.b, .85f * k), 3, 44);
@@ -2721,7 +2737,15 @@ namespace Cheonmyeongrok
         }
 
         // ── 명식판 오른쪽 동그란 버튼: 명식 단계에는 '소환', 전투 중에는 배속(일시정지는 오른쪽 위 ㅣㅣ 버튼) ──
-        static Rect SideCircle => BoardScreenSlot(Layout.summon.button);
+        static Rect SideCircle
+        {
+            get
+            {
+                Rect slot = BoardScreenSlot(Layout.summon.button);
+                float size = Mathf.Min(slot.width, slot.height);
+                return new Rect(slot.center.x - size / 2, slot.center.y - size / 2, size, size);
+            }
+        }
         static Rect SpeedCircle => new Rect(BoardRect.xMax + 21, BoardRect.yMax - 78, 60, 60);
 
         void DrawBoardSide()
@@ -2739,17 +2763,15 @@ namespace Cheonmyeongrok
                 {
                     bool paid = freeLeft == 0, poor = paid && run.essence < cost;
                     BoardArt(tag, Layout.files.free);
-                    Outline(tag, paid ? (poor ? Warn : Gold) : new Color(1, 1, 1, .18f), paid ? 1.5f : 1, 8);
-                    Label(new Rect(tag.x, tag.y + 2, tag.width, 15), "리롤 비용", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                     if (paid)
                     {
                         string rollPrice = cost.ToString();
-                        text.fontSize = 17; text.fontStyle = FontStyle.Bold;
-                        float tw = text.CalcSize(new GUIContent(rollPrice)).x, left = tag.center.x - (14 + 5 + tw) / 2;
-                        EssenceIcon(new Vector2(left + 7, tag.y + 29), 7);
-                        Label(new Rect(left + 19, tag.y + 18, tw + 6, 22), rollPrice, 17, poor ? Warn : Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                        text.fontSize = 13; text.fontStyle = FontStyle.Bold;
+                        float tw = text.CalcSize(new GUIContent(rollPrice)).x, left = tag.center.x - (12 + 4 + tw) / 2;
+                        EssenceIcon(new Vector2(left + 6, tag.center.y), 6);
+                        Label(new Rect(left + 16, tag.y, tw + 6, tag.height), rollPrice, 13, poor ? Warn : Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
                     }
-                    else Label(new Rect(tag.x, tag.y + 18, tag.width, 22), $"무료 {freeLeft}", 14, new Color32(142, 224, 122, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
+                    else Label(tag, $"무료 {freeLeft}", 13, new Color32(142, 224, 122, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
                 // 버튼(2026-12-18 사용자 결정): 처음에는 '돌리기' + 금전 비용 → 누르면 명식판 전체가 새로 나오고 '소환'(금전 표시 없음)으로 바뀐다.
                 // 소환하면 명식은 그대로 두고 다시 '돌리기'(오른 비용)로 돌아간다. 금전이 모자라면 어둡게, 비용은 빨강.
@@ -3121,7 +3143,7 @@ namespace Cheonmyeongrok
                 Rect slot = TileSlot(r, original, p.animal);
                 float size = Mathf.Min(slot.width, slot.height);
                 // 정사각형 원본을 발끝 아래·가로 가운데에 맞춘다. UI 동물은 왼쪽 보기를 유지한다.
-                BoardArt(new Rect(slot.center.x - size / 2, slot.yMax - size, size, size), "animal-" + BoardAnimals[index] + ".png");
+                BoardArt(new Rect(slot.center.x - size / 2, slot.yMax - size, size, size), "animal-" + BoardAnimals[index] + ".png", true);
             }
         }
         // 투명도 alpha로 칸 내용을 그린다(글자·그림은 GUI.color, 바탕은 Fade).
