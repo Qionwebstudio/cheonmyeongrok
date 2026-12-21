@@ -1330,75 +1330,98 @@ namespace Cheonmyeongrok
             GUI.EndClip();
         }
 
-        // ── 맵 상성표(2026-12-21 사용자 요청): 오행 맵에서 오른쪽 위(조합 시너지 현황 왼쪽)에 상극 별 모양 표를 크게 둔다.
-        //    다섯 오행을 상생 순서로 둥글게 놓고 상극(목→토→수→화→금→목) 화살표를 별 모양으로 잇는다.
-        //    맵 오행은 금테, 맵을 이기는 오행(주는 피해 +)은 초록, 맵에게 지는 오행(받는 피해 +)은 빨강. 옆에 효과를 짧게. ──
-        const float MapChartWidth = 286, MapChartHeight = 150;
+        // ── 오행 상성표(2026-12-21 사용자 요청): 어느 맵에서나 같은 그림을 오른쪽 위 맨 끝(통계 버튼 아래, 조합 시너지 현황 위)에 작게 띄운다.
+        //    오각형 안에 다섯 오행을 상생 순서로 둥글게 놓고 상극(목→토→수→화→금→목) 화살표를 별 모양으로 잇는다.
+        //    아래에 짧게: 극하는 속성 · 주는 피해 +10% · 받는 피해 −10%(맵 설명 없음). ──
+        const float MapChartWidth = 152, MapChartPentagon = 132, MapChartHeight = MapChartPentagon + 54;
         bool mapChartShown;
-        static readonly Color GoodTone = new Color32(126, 214, 126, 255), BadTone = new Color32(236, 112, 100, 255);
+        static readonly Color GoodTone = new Color32(126, 214, 126, 255);
+        Texture2D pentagonTexture;
 
-        Rect MapChartRect(Rect area) => new Rect(area.xMax - 10 - TrackerWidth - 8 - MapChartWidth, area.y + 56, MapChartWidth, MapChartHeight);
+        Rect MapChartRect(Rect area)
+        {
+            var stats = StatsButton(area);
+            return new Rect(stats.xMax - MapChartWidth, stats.yMax + 8, MapChartWidth, MapChartHeight);
+        }
+
+        // 꼭짓점이 위인 정오각형(가장자리는 부드럽게). 색은 GUI.color로 입힌다.
+        Texture2D Pentagon
+        {
+            get
+            {
+                if (pentagonTexture != null) return pentagonTexture;
+                const int size = 128;
+                pentagonTexture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                var pixels = new Color32[size * size];
+                float apothem = .5f * Mathf.Cos(36 * Mathf.Deg2Rad);
+                for (int y = 0; y < size; y++)
+                    for (int x = 0; x < size; x++)
+                    {
+                        // 텍스처 y는 아래가 0이라 화면 기준(위가 0)으로 뒤집는다.
+                        float px = (x + .5f) / size - .5f, py = .5f - (y + .5f) / size;
+                        float far = -1;
+                        for (int k = 0; k < 5; k++)
+                        {
+                            float angle = (-90 + 36 + 72 * k) * Mathf.Deg2Rad;
+                            far = Mathf.Max(far, px * Mathf.Cos(angle) + py * Mathf.Sin(angle));
+                        }
+                        byte a = (byte)(Mathf.Clamp01((apothem - far) * size + .5f) * 255);
+                        pixels[y * size + x] = new Color32(255, 255, 255, a);
+                    }
+                pentagonTexture.SetPixels32(pixels);
+                pentagonTexture.Apply();
+                return pentagonTexture;
+            }
+        }
 
         void DrawMapChart(Rect area)
         {
             mapChartShown = false;
-            int mapElement = run.MapElement(data);
-            if (mapElement < 0 || showStats || showSynergy || showAchievements || run.FortunePending) return;
+            if (showStats || showSynergy || showAchievements || run.FortunePending) return;
             mapChartShown = true;
             var r = MapChartRect(area);
-            int strong = (mapElement + 3) % 5, weak = (mapElement + 2) % 5;   // strong이 맵을 이기고, 맵이 weak를 이긴다
-            Fill(r, new Color(.05f, .07f, .10f, .86f), 10);
-            Outline(r, new Color(.92f, .79f, .51f, .4f), 1.5f, 10);
+            var center = new Vector2(r.center.x, r.y + MapChartPentagon / 2 + 4);
+            float outer = MapChartPentagon / 2;
+            // 오각형 판: 금색 테두리(조금 큰 오각형) 위에 어두운 오각형
+            var keep = GUI.color;
+            GUI.color = new Color(Gold.r, Gold.g, Gold.b, .75f * keep.a);
+            GUI.DrawTexture(new Rect(center.x - outer, center.y - outer, outer * 2, outer * 2), Pentagon);
+            GUI.color = new Color(.05f, .07f, .10f, .92f * keep.a);
+            GUI.DrawTexture(new Rect(center.x - outer + 3, center.y - outer + 3, outer * 2 - 6, outer * 2 - 6), Pentagon);
+            GUI.color = keep;
 
-            // 왼쪽: 상극 별
-            var center = new Vector2(r.x + 74, r.y + 77);
-            const float radius = 52, node = 16;
+            const float radius = 38, node = 12;
             var at = new Vector2[5];
             for (int e = 0; e < 5; e++)
             {
                 float angle = (-90 + 72 * e) * Mathf.Deg2Rad;
                 at[e] = center + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * radius;
             }
+            var arrow = new Color(Gold.r, Gold.g, Gold.b, .8f);
             for (int e = 0; e < 5; e++)
             {
                 int to = (e + 2) % 5;
-                // 맵에 걸린 두 화살표(strong → 맵, 맵 → weak)는 밝게
-                bool hot = (e == strong && to == mapElement) || (e == mapElement && to == weak);
-                Color tone = hot ? (e == strong ? GoodTone : BadTone) : new Color(1, 1, 1, .22f);
                 Vector2 d = (at[to] - at[e]).normalized, perp = new Vector2(-d.y, d.x);
-                Vector2 from = at[e] + d * (node + 2), tip = at[to] - d * (node + 3);
-                Segment(from, tip, hot ? 3 : 1.5f, tone);
-                Segment(tip, tip - d * 9 + perp * 5, hot ? 3 : 1.5f, tone);
-                Segment(tip, tip - d * 9 - perp * 5, hot ? 3 : 1.5f, tone);
+                Vector2 from = at[e] + d * (node + 1), tip = at[to] - d * (node + 2);
+                Segment(from, tip, 1.8f, arrow);
+                Segment(tip, tip - d * 6 + perp * 3.5f, 1.8f, arrow);
+                Segment(tip, tip - d * 6 - perp * 3.5f, 1.8f, arrow);
             }
             for (int e = 0; e < 5; e++)
             {
                 var c = new Rect(at[e].x - node, at[e].y - node, node * 2, node * 2);
                 Fill(c, Tones[e], node);
-                Color ring = e == mapElement ? Gold : e == strong ? GoodTone : e == weak ? BadTone : new Color(0, 0, 0, .5f);
-                Outline(c, ring, e == mapElement || e == strong || e == weak ? 3 : 1.5f, node);
-                Label(c, "木火土金水".Substring(e, 1), 17, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Outline(c, new Color(0, 0, 0, .55f), 1.5f, node);
+                Label(c, "木火土金水".Substring(e, 1), 13, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
 
-            // 오른쪽: 맵 이름 · 효과 두 줄
-            float x = r.x + 146, w = r.xMax - 8 - x;
-            var map = data.MapAt(run.map);
-            Label(new Rect(x, r.y + 8, w, 22), "맵 상성", 16, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(x, r.y + 30, w, 18), $"{map.name} · <color=#E9C982>{"木火土金水"[mapElement]}</color>", 12, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
-            int percent = Mathf.RoundToInt((float)data.mapCounter * 100);
-            MapChartLine(new Rect(x, r.y + 56, w, 40), strong, "주는 피해", $"+{percent}%", GoodTone);
-            MapChartLine(new Rect(x, r.y + 100, w, 40), weak, "받는 피해", $"+{percent}%", BadTone);
-        }
-
-        // 효과 한 줄: [오행 동그라미] 위 '주는 피해' / 아래 '+20%'
-        void MapChartLine(Rect r, int element, string what, string value, Color tone)
-        {
-            var c = new Rect(r.x, r.y + 3, 34, 34);
-            Fill(c, Tones[element], 17);
-            Outline(c, tone, 2.5f, 17);
-            Label(c, "木火土金水".Substring(element, 1), 18, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(c.xMax + 6, r.y, r.width - 40, 20), what, 14, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(c.xMax + 6, r.y + 19, r.width - 40, 22), value, 18, tone, TextAnchor.MiddleLeft, FontStyle.Bold);
+            // 아래 설명(맵과 상관없이 같은 글)
+            int percent = Mathf.RoundToInt((float)data.counterBonus * 100);
+            var text = new Rect(r.x, r.y + MapChartPentagon + 6, r.width, 46);
+            Fill(text, new Color(.05f, .07f, .10f, .86f), 8);
+            Outline(text, new Color(.92f, .79f, .51f, .35f), 1, 8);
+            Label(new Rect(text.x, text.y + 3, text.width, 18), "극하는 속성", 12, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(text.x, text.y + 22, text.width, 20), $"주는 피해 <color=#7ED67E>+{percent}%</color> · 받는 피해 <color=#7ED67E>−{percent}%</color>", 11, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
         // ── 조합 시너지 현황(롤토체스식, 2026-12-15 사용자 요청): 오행·삼합·방합 중 한 종이라도 모이면(효과가 켜지지 않았어도)
@@ -1437,7 +1460,7 @@ namespace Cheonmyeongrok
             // 통계 버튼 오른쪽 끝에 맞춰 바로 아래. 라운드 시작 해골과 겹치면 그 아래로 내린다. 화면 아래쪽을 넘는 줄은 뺀다.
             var stats = StatsButton(area);
             var skull = run.Editable && run.beasts.Count > 0 ? Grow(SkullRect(area), 4) : new Rect();
-            var panel = new Rect(stats.xMax - TrackerWidth, stats.yMax + 8, TrackerWidth, 0);
+            var panel = new Rect(stats.xMax - TrackerWidth, (mapChartShown ? MapChartRect(area).yMax : stats.yMax) + 8, TrackerWidth, 0);   // 오행 상성표가 있으면 그 아래
             int rows = tracked.Count;
             panel.height = TrackerHead + rows * TrackerHeight + 4;
             if (skull.Overlaps(panel)) panel.y = skull.yMax + 4;

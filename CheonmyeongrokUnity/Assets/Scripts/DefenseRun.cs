@@ -23,12 +23,10 @@ namespace Cheonmyeongrok
         // 라이프(2026-12-17 사용자 결정, 성문 체력 대신): gateHp(10)개로 시작, 적 무리 1마리를 흘릴 때마다 −1, 정규 보스는 −bossLeak.
         // 마지막 라운드 정규 보스를 놓치면 바로 실패. 현상금 보스는 모두 bounty.penalty만큼 닳는다(2026-12-21 마지막 현상금 보스도).
         public int bossLeak = 3;
-        // 오행 상극 피해(2026-12-17 사용자 결정): 아군 오행이 적 오행을 이기면(목→토, 화→금, 토→수, 금→목, 수→화) 주는 피해 +counterBonus.
-        // 적 오행은 아직 정하지 않았다: hordeElement가 true면 십이지 무리·정규 보스가 그 라운드 동물의 오행을 갖고, false면 오행 없음(상극 없음).
-        public double counterBonus = .5;
-        // 맵 상성(2026-12-21 사용자 결정): 오행 맵에서 그 맵 오행을 이기는(극하는) 오행 아군은 주는 피해 +mapCounter,
-        // 그 맵 오행에게 지는(극 당하는) 오행 아군은 적에게 받는 피해 +mapCounter. 예: 이끼마루(목) → 금 +20% 피해, 토 받는 피해 +20%.
-        public double mapCounter = .2;
+        // 오행 상극(2026-12-17, 2026-12-21 사용자 결정): 극하는 쪽(목→토, 화→금, 토→수, 금→목, 수→화)은 주는 피해 +counterBonus, 받는 피해 −counterBonus.
+        //   아군과 적 모두에 똑같이 적용한다. 적 오행: 오행 맵에서는 모든 적(무리·정규 보스·현상금 보스)이 그 맵 오행(예: 이끼마루 = 목),
+        //   그 밖의 맵은 hordeElement가 true면 그 라운드 동물의 오행, 아니면 없음(상극 없음).
+        public double counterBonus = .1;
         // 선택 소환권(2026-12-17 사용자 제안): 정규 보스를 잡으면 bossTicket, 현상금 보스 k는 bounty.ticket[k-1], 업적은 Achievement.ticket만큼
         // 동물 하나를 골라 소환하는 권을 받는다. 값 = 등급 + 1(0 없음 · 1 새끼 · 2 성체 · 3 왕). 현상금 보스를 일찍 잡을수록 업적에 쓸 동물을 빨리 모은다.
         public int bossTicket = 2;
@@ -253,8 +251,6 @@ namespace Cheonmyeongrok
             // 오행과 상극 피해 배율(counter = DefenseData.counterBonus, 예전 저장은 0이라 상극 피해 없음)
             public int element;
             public double counter;
-            // 맵 상성 배율(예전 저장은 0): mapAttack = 주는 피해 +, mapTaken = 받는 피해 +
-            public double mapAttack, mapTaken;
         }
 
         [Serializable] public sealed class Enemy
@@ -1424,9 +1420,7 @@ namespace Cheonmyeongrok
                     hp = hp, maxHp = hp, range = unit.range, attack = attack,
                     period = unit.period / (1 + haste[b.lane]) / (1 + speed / 100d), cycle = Math.Max(2, 4 - quicken[b.lane]),
                     cooldown = .12 + order++ % 4 * .05, owner = b.id,
-                    guardBonus = guard - unit.skill.guard, bossDamage = boss, element = data.ElementOf(b.species), counter = data.counterBonus,
-                    mapAttack = Overcomes(data.ElementOf(b.species), MapElement(data)) ? data.mapCounter : 0,
-                    mapTaken = Overcomes(MapElement(data), data.ElementOf(b.species)) ? data.mapCounter : 0
+                    guardBonus = guard - unit.skill.guard, bossDamage = boss, element = data.ElementOf(b.species), counter = data.counterBonus
                 });
             }
             // 대운: 역마살(공격 속도 +25%), 괴강살(진영마다 레벨이 가장 높은 1마리 공격·체력 2배)
@@ -1619,7 +1613,7 @@ namespace Cheonmyeongrok
                     if (enemy.cooldown <= 0)
                     {
                         enemy.cooldown = card.period;
-                        double hit = Round(enemy.attack * (1 + defender.mapTaken) * (1 - Math.Min(.8, data.UnitAt(defender.species).skill.guard + defender.guardBonus)));
+                        double hit = Round(enemy.attack * CounterRate(enemy.element, defender.element, defender.counter) * (1 - Math.Min(.8, data.UnitAt(defender.species).skill.guard + defender.guardBonus)));
                         defender.taken += Math.Min(hit, defender.hp);
                         defender.hp = Math.Max(0, defender.hp - hit);
                         // 반조살 대운: 받은 피해의 40%를 때린 적에게 되돌린다(쓰러뜨리면 다음 틱에 처치된다).
@@ -1653,7 +1647,7 @@ namespace Cheonmyeongrok
                 {
                     double upgraded = BountyScale(bountyBosses[k], data);
                     int boss = bountyBosses[k], hp = Round(data.bounty.hp[boss - 1] * upgraded);
-                    enemies.Add(new Enemy { type = "bounty", boss = boss, art = BossArt(Mix(hordeSeed, wave * 13 + boss) % 12, boss + 7), lane = Center,
+                    enemies.Add(new Enemy { type = "bounty", boss = boss, element = HordeElement(data), art = BossArt(Mix(hordeSeed, wave * 13 + boss) % 12, boss + 7), lane = Center,
                         hp = hp, maxHp = hp, x = data.bounty.x + k * .08, cooldown = .35 + k * .2, attack = Round(data.bounty.attack[boss - 1] * upgraded) });
                 }
                 bounty = Bounty.Active;
@@ -1765,18 +1759,18 @@ namespace Cheonmyeongrok
         public List<Burst> Bursts => bursts ??= new List<Burst>();
 
         // 피해를 주고 실제로 깎인 만큼(남은 체력을 넘지 않게) 통계에 더한다. 이 공격으로 쓰러뜨렸으면 막타로 적어 둔다.
-        // 이번 라운드 적 오행: hordeElement가 켜져 있으면 그 라운드 동물의 오행, 아니면 -1(없음)
-        int HordeElement(DefenseData data) => data.hordeElement ? BranchElements[HordeAnimal()] : -1;
+        // 이번 판 적 오행: 오행 맵이면 그 맵 오행, 아니면 hordeElement가 켜져 있을 때 그 라운드 동물의 오행, 아니면 -1(없음)
+        int HordeElement(DefenseData data) { int m = MapElement(data); return m >= 0 ? m : data.hordeElement ? BranchElements[HordeAnimal()] : -1; }
         // 상극: attacker 오행이 target 오행을 이긴다(목→토, 화→금, 토→수, 금→목, 수→화)
         public static bool Overcomes(int attacker, int target) => attacker >= 0 && target >= 0 && (attacker + 2) % 5 == target;
+        // attacker가 target을 때릴 때 상극 배율: 극하면 1 + c, 극 당하면 1 − c, 아니면 1
+        public static double CounterRate(int attacker, int target, double c) => Overcomes(attacker, target) ? 1 + c : Overcomes(target, attacker) ? 1 - c : 1;
 
         void Hurt(Ally ally, Enemy foe, double damage)
         {
             double before = foe.hp;
-            // 오행 상극: 아군 오행이 적 오행을 이기면 피해 +counter
-            if (Overcomes(ally.element, foe.element)) damage *= 1 + ally.counter;
-            // 맵 상성: 맵 오행을 이기는 오행이면 피해 +mapAttack
-            damage *= 1 + ally.mapAttack;
+            // 오행 상극: 아군이 적을 극하면 피해 +counter, 적에게 극 당하면 −counter
+            damage *= CounterRate(ally.element, foe.element, ally.counter);
             // 금 오행 시너지: 정규·현상금 보스에게 주는 피해 +bossDamage%
             if (ally.bossDamage > 0 && (foe.type == "bounty" || foe.type == "warden")) damage *= 1 + ally.bossDamage / 100;
             foe.hp = Math.Max(0, foe.hp - damage);

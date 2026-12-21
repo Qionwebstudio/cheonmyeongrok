@@ -230,7 +230,7 @@ namespace Cheonmyeongrok
 
         // ── 연습 칸(연습 모드에서만): 등급을 고르고 동물 그림을 누르면 바로 필드에 놓인다. 신수·재화·라운드·필드 비우기. ──
         // 시너지 현황(통계 버튼 아래)이 보이면 그 왼쪽으로 비켜 선다.
-        Rect PracticeRect => new Rect(Width - 10 - 368 - (trackerShown ? TrackerWidth + 8 : 0) - (mapChartShown ? MapChartWidth + 8 : 0), 56, 368, 312);
+        Rect PracticeRect => new Rect(Width - 10 - 368 - (trackerShown ? TrackerWidth + 8 : 0) - (mapChartShown && !trackerShown ? TrackerWidth + 8 : 0), 56, 368, 312);
 
         void DrawPractice()
         {
@@ -1033,7 +1033,17 @@ namespace Cheonmyeongrok
                     var enemyTexture = Load(enemyArt);
                     float head = enemyTexture != null ? Fit(box, enemyTexture).y : box.y;
                     float bar = size * (giant ? .45f : .6f), barHeight = giant ? 7 : 5;
-                    Meter(new Rect(x - bar / 2, Mathf.Max(4, head - barHeight - 3), bar, barHeight), (float)(enemy.hp / enemy.maxHp), EnemyHealth);
+                    var meter = new Rect(x - bar / 2, Mathf.Max(4, head - barHeight - 3), bar, barHeight);
+                    Meter(meter, (float)(enemy.hp / enemy.maxHp), EnemyHealth);
+                    // 적 오행(2026-12-21 사용자 요청: 오행 맵의 적이 무슨 오행인지 뚜렷이): 체력 막대 왼쪽에 오행 색 동그라미 + 한자
+                    if (enemy.element >= 0 && enemy.element < 5)
+                    {
+                        float badge = giant ? 26 : 18;
+                        var c = new Rect(meter.x - badge - 2, meter.center.y - badge / 2, badge, badge);
+                        Fill(c, Tones[enemy.element], badge / 2);
+                        Outline(c, new Color(0, 0, 0, .6f), 1.5f, badge / 2);
+                        Label(c, "木火土金水".Substring(enemy.element, 1), giant ? 16 : 12, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    }
                 }
                 DrawSkillFx(area);
                 // 전투 중에도 마우스를 올린 아군의 능력치를 보여준다(체력은 현재값).
