@@ -32,4 +32,7 @@
 - `ArtConcepts/2026-12-17_오행평지음양성체5종/` · Codex 내장 imagegen·PNG 합성 · 진한 화풍 유지, 평지 정돈·음양 명암 강화·성체 12종 좌측 배치 5장과 배경 원본, Claude 확인용 합본(`확인-게임용전장5종-1600x900-가운데선.png`) · 최종본 `Resources/Art/backgrounds/field-wood·fire·earth·metal·water.png`(배경 원본을 1600×900으로, 라운드 동물 오행별 전장)
 - `ArtConcepts/2026-12-17_명식판분리/` · Codex 내장 imagegen·System.Drawing · 명식판 투명 조각 28장, 위치표·재조립·원본겹침·외곽좌표 검사 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/`
 - `ArtConcepts/2026-12-17_명식판동물아이콘과음양대비/` · Codex 내장 imagegen·System.Drawing · 명식판 시안 화풍의 동물 12종(그림 면적·발끝 통일), 오행10칸·알약2종 음양 대비 강화, 합본·흑백비교·검사 · 최종본 `Resources/Art/ui/myeongsik/animal-*.png`, `tile-*.png`, `pill-*.png`, `layout.json`
-`n- `2026-12-21_명식칸색상조정/` · Codex imagegen·System.Drawing · 금 은회색, 화 붉은색, 수 차분한 청색 등 명식칸 오행 10종 배경색 조정, 원본·시안·10종 확인본 보관 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/tile-*.png`
+
+- `2026-12-21_명식칸색상조정/` · Codex imagegen·System.Drawing · 명식칸 첫 색상 조정, 원본·시안·10종 확인본 보관 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/tile-*.png`
+
+- `2026-12-21_명식칸색상재조정/` · Codex imagegen·System.Drawing · 금색 복원, 음 오행 대비 강화, 수 양 파란색 조정. 이전안·시안·확인 합본 보관 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/tile-*.png`
