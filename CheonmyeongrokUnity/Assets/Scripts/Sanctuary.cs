@@ -230,7 +230,7 @@ namespace Cheonmyeongrok
 
         // ── 연습 칸(연습 모드에서만): 등급을 고르고 동물 그림을 누르면 바로 필드에 놓인다. 신수·재화·라운드·필드 비우기. ──
         // 시너지 현황(통계 버튼 아래)이 보이면 그 왼쪽으로 비켜 선다.
-        Rect PracticeRect => new Rect(Width - 10 - 368 - (trackerShown ? TrackerWidth + 8 : 0) - (mapChartShown && !trackerShown ? TrackerWidth + 8 : 0), 56, 368, 312);
+        Rect PracticeRect => new Rect(Width - 10 - 368 - (trackerShown ? TrackerWidth + 8 : 0), 56, 368, 312);
 
         void DrawPractice()
         {
@@ -1056,7 +1056,7 @@ namespace Cheonmyeongrok
             BossSparks(fx, divider, area);
             if (IntroHiding) return;   // 시작 연출 중에는 전장 위 버튼·창을 그리지 않는다
             DrawHud(area);
-            DrawElementWheel(area);
+
             DrawMapChart(area);
             DrawSynergyTracker(area);
             DrawSkull(area);
@@ -1229,127 +1229,6 @@ namespace Cheonmyeongrok
         static IEnumerable<Recipe> ComboTabRecipes(int tab) =>
             tab == SpiritTab ? Recipes.Where(rc => rc.spirit)
             : Recipes.Where(rc => !rc.spirit && rc.result >= 12 && rc.result < 20);
-
-        // ── 소환 오행 룰렛: 전장 오른쪽 아래. 위쪽부터 시계 방향으로 목화토금수 칸을 두고,
-        //    칸의 넓이가 지금까지 소환한 비율과 같다. 비율이 바뀌면 구분선이 부드럽게 움직여 넓이가 늘고 준다.
-        //    소환 전에는 다섯 칸을 똑같이 어둡게 그린다. 칸 가운데에 오행 한자를 쓴다. ──
-        const string ElementNames = "목화토금수";
-        const int WheelSize = 128;   // 화면에는 76px로 그리므로 128이면 충분(움직이는 동안 매 프레임 다시 그리므로 작게)
-        Texture2D wheel;
-        float[] wheelShown;                                   // 지금 화면에 그린 비율(목표 비율로 다가간다)
-        readonly float[] wheelBuilt = { -1, -1, -1, -1, -1 };  // 텍스처를 만든 비율
-        bool wheelBuiltEmpty;
-
-        // 룰렛 원만 작게 둔다. 누르면 옆에 오행별 %가 열리고, 다시 누르면 닫힌다.
-        bool showWheelInfo;
-        const float WheelDiameter = 58;
-
-        Rect WheelRect(Rect area) => new Rect(area.xMax - 12 - WheelDiameter, area.yMax - 12 - WheelDiameter, WheelDiameter, WheelDiameter);
-
-        void DrawElementWheel(Rect area)
-        {
-            var counts = run.summoned;
-            if (counts == null) return;
-            int total = 0, top = 0;
-            for (int i = 0; i < 5; i++) { total += counts[i]; if (counts[i] > counts[top]) top = i; }
-
-            // 목표 비율(소환 전이면 똑같이 5등분)로 보이는 비율을 부드럽게 옮긴다.
-            if (wheelShown == null) { wheelShown = new float[5]; for (int i = 0; i < 5; i++) wheelShown[i] = total == 0 ? .2f : counts[i] / (float)total; }
-            if (Event.current.type == EventType.Repaint)
-            {
-                float k = 1 - Mathf.Exp(-Time.unscaledDeltaTime * 5);
-                for (int i = 0; i < 5; i++)
-                {
-                    float goal = total == 0 ? .2f : counts[i] / (float)total;
-                    wheelShown[i] = Mathf.Abs(goal - wheelShown[i]) < .002f ? goal : Mathf.Lerp(wheelShown[i], goal, k);
-                }
-            }
-
-            var disc = WheelRect(area);
-            if (Event.current.type == EventType.Repaint) GUI.DrawTexture(disc, ElementWheel(wheelShown, total == 0), ScaleMode.StretchToFill, true);
-            var center = disc.center;
-            float radius = WheelDiameter / 2;
-            // 원이 작아져 바늘은 한자와 겹치므로 없앴다. 가장 많은 오행은 넓이로 드러난다.
-            // 칸 가운데에 오행 한자 한 글자(칸이 너무 좁으면 생략). 소환 전에는 5등분 칸마다 쓴다.
-            float start = 0;
-            for (int i = 0; i < 5; i++)
-            {
-                float share = wheelShown[i];
-                if (share >= .08f)
-                {
-                    float mid = (start + share / 2) * Mathf.PI * 2;
-                    var at = center + new Vector2(Mathf.Sin(mid), -Mathf.Cos(mid)) * radius * (share > .6f ? .5f : .6f);
-                    string glyph = "木火土金水"[i].ToString();
-                    var box = new Rect(at.x - 10, at.y - 10, 20, 20);
-                    Label(new Rect(box.x + 1, box.y + 1, box.width, box.height), glyph, 11, new Color(0, 0, 0, .75f), TextAnchor.MiddleCenter, FontStyle.Bold);
-                    Label(box, glyph, 11, total == 0 ? new Color(1, 1, 1, .6f) : Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
-                }
-                start += share;
-            }
-            if (Hit(disc)) showWheelInfo = !showWheelInfo;
-            if (!showWheelInfo) return;
-
-            // 오행별 비율 목록(룰렛 왼쪽)
-            var info = new Rect(disc.x - 96, disc.yMax - 118, 88, 118);
-            Fill(info, new Color(.05f, .07f, .10f, .92f), 8);
-            Outline(info, new Color(.92f, .79f, .51f, .35f), 1.5f, 8);
-            for (int i = 0; i < 5; i++)
-            {
-                var row = new Rect(info.x + 10, info.y + 6 + i * 21.5f, info.width - 20, 20);
-                Fill(new Rect(row.x, row.y + 5, 10, 10), Tones[i], 2);
-                string value = total == 0 ? "-" : Mathf.RoundToInt(counts[i] * 100f / total) + "%";
-                Label(new Rect(row.x + 16, row.y, 20, row.height), ElementNames[i].ToString(), 12, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-                Label(new Rect(row.x + 30, row.y, row.width - 30, row.height), value, 12, i == top && total > 0 ? Gold : Paper, TextAnchor.MiddleRight, FontStyle.Bold);
-            }
-        }
-
-        // 룰렛 판 그림. 비율이 바뀌었을 때만 다시 만든다(구분선이 움직이는 동안만 매 프레임).
-        Color32[] wheelPixels;
-        readonly float[] wheelEdges = new float[6];
-
-        Texture2D ElementWheel(float[] shares, bool empty)
-        {
-            bool same = wheel != null && wheelBuiltEmpty == empty;
-            for (int i = 0; i < 5 && same; i++) same = wheelBuilt[i] == shares[i];
-            if (same) return wheel;
-            for (int i = 0; i < 5; i++) wheelBuilt[i] = shares[i];
-            wheelBuiltEmpty = empty;
-            if (wheel == null) wheel = new Texture2D(WheelSize, WheelSize, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            if (wheelPixels == null) wheelPixels = new Color32[WheelSize * WheelSize];
-            var pixels = wheelPixels;
-
-            // 칸 경계 각도(위쪽 0에서 시계 방향, 라디안)
-            float sum = 0;
-            for (int i = 0; i < 5; i++) sum += shares[i];
-            sum = Mathf.Max(sum, 1e-4f);
-            wheelEdges[0] = 0;
-            for (int i = 0; i < 5; i++) wheelEdges[i + 1] = wheelEdges[i] + shares[i] / sum * Mathf.PI * 2;
-            wheelEdges[5] = Mathf.PI * 2;
-
-            float half = WheelSize / 2f;
-            Color ink = Ink;
-            for (int py = 0; py < WheelSize; py++)
-            for (int px = 0; px < WheelSize; px++)
-            {
-                float dx = px + .5f - half, dy = py + .5f - half;   // 텍스처는 아래 줄부터 쌓이므로 dy가 클수록 위쪽
-                float r = Mathf.Sqrt(dx * dx + dy * dy) / half;
-                if (r > 1) { pixels[py * WheelSize + px] = new Color32(0, 0, 0, 0); continue; }
-                float angle = Mathf.Atan2(dx, dy);
-                if (angle < 0) angle += Mathf.PI * 2;
-                int seg = 4;
-                while (seg > 0 && angle < wheelEdges[seg]) seg--;
-                Color tone = Tones[seg];
-                Color color = empty ? new Color(tone.r * .35f, tone.g * .35f, tone.b * .35f, 1) : Color.Lerp(tone, Color.white, .12f);
-                // 구분선(넓이가 0인 칸은 선 하나로 겹친다)과 바깥 테두리
-                float edge = Mathf.Min(angle - wheelEdges[seg], wheelEdges[seg + 1] - angle) * r * half;
-                if (edge < 1.2f || r > .92f) color = ink;
-                float alpha = Mathf.Clamp01((1 - r) * half);   // 바깥 가장자리를 부드럽게
-                pixels[py * WheelSize + px] = new Color(color.r, color.g, color.b, alpha);
-            }
-            wheel.SetPixels32(pixels);
-            wheel.Apply(false);
-            return wheel;
-        }
 
         // ── 보스 등장 연출: 위(양진)·아래(음진)가 벌어졌다가(0~0.3초) 잠시 멈춘 뒤 다시 붙고(0.45~0.6초),
         //    붙는 순간부터 경계를 따라 번개가 찌릿거리며 사라진다(0.55~1.4초). 화면 시간 기준이라 배속과 무관하다. ──
@@ -1672,7 +1551,7 @@ namespace Cheonmyeongrok
                 || CodexButton(area).Contains(screen) || SynergyButton(area).Contains(screen) || showSynergy && SynergyRect(area).Contains(screen) || trackerShown && trackerRect.Contains(screen)
                 || AchievementsButton(area).Contains(screen) || showAchievements && AchievementsPanel(area).Contains(screen)
                 || FameButton(area).Contains(screen) || showFame && FamePanel(area).Contains(screen)
-                || WheelRect(area).Contains(screen) || OverInterface(screen);
+                || OverInterface(screen);
         }
 
         static void StatBar(Rect r, float ratio, Color color)
@@ -1712,7 +1591,7 @@ namespace Cheonmyeongrok
 
         void CloseAllPanels()
         {
-            showCombos = showAchievements = showFame = showStats = showSynergy = showWheelInfo = ticketOpen = false;
+            showCombos = showAchievements = showFame = showStats = showSynergy = ticketOpen = false;
             dock = Dock.None;
         }
 

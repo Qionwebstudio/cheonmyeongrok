@@ -1330,21 +1330,19 @@ namespace Cheonmyeongrok
             GUI.EndClip();
         }
 
-        // ── 오행 상성표(2026-12-21 사용자 요청): 어느 맵에서나 같은 그림을 오른쪽 위 맨 끝(통계 버튼 아래, 조합 시너지 현황 위)에 작게 띄운다.
+        // ── 오행 상성표(2026-12-21 사용자 요청): 어느 맵에서나 같은 그림을 전장 오른쪽 아래 끝에 띄운다(예전 소환 오행 룰렛 자리, 룰렛은 지움).
         //    오각형 안에 다섯 오행을 상생 순서로 둥글게 놓고 상극(목→토→수→화→금→목) 화살표를 별 모양으로 잇는다.
         //    아래에 짧게: 극하는 속성 · 주는 피해 +10% · 받는 피해 −10%(맵 설명 없음). ──
         const float MapChartWidth = 152, MapChartPentagon = 132, MapChartHeight = MapChartPentagon + 6 + 64;
         // 명식판 두루마리와 같은 색(2026-12-21 사용자 요청: 어둡지 않게): 종이 바탕 · 나무 갈색 테 · 짙은 갈색 글자
         static readonly Color ScrollPaper = new Color32(241, 214, 180, 245), ScrollWood = new Color32(150, 94, 62, 255),
             ScrollInk = new Color32(84, 50, 30, 255), ScrollGood = new Color32(46, 128, 58, 255);
-        bool mapChartShown;
         static readonly Color GoodTone = new Color32(126, 214, 126, 255);
         Texture2D pentagonTexture;
 
         Rect MapChartRect(Rect area)
         {
-            var stats = StatsButton(area);
-            return new Rect(stats.xMax - MapChartWidth, stats.yMax + 8, MapChartWidth, MapChartHeight);
+            return new Rect(area.xMax - 12 - MapChartWidth, area.yMax - 12 - MapChartHeight, MapChartWidth, MapChartHeight);
         }
 
         // 꼭짓점이 위인 정오각형(가장자리는 부드럽게). 색은 GUI.color로 입힌다.
@@ -1379,9 +1377,7 @@ namespace Cheonmyeongrok
 
         void DrawMapChart(Rect area)
         {
-            mapChartShown = false;
-            if (showStats || showSynergy || showAchievements || run.FortunePending) return;
-            mapChartShown = true;
+            if (run.FortunePending) return;
             var r = MapChartRect(area);
             var center = new Vector2(r.center.x, r.y + MapChartPentagon / 2 + 4);
             float outer = MapChartPentagon / 2;
@@ -1469,7 +1465,7 @@ namespace Cheonmyeongrok
             // 통계 버튼 오른쪽 끝에 맞춰 바로 아래. 라운드 시작 해골과 겹치면 그 아래로 내린다. 화면 아래쪽을 넘는 줄은 뺀다.
             var stats = StatsButton(area);
             var skull = run.Editable && run.beasts.Count > 0 ? Grow(SkullRect(area), 4) : new Rect();
-            var panel = new Rect(stats.xMax - TrackerWidth, (mapChartShown ? MapChartRect(area).yMax : stats.yMax) + 8, TrackerWidth, 0);   // 오행 상성표가 있으면 그 아래
+            var panel = new Rect(stats.xMax - TrackerWidth, stats.yMax + 8, TrackerWidth, 0);
             int rows = tracked.Count;
             panel.height = TrackerHead + rows * TrackerHeight + 4;
             if (skull.Overlaps(panel)) panel.y = skull.yMax + 4;
