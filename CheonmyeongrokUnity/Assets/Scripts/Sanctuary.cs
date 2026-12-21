@@ -485,9 +485,9 @@ namespace Cheonmyeongrok
 
         // ── 화면 배치(Width×Height 기준, 오른쪽·가운데 요소는 Width에 맞춰 둔다) ──
         // 명식판: 폭 460(디자인 1130×508을 축소) → 화면 가운데 아래. 오른쪽에 동그란 소환 버튼(전투 중엔 멈춤·배속).
-        const float BoardScreenWidth = 460;
-        static readonly Rect BoardRect = new Rect((Width - BoardScreenWidth) / 2, Height - 8 - BoardScreenWidth * 508 / 1130,
-            BoardScreenWidth, BoardScreenWidth * 508 / 1130);
+        const float BoardScreenWidth = 640;
+        static Rect BoardRect => new Rect((Width - BoardScreenWidth) / 2, Height - 8 - BoardScreenWidth * BoardHeight / BoardWidth,
+            BoardScreenWidth, BoardScreenWidth * BoardHeight / BoardWidth);
         // 오른쪽 위: 새 원정(도감은 왼쪽 위 아이콘, 디자인 전환 버튼은 없앴다)
         // 2026-12-17 사용자 요청: 가운데 정보줄(라이프·재화·총 라운드)과 겹치지 않게 작게 줄여, 정보줄 오른쪽 끝 ~ 일시정지 버튼 사이 가운데에 둔다.
         //   [0] 새 원정(오른쪽) · [1] 연습(왼쪽)
@@ -2525,7 +2525,8 @@ namespace Cheonmyeongrok
         // ── 명식판: 1130×712 디자인 좌표로 그린 뒤 영역 폭에 맞춰 스케일한다(글자는 Label이 실제 크기로 다시 그려 선명하다).
         //    반환값은 정수 줄까지 포함한 아래쪽 y. ──
         // 명식판 높이: 기둥 이름·음양·천간·지지·기둥 리롤까지(공명 줄·소환 예정·큰 버튼·정보 줄은 없앴다)
-        const float BoardWidth = 1130, BoardHeight = 508;
+        static float BoardWidth => Layout.board.w;
+        static float BoardHeight => Layout.board.h;
         static readonly Color Navy = new Color32(19, 25, 35, 255);
         static readonly Color Line = new Color(.92f, .79f, .51f, .2f);
         static readonly Color Cream = new Color32(236, 228, 210, 255);
@@ -2535,95 +2536,140 @@ namespace Cheonmyeongrok
         static readonly Color[] TileTones = { new Color32(58,120,86,255), new Color32(140,66,62,255), new Color32(100,108,120,255), new Color32(136,108,56,255), new Color32(54,92,138,255) };
         static Texture2D vertical;
 
+        // 위치와 그림 이름은 보관된 조립표 v2를 그대로 읽는다. 화면 좌표는 한 배율로 바꾼다.
+        [System.Serializable] sealed class BoardSize { public float w, h; public string file; }
+        [System.Serializable] sealed class BoardPillar
+        {
+            public float[] label, pill, top, bottom, resonance, tier, button;
+            public float[] stemText, stemNameText, branchText, nameText, animal;
+            public float[] elementTopText, elementBottomText, columnIcon, taegeukIcon;
+        }
+        [System.Serializable] sealed class BoardRight { public float[] label, all, stems, branches; }
+        [System.Serializable] sealed class BoardSummon { public float[] free, button; }
+        [System.Serializable] sealed class BoardFiles
+        {
+            public string label, pillYang, pillYin, resonance, tier, button, rightLabel, rightButton;
+            public string free, summon, summonOff, glow;
+        }
+        [System.Serializable] sealed class BoardPolarity { public string yangText, yinText; }
+        [System.Serializable] sealed class BoardIcons { public float[] reroll, swapTop, swapBottom, star, freeReroll; }
+        [System.Serializable] sealed class BoardLayout
+        {
+            public int version;
+            public BoardSize board;
+            public BoardPillar[] pillars;
+            public BoardRight right;
+            public BoardSummon summon;
+            public BoardFiles files;
+            public BoardPolarity polarityStyle;
+            public BoardIcons iconSlots;
+            public float glowPad;
+        }
+        static BoardLayout boardLayout;
+        static BoardLayout Layout => boardLayout ?? (boardLayout = JsonUtility.FromJson<BoardLayout>(
+            Resources.Load<TextAsset>("Art/ui/myeongsik/layout").text));
+        static readonly string[] BoardElements = { "wood", "fire", "earth", "metal", "water" };
+        static readonly string[] BoardAnimals = { "rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig" };
+        static Rect BoardSlot(float[] slot) => new Rect(slot[0], slot[1], slot[2], slot[3]);
+        static Rect BoardScreenSlot(float[] slot)
+        {
+            Rect r = BoardSlot(slot);
+            float s = BoardRect.width / BoardWidth;
+            return new Rect(BoardRect.x + r.x * s, BoardRect.y + r.y * s, r.width * s, r.height * s);
+        }
+        bool BoardArt(Rect r, string file) => Paint(r, "ui/myeongsik/" + System.IO.Path.GetFileNameWithoutExtension(file), ScaleMode.StretchToFill);
+        static Color BoardInk(bool yang)
+        {
+            ColorUtility.TryParseHtmlString(yang ? Layout.polarityStyle.yangText : Layout.polarityStyle.yinText, out var color);
+            return color;
+        }
+        // 작은 부품도 손가락으로 누를 수 있도록 그림은 유지하고 클릭 영역만 40px 이상으로 넓힌다.
+        static Rect BoardTouch(Rect r)
+        {
+            float min = 40 * BoardWidth / BoardScreenWidth;
+            return new Rect(r.center.x - Mathf.Max(min, r.width) / 2, r.center.y - Mathf.Max(min, r.height) / 2,
+                Mathf.Max(min, r.width), Mathf.Max(min, r.height));
+        }
+        bool BoardControl(float[] slot, string file, string icon, float[] iconSlot)
+        {
+            Rect r = BoardSlot(slot);
+            BoardArt(r, file);
+            BoardArt(BoardSlot(iconSlot), icon);
+            if (GUI.enabled && Hover(BoardTouch(r))) Outline(r, Gold, 3, 15);
+            return Hit(BoardTouch(r));
+        }
+
         float DrawBoard(Rect area)
         {
             float s = area.width / BoardWidth;
             Matrix4x4 screen = GUI.matrix;
             GUI.matrix = screen * Matrix4x4.TRS(area.position, Quaternion.identity, new Vector3(s, s, 1));
-            // 명식·정비 단계 모두 명식을 고칠 수 있다. 단 리롤·전환은 돌리기를 누른 뒤에만(2026-12-18).
-            bool prepare = run.Editable && !run.FortunePending;
-            bool afford = run.CanRoll(data);
-            bool on = GUI.enabled;
-
+            bool prepare = run.Editable && !run.FortunePending && run.spun;
+            bool afford = run.CanRoll(data), on = GUI.enabled;
             var frame = new Rect(0, 0, BoardWidth, BoardHeight);
-            Fill(frame, BoardFill, 10);
-            Outline(frame, caveTheme ? PanelEdge : new Color(1, 1, 1, .06f), caveTheme ? 2.5f : 1.5f, 10);
-
-            // 같은 동물(같은 지지) 공명 수: 2개 이상이면 그 지지 칸에 소환될 등급을 표시한다(예: ×2 성체).
+            var layout = Layout;
+            var files = layout.files;
+            BoardArt(frame, layout.board.file);
             var counts = run.ResonanceCounts();
             for (int i = 0; i < run.hand.Length; i++)
             {
                 int card = run.hand[i], stem = Stem(card), branch = Branch(card);
-                bool lit = Resonates(card);
+                bool lit = Resonates(card), yang = stem % 2 == 0;
                 int same = lit ? counts[branch] : 0;
-                float x = 18 + i * 262, cx = x + 126;
-                var top = new Rect(x, 130, 252, 145);
-                var bottom = new Rect(x, 285, 252, 155);
-                // 마우스를 올린 기둥은 위아래 칸 모두 금색 테두리
-                bool focus = new Rect(x, top.y, top.width, bottom.yMax - top.y).Contains(Event.current.mousePosition);
-
-                Label(new Rect(cx - 90, 18, 180, 52), Pillars[i], 40, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-                // 음양 전환 버튼 (무료): 음은 "☯ 음"(어두운 바탕), 양은 "양 ☯"(금빛 바탕)
+                var p = layout.pillars[i];
+                Rect top = BoardSlot(p.top), bottom = BoardSlot(p.bottom), pill = BoardSlot(p.pill);
+                BoardArt(BoardSlot(p.label), files.label);
+                Label(BoardSlot(p.label), Pillars[i], 38, BoardInk(true), TextAnchor.MiddleCenter, FontStyle.Bold);
                 GUI.enabled = on && prepare;
-                var pill = new Rect(cx - 50, 74, 100, 44);
-                bool yin = stem % 2 == 1;
-                Fill(pill, yin ? new Color32(34, 46, 62, 255) : new Color32(104, 80, 44, 255), 22);
-                Outline(pill, Hover(pill) ? Gold : yin ? new Color(.7f, .78f, .9f, .35f) : new Color(.92f, .79f, .51f, .7f), Hover(pill) ? 2.5f : 1.5f, 22);
-                Label(pill, yin ? "☯ 음" : "양 ☯", 27, GUI.enabled ? (yin ? Cream : new Color32(250, 226, 170, 255)) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-                if (Hit(pill)) { var before = (int[])run.hand.Clone(); if (run.Flip(i)) { StartTileFx(before, TileFx.Flip, i, 0, 0); StartTileFx(before, TileFx.Flip, i, 1, .05f); Save(); } }
-
-                GUI.enabled = on && afford;
-                // 칸 그림(리롤·전환 연출 중이면 예전 칸과 새 칸을 움직여 그린다)
-                bool moving = AnimatedTile(top, i, 0, card) | AnimatedTile(bottom, i, 1, card);
-                if (Icon(new Rect(top.xMax - 42, top.yMax - 42, 32, 32), "↻", 28, new Color(1, 1, 1, .75f))) Reroll(i, Part.Stem);
-                if (Icon(new Rect(bottom.xMax - 42, bottom.yMax - 42, 32, 32), "↻", 28, new Color(1, 1, 1, .75f))) Reroll(i, Part.Branch);
-                // 연출 중에는 공명 표시를 잠깐 숨긴다(칸이 자리에 들어온 뒤 뜬다).
-                if (moving) { lit = false; focus = false; same = 0; }
-
-                // 강조: 공명·마우스 올림(금색 테두리)
-                if (lit || focus)
+                BoardArt(pill, yang ? files.pillYang : files.pillYin);
+                Label(new Rect(pill.x, pill.y, pill.width * .6f, pill.height), yang ? "양" : "음", 34, BoardInk(yang), TextAnchor.MiddleCenter, FontStyle.Bold);
+                BoardArt(BoardSlot(p.taegeukIcon), "icon-taegeuk.png");
+                var pillHit = BoardTouch(pill);
+                // 넓힌 음양 버튼이 천간 칸을 가리지 않도록 위쪽 여백으로 옮긴다.
+                if (pillHit.yMax > top.y) pillHit.y = top.y - pillHit.height;
+                if (Hit(pillHit))
                 {
-                    if (lit) { Glow(top, Gold); Glow(bottom, Gold); }
-                    Outline(top, Gold, 3, 9);
-                    Outline(bottom, Gold, 3, 9);
+                    var before = (int[])run.hand.Clone();
+                    if (run.Flip(i)) { StartTileFx(before, TileFx.Flip, i, 0, 0); StartTileFx(before, TileFx.Flip, i, 1, .05f); Save(); }
+                }
+                GUI.enabled = on && afford;
+                bool moving = AnimatedTile(top, i, 0, card) | AnimatedTile(bottom, i, 1, card);
+                // 한 칸 리롤은 칸을 눌러 실행한다. 이웃 칸과 겹치는 테두리 6px는 입력에서 뺀다.
+                if (Hit(Grow(top, -6))) Reroll(i, Part.Stem);
+                if (Hit(Grow(bottom, -6))) Reroll(i, Part.Branch);
+                if (moving) { lit = false; same = 0; }
+                if (!moving && (lit || (GUI.enabled && (Hover(top) || Hover(bottom)))))
+                {
+                    float pad = layout.glowPad;
+                    BoardArt(new Rect(top.x - pad, top.y - pad, top.width + 2 * pad, top.height + 2 * pad), files.glow);
+                    BoardArt(new Rect(bottom.x - pad, bottom.y - pad, bottom.width + 2 * pad, bottom.height + 2 * pad), files.glow);
                 }
                 if (lit)
                 {
-                    // 공명 표시: 위아래 칸 사이 정가운데
-                    var tag = new Rect(cx - 62, (top.yMax + bottom.y) / 2 - 19, 124, 38);
-                    Fill(tag, new Color32(24, 22, 18, 255), 19);
-                    Outline(tag, Gold, 2, 19);
-                    Label(tag, "✦ 공명", 26, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    BoardArt(BoardSlot(p.resonance), files.resonance);
+                    Label(BoardSlot(p.resonance), "✦ 공명", 29, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
                 if (same >= 2)
                 {
-                    // 같은 동물 공명 2개 이상: 지지 칸 아래 가장자리에 소환될 등급(그 등급 색)
                     int tier = Mathf.Min(3, same - 1);
-                    Color tone = TierColor(branch, tier);
-                    var tag = new Rect(cx - 74, bottom.yMax - 19, 148, 38);
-                    Fill(tag, new Color32(18, 22, 30, 255), 19);
-                    Outline(tag, tone, 2, 19);
-                    Label(tag, $"×{same} {TierNames[tier]}", 26, tone, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    BoardArt(BoardSlot(p.tier), files.tier);
+                    Label(BoardSlot(p.tier), $"×{same} {TierNames[tier]}", 29, TierColor(branch, tier), TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
-                // 기둥 리롤
-                if (Icon(new Rect(cx - 30, 452, 60, 46), "↓↑", 34, IconGold)) Reroll(i, Part.All);
+                if (BoardControl(p.button, files.button, "icon-column.png", p.columnIcon)) Reroll(i, Part.All);
                 GUI.enabled = on;
             }
-
-            // 오른쪽 열: "명식" + 전체 리롤, 천간 행·지지 행 리롤
-            Label(new Rect(1052, 18, 72, 52), "명식", 34, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            BoardArt(BoardSlot(layout.right.label), files.rightLabel);
+            Label(BoardSlot(layout.right.label), "명식", 34, BoardInk(true), TextAnchor.MiddleCenter, FontStyle.Bold);
             GUI.enabled = on && afford;
-            if (Icon(new Rect(1062, 74, 52, 52), "↻", 42, IconGold)) Reroll(-1, Part.All);
-            if (Icon(new Rect(1062, 176, 52, 52), "⇄", 40, IconGold)) Reroll(-1, Part.Stem);
-            if (Icon(new Rect(1062, 336, 52, 52), "⇄", 40, IconGold)) Reroll(-1, Part.Branch);
+            if (BoardControl(layout.right.all, files.rightButton, "icon-reroll.png", layout.iconSlots.reroll)) Reroll(-1, Part.All);
+            if (BoardControl(layout.right.stems, files.rightButton, "icon-swap.png", layout.iconSlots.swapTop)) Reroll(-1, Part.Stem);
+            if (BoardControl(layout.right.branches, files.rightButton, "icon-swap.png", layout.iconSlots.swapBottom)) Reroll(-1, Part.Branch);
             GUI.enabled = on;
             DrawSpentBoard(frame);
-
             GUI.matrix = screen;
             DrawBoardSide();
             return area.y + BoardHeight * s;
         }
-
         // ── 이미 소환한 명식(2026-12-21 사용자 요청): 소환한 뒤 다시 돌리기 전까지(돌리지 않은 채 라운드를 넘긴 명식도) 명식판 불이 꺼지듯
         //    전체가 어두워지고 가운데 '소환 완료' 딱지가 뜬다. 돌리면 다시 밝아진다. 어두워지고 밝아지는 데 약 0.3초. ──
         float boardDim;
@@ -2643,7 +2689,7 @@ namespace Cheonmyeongrok
         }
 
         // ── 명식판 오른쪽 동그란 버튼: 명식 단계에는 '소환', 전투 중에는 배속(일시정지는 오른쪽 위 ㅣㅣ 버튼) ──
-        static Rect SideCircle => new Rect(BoardRect.xMax + 12, BoardRect.center.y - 39, 78, 78);
+        static Rect SideCircle => BoardScreenSlot(Layout.summon.button);
         static Rect SpeedCircle => new Rect(BoardRect.xMax + 21, BoardRect.yMax - 78, 60, 60);
 
         void DrawBoardSide()
@@ -2655,12 +2701,12 @@ namespace Cheonmyeongrok
                 r.position += BombJitter();
                 // 리롤 비용 표: 버튼 바로 위, 돌리기 뒤에만(그때부터 무료 리롤이 주어진다). 무료가 남으면 "무료 n회", 다 쓰면 다음 리롤 정수(모자라면 빨강).
                 int freeLeft = run.FreeRollsLeft(data), cost = run.RollCost(data);
-                // 2026-12-15 사용자 요청: 106×52 → 64×32(너무 작아 안 보임) → 84×42(처음의 약 80%)
-                var tag = new Rect(r.center.x - 42, r.y - 48, 84, 42);
+                // 비용표와 소환 버튼도 같은 조립표 좌표를 화면 배율로 바꿔 쓴다.
+                var tag = BoardScreenSlot(Layout.summon.free);
                 if (run.spun)
                 {
                     bool paid = freeLeft == 0, poor = paid && run.essence < cost;
-                    Fill(tag, new Color(.04f, .06f, .09f, .9f), 8);
+                    BoardArt(tag, Layout.files.free);
                     Outline(tag, paid ? (poor ? Warn : Gold) : new Color(1, 1, 1, .18f), paid ? 1.5f : 1, 8);
                     Label(new Rect(tag.x, tag.y + 2, tag.width, 15), "리롤 비용", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                     if (paid)
@@ -2671,7 +2717,7 @@ namespace Cheonmyeongrok
                         EssenceIcon(new Vector2(left + 7, tag.y + 29), 7);
                         Label(new Rect(left + 19, tag.y + 18, tw + 6, 22), rollPrice, 17, poor ? Warn : Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
                     }
-                    else Label(new Rect(tag.x, tag.y + 18, tag.width, 22), $"무료 {freeLeft}회", 14, new Color32(142, 224, 122, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
+                    else Label(new Rect(tag.x, tag.y + 18, tag.width, 22), $"무료 {freeLeft}", 14, new Color32(142, 224, 122, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
                 // 버튼(2026-12-18 사용자 결정): 처음에는 '돌리기' + 금전 비용 → 누르면 명식판 전체가 새로 나오고 '소환'(금전 표시 없음)으로 바뀐다.
                 // 소환하면 명식은 그대로 두고 다시 '돌리기'(오른 비용)로 돌아간다. 금전이 모자라면 어둡게, 비용은 빨강.
@@ -2686,16 +2732,16 @@ namespace Cheonmyeongrok
                     float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 4);
                     Outline(new Rect(r.x - 7, r.y - 7, r.width + 14, r.height + 14), new Color(1, .85f, .5f, .25f + .45f * pulse), 2.5f, r.width / 2 + 7);
                 }
-                Fill(r, !can ? new Color32(96, 90, 78, 255) : over ? new Color32(245, 219, 160, 255) : new Color32(228, 199, 135, 255), r.width / 2, Vertical);
-                Outline(r, new Color32(176, 140, 80, 255), 2, r.width / 2);
+                BoardArt(r, can ? Layout.files.summon : Layout.files.summonOff);
+                if (over) Outline(r, Gold, 2, r.width / 2);
                 Color ink = can ? new Color32(42, 33, 20, 255) : new Color32(40, 36, 30, 255);
                 if (spin)
                 {
-                    Label(new Rect(r.x, r.y + 12, r.width, 26), "돌리기", 18, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Label(new Rect(r.x, r.center.y - 28, r.width, 26), "돌리기", 18, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
                     text.fontSize = 16; text.fontStyle = FontStyle.Bold;
                     float pw = text.CalcSize(new GUIContent(price.ToString())).x, px = r.center.x - (14 + 4 + pw) / 2;
-                    GoldIcon(new Vector2(px + 7, r.y + 50), 7);
-                    Label(new Rect(px + 18, r.y + 38, pw + 6, 24), price.ToString(), 16, can ? new Color32(110, 70, 20, 255) : (Color32)Warn, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    GoldIcon(new Vector2(px + 7, r.center.y + 13), 7);
+                    Label(new Rect(px + 18, r.center.y + 1, pw + 6, 24), price.ToString(), 16, can ? new Color32(110, 70, 20, 255) : (Color32)Warn, TextAnchor.MiddleLeft, FontStyle.Bold);
                 }
                 else Label(r, "소환", 22, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
                 GUI.enabled = on && can;
@@ -3015,42 +3061,51 @@ namespace Cheonmyeongrok
             tileFxOld[k] = before[column];
         }
 
-        // 칸 하나(천간 row 0 · 지지 row 1)의 내용
-        void TileFace(Rect r, int row, int card)
+        // 연출 중 이동한 칸에도 조립표의 글자·동물 위치를 같은 비율로 옮긴다.
+        static Rect TileSlot(Rect tile, Rect original, float[] slot)
         {
-            if (row == 0)
+            float sx = tile.width / original.width, sy = tile.height / original.height;
+            return new Rect(tile.x + (slot[0] - original.x) * sx, tile.y + (slot[1] - original.y) * sy, slot[2] * sx, slot[3] * sy);
+        }
+        void TileFace(Rect r, int row, int card, int column)
+        {
+            var p = Layout.pillars[column];
+            bool stemRow = row == 0;
+            int index = stemRow ? Stem(card) : Branch(card);
+            int element = stemRow ? StemElement(card) : BranchElements[index];
+            bool yang = index % 2 == 0;
+            Rect original = BoardSlot(stemRow ? p.top : p.bottom);
+            BoardArt(r, "tile-" + BoardElements[element] + (yang ? "-yang.png" : "-yin.png"));
+            Color ink = BoardInk(yang);
+            Label(TileSlot(r, original, stemRow ? p.stemText : p.branchText),
+                (stemRow ? Stems[index] : Branches[index]).ToString(), 78, ink, TextAnchor.MiddleCenter);
+            Label(TileSlot(r, original, stemRow ? p.stemNameText : p.nameText),
+                stemRow ? StemNames[index].ToString() : AnimalNames[index],
+                30, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(TileSlot(r, original, stemRow ? p.elementTopText : p.elementBottomText),
+                "木火土金水"[element].ToString(), 30, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (!stemRow)
             {
-                int stem = Stem(card), element = StemElement(card);
-                BoardTile(r, element, stem % 2 == 0, true);
-                Label(new Rect(r.x + 14, r.y + 8, 124, 96), Stems[stem].ToString(), 84, HanjaTone(element, stem % 2 == 0), TextAnchor.MiddleCenter);
-                Label(new Rect(r.x + 14, r.y + 98, 124, 34), StemNames[stem].ToString(), 28, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-                Badge(r, element);
-            }
-            else
-            {
-                int branch = Branch(card), element = BranchElements[branch];
-                BoardTile(r, element, branch % 2 == 0, false);
-                Paint(new Rect(r.x + 116, r.y + 8, 130, 116), "animals/animal-" + branch);
-                Label(new Rect(r.x + 14, r.y + 8, 124, 96), Branches[branch].ToString(), 84, HanjaTone(element, branch % 2 == 0), TextAnchor.MiddleCenter);
-                Label(new Rect(r.x + 24, r.yMax - 52, 170, 36), $"{BranchNames[branch]} · {AnimalNames[branch]}", 28, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
-                Badge(r, element);
+                Rect slot = TileSlot(r, original, p.animal);
+                float size = Mathf.Min(slot.width, slot.height);
+                // 정사각형 원본을 발끝 아래·가로 가운데에 맞춘다. UI 동물은 왼쪽 보기를 유지한다.
+                BoardArt(new Rect(slot.center.x - size / 2, slot.yMax - size, size, size), "animal-" + BoardAnimals[index] + ".png");
             }
         }
-
         // 투명도 alpha로 칸 내용을 그린다(글자·그림은 GUI.color, 바탕은 Fade).
-        void FadedFace(Rect r, int row, int card, float alpha)
+        void FadedFace(Rect r, int row, int card, float alpha, int column)
         {
             if (alpha <= .01f) return;
             Color color = GUI.color;
             GUI.color = new Color(color.r, color.g, color.b, color.a * alpha);
             Fade = alpha;
-            TileFace(r, row, card);
+            TileFace(r, row, card, column);
             Fade = 1;
             GUI.color = color;
         }
 
         // 칸을 offset만큼 옮기고 가운데를 축으로 angle도 기울여 투명도 alpha로 그린다.
-        void TiltedFace(Rect r, int row, int card, float alpha, Vector2 offset, float angle)
+        void TiltedFace(Rect r, int row, int card, float alpha, Vector2 offset, float angle, int column)
         {
             if (alpha <= .01f) return;
             var moved = new Rect(r.x + offset.x, r.y + offset.y, r.width, r.height);
@@ -3059,7 +3114,7 @@ namespace Cheonmyeongrok
             GUI.matrix = matrix * Matrix4x4.TRS(axis, Quaternion.Euler(0, 0, angle), Vector3.one) * Matrix4x4.TRS(-axis, Quaternion.identity, Vector3.one);
             clipDepth++;
             PlainTile = Mathf.Abs(angle) > .5f;
-            FadedFace(moved, row, card, alpha);
+            FadedFace(moved, row, card, alpha, column);
             PlainTile = false;
             clipDepth--;
             GUI.matrix = matrix;
@@ -3070,12 +3125,12 @@ namespace Cheonmyeongrok
         {
             int k = column * 2 + row;
             var fx = tileFx[k];
-            if (fx == TileFx.None) { TileFace(r, row, card); return false; }
+            if (fx == TileFx.None) { TileFace(r, row, card, column); return false; }
             float time = fx == TileFx.Swipe || fx == TileFx.Rise ? SwipeTime : fx == TileFx.Swap ? SwapTime : FlipTime;
             float p = (Time.unscaledTime - tileFxAt[k]) / time;
             int old = tileFxOld[k];
-            if (p >= 1) { tileFx[k] = TileFx.None; TileFace(r, row, card); return false; }
-            if (p < 0) { TileFace(r, row, old); return true; }
+            if (p >= 1) { tileFx[k] = TileFx.None; TileFace(r, row, card, column); return false; }
+            if (p < 0) { TileFace(r, row, old, column); return true; }
             if (Event.current.type != EventType.Repaint) return true;
             float e = 1 - (1 - p) * (1 - p) * (1 - p);   // 처음 빠르고 끝에 느리게
             if (fx == TileFx.Swipe || fx == TileFx.Rise)
@@ -3084,11 +3139,11 @@ namespace Cheonmyeongrok
                 bool across = fx == TileFx.Swipe;
                 BeginClipAt(new Rect(0, 0, BoardWidth, BoardHeight));
                 clipDepth++;
-                float travel = across ? BoardWidth - 18 : BoardHeight - 130;
+                float travel = across ? BoardWidth : BoardHeight;
                 var dir = across ? new Vector2(1, 0) : new Vector2(0, 1);
                 Vector2 oldAt = r.position - dir * travel * e, newAt = r.position + dir * travel * (1 - e);
-                TileFace(new Rect(oldAt, r.size), row, old);
-                TileFace(new Rect(newAt, r.size), row, card);
+                TileFace(new Rect(oldAt, r.size), row, old, column);
+                TileFace(new Rect(newAt, r.size), row, card, column);
                 // 새 칸 앞머리를 따라가는 빛줄기
                 if (across)
                 {
@@ -3109,14 +3164,14 @@ namespace Cheonmyeongrok
                 // 예전 칸: 칸 왼쪽 사분원(중심 = 칸 왼쪽 R)을 따라 위로 떠올랐다가 왼쪽으로 휘어 나가며, 진행 방향으로 기울고 흐려진다.
                 float a = Mathf.Clamp01(p / .7f), go = a * a;
                 float phi = go * Mathf.PI / 2;
-                TiltedFace(r, row, old, 1 - go, new Vector2(-R + R * Mathf.Cos(phi), -R * Mathf.Sin(phi)), -SwapTilt * go);
+                TiltedFace(r, row, old, 1 - go, new Vector2(-R + R * Mathf.Cos(phi), -R * Mathf.Sin(phi)), -SwapTilt * go, column);
                 // 새 칸: 칸 오른쪽 사분원(중심 = 칸 오른쪽 R)을 따라 오른쪽 위에서 왼쪽으로 휘어 내려와 박히며, 기울기가 0으로 돌아온다.
                 float b = Mathf.Clamp01((p - .12f) / .88f);
                 if (p >= .12f)
                 {
                     float s = 1 - (1 - b) * (1 - b) * (1 - b);
                     float theta = (Mathf.PI / 2) * (1 + s);
-                    TiltedFace(r, row, card, Mathf.Clamp01(b * 3), new Vector2(R + R * Mathf.Cos(theta), -R * Mathf.Sin(theta)), SwapTilt * (1 - s));
+                    TiltedFace(r, row, card, Mathf.Clamp01(b * 3), new Vector2(R + R * Mathf.Cos(theta), -R * Mathf.Sin(theta)), SwapTilt * (1 - s), column);
                     // 자리에 들어오는 순간 테두리 번쩍
                     if (b > .8f) Outline(r, new Color(1, .92f, .7f, (1 - b) * 5), 3, 9);
                 }
@@ -3130,7 +3185,7 @@ namespace Cheonmyeongrok
                 var axis = r.center;
                 GUI.matrix = matrix * Matrix4x4.TRS(axis, Quaternion.identity, new Vector3(Mathf.Max(.02f, sx), 1, 1)) * Matrix4x4.TRS(-axis, Quaternion.identity, Vector3.one);
                 clipDepth++;
-                TileFace(r, row, first ? old : card);
+                TileFace(r, row, first ? old : card, column);
                 // 기울어진 면의 그늘과 왼쪽 → 오른쪽으로 지나가는 빛
                 Fill(r, new Color(0, 0, 0, .45f * (1 - sx)), 9);
                 float sweep = Mathf.Lerp(-30, r.width + 30, p);
