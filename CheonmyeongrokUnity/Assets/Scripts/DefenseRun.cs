@@ -11,7 +11,7 @@ namespace Cheonmyeongrok
         //   늘 curveRounds(40)라운드 판의 w라운드와 같다. 20라운드 맵은 그 앞 20라운드, 끝없는 모드는 40 뒤로도 이어진다.
         //   waves는 맵이 없던 예전 저장의 판 길이로만 쓴다.
         public int curveRounds = 40;
-        // 맵(2026-12-21 사용자 결정): kind "element" = 목화토금수 튜토리얼 맵(20라운드), "hunt" = 동물 사냥 맵(30~40라운드),
+        // 맵(2026-12-21 사용자 결정): kind "element" = 목화토금수 맵(나중에 20라운드 튜토리얼, 2026-12-21 사용자 요청으로 일단 40라운드), "hunt" = 동물 사냥 맵(30~40라운드),
         //   "endless" = 끝없는 모드(waves 0, 라이프가 다할 때까지). soon이면 맵 선택에 '준비 중'으로 잠겨 보인다.
         //   element: 그 맵의 오행(-1 없음, 지금은 배경·분류용). DefenseRun.map은 이 배열의 번호다(0–4는 예전 저장과 같은 목화토금수).
         [Serializable] public sealed class MapRule { public string name, kind, background; public int waves, element = -1; public bool soon; }

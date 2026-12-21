@@ -3,11 +3,11 @@
   "waves": 40,
   "curveRounds": 40,
   "maps": [
-    {"name": "이끼마루", "kind": "element", "element": 0, "waves": 20, "background": "backgrounds/field-wood"},
-    {"name": "노을재", "kind": "element", "element": 1, "waves": 20, "background": "backgrounds/field-fire"},
-    {"name": "선돌벌", "kind": "element", "element": 2, "waves": 20, "background": "backgrounds/field-earth"},
-    {"name": "해무리언덕", "kind": "element", "element": 3, "waves": 20, "background": "backgrounds/field-metal"},
-    {"name": "윤슬여울", "kind": "element", "element": 4, "waves": 20, "background": "backgrounds/field-water"},
+    {"name": "이끼마루", "kind": "element", "element": 0, "waves": 40, "background": "backgrounds/field-wood"},
+    {"name": "노을재", "kind": "element", "element": 1, "waves": 40, "background": "backgrounds/field-fire"},
+    {"name": "선돌벌", "kind": "element", "element": 2, "waves": 40, "background": "backgrounds/field-earth"},
+    {"name": "해무리언덕", "kind": "element", "element": 3, "waves": 40, "background": "backgrounds/field-metal"},
+    {"name": "윤슬여울", "kind": "element", "element": 4, "waves": 40, "background": "backgrounds/field-water"},
     {"name": "십이지 사냥터", "kind": "hunt", "element": -1, "waves": 40, "background": "backgrounds/crystal-cave"},
     {"name": "끝없는 길", "kind": "endless", "element": -1, "waves": 0, "background": "backgrounds/crystal-cave", "soon": true}
   ],
