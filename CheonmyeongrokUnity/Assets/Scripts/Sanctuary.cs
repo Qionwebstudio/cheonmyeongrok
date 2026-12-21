@@ -3214,6 +3214,7 @@ namespace Cheonmyeongrok
             float sx = tile.width / original.width, sy = tile.height / original.height;
             return new Rect(tile.x + (slot[0] - original.x) * sx, tile.y + (slot[1] - original.y) * sy, slot[2] * sx, slot[3] * sy);
         }
+        // 2026-12-21 사용자 결정: 명식 칸 디자인은 Codex가 만든 칸(그림·글자색·글자 크기·배치)을 그대로 쓰고 크기만 BoardTileRect에 맞춘다.
         void TileFace(Rect r, int row, int card, int column)
         {
             var p = Layout.pillars[column];
@@ -3222,21 +3223,15 @@ namespace Cheonmyeongrok
             int element = stemRow ? StemElement(card) : BranchElements[index];
             bool yang = index % 2 == 0;
             Rect original = BoardSlot(stemRow ? p.top : p.bottom);
-            // 2026-12-21 사용자 요청: 새 명식 칸 그림(금테)은 그대로 두고 색만 이전 명식판 음양오행 색으로.
-            // 금테 안쪽(그림 281×151에서 좌우·위 11, 아래 13, 모서리 약 22)을 이전 색 세로 그라데이션(음은 어둡게)으로 덮는다(왼쪽 위 흰 광택 줄은 2026-12-21 사용자 요청으로 뺌).
             BoardArt(r, "tile-" + BoardElements[element] + (yang ? "-yang.png" : "-yin.png"));
-            float kx = r.width / original.width, ky = r.height / original.height;
-            var inner = new Rect(r.x + 11 * kx, r.y + 11 * ky, r.width - 22 * kx, r.height - 24 * ky);
-            Fill(inner, TileTone(element, yang), 20 * Mathf.Min(kx, ky), Vertical);
-            // 글자색도 이전 명식판: 한자는 오행 색을 밝힌 색, 이름은 크림색
-            Color hanja = HanjaTone(element, yang);
-            // 2026-12-21 사용자 요청: 한자를 모두 키우고(78 → 96, 오행 30 → 38), 천간 칸은 한자와 그 아래 이름을 칸 가로 가운데에 둔다.
-            Rect big = TileSlot(r, original, stemRow ? p.stemText : p.branchText), name = TileSlot(r, original, stemRow ? p.stemNameText : p.nameText);
-            if (stemRow) { big.x = r.x; big.width = r.width; name.x = r.x; name.width = r.width; }
-            Label(big, (stemRow ? Stems[index] : Branches[index]).ToString(), 96, hanja, TextAnchor.MiddleCenter);
-            Label(name, stemRow ? StemNames[index].ToString() : AnimalNames[index], 30, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Rect mark = TileSlot(r, original, stemRow ? p.elementTopText : p.elementBottomText);
-            Label(Grow(mark, 6), "木火土金水"[element].ToString(), 38, hanja, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Color ink = BoardInk(yang);
+            Label(TileSlot(r, original, stemRow ? p.stemText : p.branchText),
+                (stemRow ? Stems[index] : Branches[index]).ToString(), 78, ink, TextAnchor.MiddleCenter);
+            Label(TileSlot(r, original, stemRow ? p.stemNameText : p.nameText),
+                stemRow ? StemNames[index].ToString() : AnimalNames[index],
+                30, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(TileSlot(r, original, stemRow ? p.elementTopText : p.elementBottomText),
+                "木火土金水"[element].ToString(), 30, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
             if (!stemRow)
             {
                 Rect slot = TileSlot(r, original, p.animal);
