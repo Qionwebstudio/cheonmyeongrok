@@ -729,8 +729,8 @@ namespace Cheonmyeongrok
                 int gems = BountyEssence(boss, data);
                 if (gems > 0) IconAmount(new Rect(cell.x, cell.y + 61, cell.width, 18), 3, gems.ToString(), 12, amount);
                 else Label(new Rect(cell.x, cell.y + 61, cell.width, 18), "–", 12, new Color(1, 1, 1, .25f), TextAnchor.MiddleCenter);
-                // 놓치면 잃는 라이프(마지막 보스는 바로 실패)
-                Label(new Rect(cell.x, cell.y + 82, cell.width, 16), boss >= count ? "놓치면 실패" : $"♥−{data.bounty.penalty[boss - 1]}", 11, lit ? Warn : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                // 놓치면 잃는 라이프(2026-12-21부터 마지막 보스도 바로 실패가 아니라 penalty만큼)
+                Label(new Rect(cell.x, cell.y + 82, cell.width, 16), $"♥−{data.bounty.penalty[boss - 1]}", 11, lit ? Warn : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 if (Hit(cell)) { run.SetChallenge(!chosen, boss, data); Save(); }
             }
             GUI.enabled = on;
@@ -2611,10 +2611,29 @@ namespace Cheonmyeongrok
             if (Icon(new Rect(1062, 176, 52, 52), "⇄", 40, IconGold)) Reroll(-1, Part.Stem);
             if (Icon(new Rect(1062, 336, 52, 52), "⇄", 40, IconGold)) Reroll(-1, Part.Branch);
             GUI.enabled = on;
+            DrawSpentBoard(frame);
 
             GUI.matrix = screen;
             DrawBoardSide();
             return area.y + BoardHeight * s;
+        }
+
+        // ── 이미 소환한 명식(2026-12-21 사용자 요청): 소환한 뒤 다시 돌리기 전까지(돌리지 않은 채 라운드를 넘긴 명식도) 명식판 불이 꺼지듯
+        //    전체가 어두워지고 가운데 '소환 완료' 딱지가 뜬다. 돌리면 다시 밝아진다. 어두워지고 밝아지는 데 약 0.3초. ──
+        float boardDim;
+
+        void DrawSpentBoard(Rect frame)
+        {
+            bool spent = run.Editable && !run.spun;
+            if (Event.current.type == EventType.Repaint)
+                boardDim = Mathf.MoveTowards(boardDim, spent ? 1 : 0, Mathf.Min(Time.unscaledDeltaTime, .05f) / .3f);
+            if (boardDim <= 0) return;
+            float k = boardDim * boardDim * (3 - 2 * boardDim);   // 부드럽게
+            Fill(frame, new Color(.01f, .015f, .03f, .68f * k), 10);
+            var seal = new Rect(frame.center.x - 170, frame.center.y - 44, 340, 88);
+            Fill(seal, new Color(.05f, .06f, .09f, .94f * k), 44);
+            Outline(seal, new Color(Gold.r, Gold.g, Gold.b, .85f * k), 3, 44);
+            Label(seal, "✓ 소환 완료", 40, new Color(Gold.r, Gold.g, Gold.b, k), TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
         // ── 명식판 오른쪽 동그란 버튼: 명식 단계에는 '소환', 전투 중에는 배속(일시정지는 오른쪽 위 ㅣㅣ 버튼) ──

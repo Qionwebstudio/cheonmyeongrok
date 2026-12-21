@@ -11,7 +11,7 @@ namespace Cheonmyeongrok
         // 비용은 laneBuyGold부터 한 번마다 laneBuyStep씩 오른다(300 → 450 → 600 …).
         public int laneBuyGold = 300, laneBuyStep = 150, laneBuyMax = 6;
         // 라이프(2026-12-17 사용자 결정, 성문 체력 대신): gateHp(10)개로 시작, 적 무리 1마리를 흘릴 때마다 −1, 정규 보스는 −bossLeak.
-        // 마지막 라운드 정규 보스·마지막 현상금 보스를 놓치면 바로 실패. 현상금 보스는 bounty.penalty만큼 닳는다.
+        // 마지막 라운드 정규 보스를 놓치면 바로 실패. 현상금 보스는 모두 bounty.penalty만큼 닳는다(2026-12-21 마지막 현상금 보스도).
         public int bossLeak = 3;
         // 오행 상극 피해(2026-12-17 사용자 결정): 아군 오행이 적 오행을 이기면(목→토, 화→금, 토→수, 금→목, 수→화) 주는 피해 +counterBonus.
         // 적 오행은 아직 정하지 않았다: hordeElement가 true면 십이지 무리·정규 보스가 그 라운드 동물의 오행을 갖고, false면 오행 없음(상극 없음).
@@ -127,7 +127,7 @@ namespace Cheonmyeongrok
         // kind는 DefenseRun.AchievementProgress 참고(비어 있으면 own). exact면 그 등급만 센다. tiers·counts가 있으면 members마다 등급·마리 수를 따로 둔다(예: 용두사미 = 용 왕 1 · 뱀 새끼 2).
         [Serializable] public sealed class Achievement { public string id, name, goal, kind, path, after; public int[] members, tiers, counts; public int tier, count, gold, essence, missions, ticket, ticketCount; public bool exact; }
         // 현상금 보스 1–5: 보스별 체력 hp·공격력 attack·보상 reward(정수), 다시 도전할 수 있기까지 라운드 cooldowns,
-        // 놓쳤을 때 잃는 라이프 penalty(마지막 보스는 놓치면 바로 실패). 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
+        // 놓쳤을 때 잃는 라이프 penalty(2026-12-21부터 마지막 보스도 penalty만큼). 일반 적처럼 걸어와 앞쪽 아군을 공격하고, 시간 제한은 없다. start 라운드부터 도전 가능.
         // unlock[k-1]: 보스 k를 열려면 달성해야 하는 업적 수(2026-12-17 사용자 결정, 어떤 업적이든 개수로 센다).
         [Serializable] public sealed class BountyRule { public int start, cooldown; public double limit, x, stop; public int[] hp, attack, reward, gold, cooldowns, penalty, unlock, ticket, ticketCount; }
 
@@ -1526,13 +1526,12 @@ namespace Cheonmyeongrok
                     if (enemy.type == "bounty")
                     {
                         // 막아 줄 아군이 없어 성문까지 오면 현상금 보스는 라이프를 빼앗고 달아난다(높은 보스일수록 많이, 보상 없음).
-                        // 마지막 현상금 보스를 놓치면 바로 실패(2026-12-17 사용자 결정).
+                        // 마지막 현상금 보스도 바로 실패가 아니라 penalty만큼만 잃는다(2026-12-21 사용자 결정, 보스 6 = −10).
                         int boss = enemy.boss > 0 ? enemy.boss : difficulty;
-                        bool last = boss >= data.bounty.hp.Length;
-                        int penalty = last ? gate : data.bounty.penalty[boss - 1];
+                        int penalty = data.bounty.penalty[Math.Min(boss, data.bounty.penalty.Length) - 1];
                         gate = Math.Max(0, gate - penalty);
                         enemies.RemoveAt(i);
-                        log.Add(last ? $"마지막 현상금 보스 {boss}를 놓쳤다 · 실패" : $"현상금 보스 {boss}가 달아났다 · 라이프 -{penalty}");
+                        log.Add($"현상금 보스 {boss}가 달아났다 · 라이프 -{penalty}");
                         continue;
                     }
                     if (!center && wards[enemy.lane] > 0)
