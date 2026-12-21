@@ -1458,7 +1458,8 @@ namespace Cheonmyeongrok
             if (Hit(button))
             {
                 showAchievements = !showAchievements;
-                if (showAchievements) showCombos = showFame = showStats = showSynergy = false;
+                // 2026-12-21 사용자 요청: 업적 창과 명성 창은 함께 띄울 수 있다(명성은 왼쪽, 업적은 오른쪽이라 겹치지 않음).
+                if (showAchievements) showCombos = showStats = showSynergy = false;
                 // '업적을 찾아서' 업적: 업적 창을 연 것 자체가 업적
                 if (showAchievements && !run.peeked) { run.peeked = true; Save(); }
             }
@@ -1701,7 +1702,7 @@ namespace Cheonmyeongrok
             if (Hit(button))
             {
                 showFame = !showFame;
-                if (showFame) { showAchievements = showCombos = false; famePage = Mathf.Min(highest + 1, n - 1); }
+                if (showFame) { showCombos = false; famePage = Mathf.Min(highest + 1, n - 1); }
             }
             if (!showFame) return;
 

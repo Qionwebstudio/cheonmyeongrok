@@ -1081,7 +1081,11 @@ namespace Cheonmyeongrok
                 Block(new Rect(left.x + 3, left.y + 6 + k * 5, 7, 1.5f), Muted);
                 Block(new Rect(right.x + 3, right.y + 6 + k * 5, 7, 1.5f), Muted);
             }
+            // 도감이 열려 있으면 전장이 눌리지 않게(GUI.enabled false) 되어 있어도, 이 버튼은 눌러 도감을 닫을 수 있게 한다(2026-12-21 사용자 요청).
+            bool enabled = GUI.enabled;
+            if (codex && !paused && !confirmReset) GUI.enabled = true;
             if (Hit(button)) { codex = !codex; confirmReset = false; }
+            GUI.enabled = enabled;
         }
 
         void DrawCombos(Rect area)
@@ -1148,7 +1152,7 @@ namespace Cheonmyeongrok
             float cell = SlotOf(compact), slot = cell + SymbolOf(compact), pad = PadOf(compact);
             Label(new Rect(x + pad, y, cell, 18), "결과", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             Label(new Rect(x + pad + slot - 4, y, cell + 8, 18), "베이스", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            if (compact) Label(new Rect(x + pad + slot + cell + SpiritGap(1), y, cell * 5 + 28, 18), "성체 2 · 새끼 2 · 정수", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (compact) Label(new Rect(x + pad + slot + cell + SpiritGap, y, cell * 3 + SpiritGap * 2, 18), "성체 · 새끼 · 정수", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             else Label(new Rect(x + pad + slot * 2, y, slot * 2 + cell, 18), "재료", 11, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             y += 20;
 
@@ -2035,14 +2039,16 @@ namespace Cheonmyeongrok
             int slots = recipe.species.Length + 1 + (recipe.essence || recipe.spirit ? 1 : 0);
             if (recipe.spirit)
             {
-                float gaps = SymbolOf(compact) + SpiritGap(recipe.species.Length);
-                for (int k = 1; k < recipe.species.Length; k++) gaps += SpiritGap(k);
-                return PadOf(compact) * 2 + slots * SlotOf(compact) + gaps;
+                // 같은 동물 짝은 한 칸(×2)으로 그린다.
+                int groups = 0;
+                for (int k = 0; k < recipe.species.Length; k++) if (!SameAsBefore(recipe, k)) groups++;
+                return PadOf(compact) * 2 + (groups + 2) * SlotOf(compact) + SymbolOf(compact) + SpiritGap * groups;
             }
             return PadOf(compact) * 2 + slots * SlotOf(compact) + (slots - 1) * SymbolOf(compact);
         }
-        // 영수 조합식은 '+' 없이(2026-12-21 사용자 요청) 칸 앞 틈만 둔다: 베이스 뒤·정수 앞 8, 짝 사이 6, 짝 안 3.
-        static float SpiritGap(int k) => k == 1 || k >= 5 ? 8 : k == 3 ? 6 : 3;
+        // 영수 조합식은 '+' 없이(2026-12-21 사용자 요청) 칸 사이 틈만 둔다. 같은 동물 짝은 업적 창처럼 한 칸에 ×2와 모은 수(1/2)로.
+        const float SpiritGap = 8;
+        static bool SameAsBefore(Recipe recipe, int k) => k > 0 && recipe.species[k] == recipe.species[k - 1] && recipe.tiers[k] == recipe.tiers[k - 1];
         // 정보창 아래 조합식 줄 자리(전장 좌표, 줄이 둘이면 둘을 합친 칸). 이 위를 누르면 아래 동물을 집지 않는다(OverStats).
         Rect recipeStrip;
         // 보유 동물 정보창 자리(전장 좌표). 정보창 위를 눌러도 선택이 풀리지 않게 OverStats에서 막는다.
@@ -2090,22 +2096,35 @@ namespace Cheonmyeongrok
             x += symbol;
             for (int k = 0; k < recipe.species.Length; k++)
             {
-                if (k > 0 && recipe.spirit) x += SpiritGap(k);
+                if (recipe.spirit && SameAsBefore(recipe, k)) continue;
+                if (k > 0 && recipe.spirit) x += SpiritGap;
                 else if (k > 0) { RecipeSymbol(x, cy, "+", symbol); x += symbol; }
+                // 같은 동물·같은 등급이 이어지면 한 칸으로 묶어 센다(영수 조합의 성체 짝·새끼 짝).
+                int need = 1, owned = got[k] != null ? 1 : 0;
+                while (recipe.spirit && k + need < recipe.species.Length && SameAsBefore(recipe, k + need)) { if (got[k + need] != null) owned++; need++; }
                 var have = got[k];
                 // 모았으면 실제 동물 그림(그 등급), 아니면 필요한 등급 그림을 어둡게
                 string path = have != null ? ArtPath(have.species, have.tier) : ArtPath(recipe.species[k], recipe.tiers[k]);
                 Color tone = TierColor(recipe.species[k], recipe.tiers[k]);
                 // 영수 조합의 베이스는 최대 레벨 왕이라 칸 아래에 "왕30"
                 string caption = recipe.spirit && k == 0 ? $"{TierNames[recipe.tiers[k]]}{GrowthOf(recipe.species[k], data).maxLevel}" : TierNames[recipe.tiers[k]];
-                RecipeSlot(new Rect(x, y, slotSize, slotSize), path, caption, have != null ? 1 : .2f, tone);
+                if (need > 1) caption += $"×{need}";
+                var cell = new Rect(x, y, slotSize, slotSize);
+                RecipeSlot(cell, path, caption, owned >= need ? 1 : owned > 0 ? .6f : .2f, tone);
+                if (need > 1)
+                {
+                    // 모은 수(업적 창처럼): 다 모으면 금색, 모으는 중이면 흰색, 아직이면 흐리게
+                    var count = new Rect(cell.xMax - 22, cell.y + 1, 21, 13);
+                    Fill(count, new Color(0, 0, 0, .6f), 4);
+                    Label(count, $"{owned}/{need}", 9, owned >= need ? Gold : owned > 0 ? Color.white : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                }
                 // 베이스(신수의 대장, 영수가 될 왕)는 ★
                 if (k == 0) Label(new Rect(x - 4, y - 6, 16, 16), "★", 12, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
                 x += slotSize;
             }
             if (cost > 0)
             {
-                if (recipe.spirit) x += SpiritGap(recipe.species.Length);
+                if (recipe.spirit) x += SpiritGap;
                 else { RecipeSymbol(x, cy, "+", symbol); x += symbol; }
                 var gem = new Rect(x, y, slotSize, slotSize);
                 Fill(gem, essenceOk ? new Color(1, 1, 1, .10f) : new Color(0, 0, 0, .45f), 7);
