@@ -1562,7 +1562,9 @@ namespace Cheonmyeongrok
                     // 종마다 모은 수(한 줄일 때만, 두 줄이면 아래 진행 막대로)
                     // 2마리 이상 모아야 하는 칸을 모으기 시작했으면(다 못 모았어도) 숫자만 하얗게(2026-12-18 사용자 요청)
                     bool started = !enough && need >= 2 && have > 0;
-                    if (!twoRows) Label(new Rect(box.x - 4, box.yMax, slot + 8, 14), $"{Mathf.Min(have, need)}/{need}", 12, enough ? Gold : started ? Color.white : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    // 달성한 업적은 모은 수 대신 등급 이름을 등급 색으로(2026-12-21 사용자 요청: 깬 뒤에도 새끼·성체·왕·영수 구분)
+                    if (!twoRows && done) Label(new Rect(box.x - 6, box.yMax, slot + 12, 14), (s >= 12 ? "신수" : TierNames[tier]) + (need > 1 ? $"×{need}" : ""), 12, s >= 12 ? DivineTone : TierColor(s, tier), TextAnchor.MiddleCenter, FontStyle.Bold);
+                    else if (!twoRows) Label(new Rect(box.x - 4, box.yMax, slot + 8, 14), $"{Mathf.Min(have, need)}/{need}", 12, enough ? Gold : started ? Color.white : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
             }
             else AchievementIcon(new Rect(r.center.x - 20, r.y + 8, 40, 40), a, done);
@@ -1583,7 +1585,8 @@ namespace Cheonmyeongrok
             // 5열의 넓어진 카드에 맞춰 이름 14·조건 12로 키우고, 종류별 글자 크기는 통일한다.
             Label(new Rect(r.x + 3, r.y + 60, r.width - 6, 20), a.name, 14, done ? DoneTone : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             // 동물 조건은 이름을 등급 색으로("개 · 닭×2"), 두 줄까지. 두 줄을 넘으면 데이터의 짧은 요약(goal)을 쓴다(2026-12-17 사용자 요청).
-            string condition = members ? MemberCondition(a, done || waiting) : a.goal;
+            // 달성한 뒤에도 등급 색은 남긴다(2026-12-21 사용자 요청: 깬 뒤에도 새끼·성체·왕·영수 구분). 색을 빼는 것은 잠긴 업적만.
+            string condition = members ? MemberCondition(a, waiting) : a.goal;
             if (members && !FitsTwoLines(condition, r.width - 6)) condition = a.goal;
             Label(new Rect(r.x + 3, r.y + 80, r.width - 6, bar ? 18 : 32), condition, 12, done || waiting ? Muted : Cream, TextAnchor.MiddleCenter, FontStyle.Bold, !bar);
 
