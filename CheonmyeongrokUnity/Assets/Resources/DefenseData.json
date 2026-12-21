@@ -55,10 +55,10 @@
   ],
   "fame": [
     {"id": "fame-1", "name": "이름이 알려지다", "goal": "[①]", "count": 4, "missions": 1, "essence": 1},
-    {"id": "fame-2", "name": "마을의 자랑", "goal": "[②]", "count": 6, "missions": 3, "essence": 1, "ticket": 2, "ticketCount": 1},
-    {"id": "fame-3", "name": "소문난 사냥꾼", "goal": "[③]", "count": 8, "missions": 5, "essence": 2},
+    {"id": "fame-2", "name": "마을의 자랑", "goal": "[②]", "count": 6, "missions": 3, "essence": 1},
+    {"id": "fame-3", "name": "소문난 사냥꾼", "goal": "[③]", "count": 8, "missions": 5, "essence": 2, "ticket": 2, "ticketCount": 1},
     {"id": "fame-4", "name": "고을의 해결사", "goal": "[④]", "count": 10, "missions": 7, "essence": 2, "ticket": 2, "ticketCount": 1},
-    {"id": "fame-5", "name": "저잣거리의 영웅", "goal": "[⑤]", "count": 12, "missions": 9, "essence": 3},
+    {"id": "fame-5", "name": "저잣거리의 영웅", "goal": "[⑤]", "count": 12, "missions": 9, "essence": 3, "ticket": 2, "ticketCount": 2},
     {"id": "fame-6", "name": "이야기꾼의 단골", "goal": "[⑥]", "count": 13, "missions": 11, "essence": 4, "ticket": 2, "ticketCount": 2},
     {"id": "fame-7", "name": "관아의 귀빈", "goal": "[⑦]", "count": 15, "missions": 13, "essence": 5, "ticket": 3, "ticketCount": 1},
     {"id": "fame-8", "name": "팔도에 이름을 떨치다", "goal": "[⑧]", "count": 17, "missions": 14, "essence": 6, "ticket": 3, "ticketCount": 1},
