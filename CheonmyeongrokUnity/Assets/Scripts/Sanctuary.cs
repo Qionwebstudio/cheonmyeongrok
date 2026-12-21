@@ -2096,6 +2096,14 @@ namespace Cheonmyeongrok
                 var cell = new Rect(x, y, slotSize, slotSize);
                 RecipeSlot(cell, path, $"{owned}/{need}", owned >= need ? 1 : owned > 0 ? .6f : .2f, tone,
                     owned >= need ? Gold : owned > 0 ? Color.white : Muted);
+                // 영수 조합의 베이스는 만렙 왕이어야 해서 초상화 오른쪽 아래에 "Lv.30"(2026-12-22 사용자 요청)
+                if (recipe.spirit && k == 0)
+                {
+                    string lv = $"Lv.{GrowthOf(recipe.species[k], data).maxLevel}";
+                    var tag = new Rect(cell.xMax - 31, cell.yMax - 29, 30, 13);
+                    Fill(tag, new Color(0, 0, 0, .7f), 3);
+                    Label(tag, lv, 10, owned >= need ? Gold : Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+                }
                 // 베이스(신수의 대장, 영수가 될 왕)는 ★
                 if (k == 0) Label(new Rect(x - 5, y - 7, 18, 18), "★", 14, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
                 x += slotSize;
