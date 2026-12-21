@@ -1998,7 +1998,7 @@ namespace Cheonmyeongrok
             Fill(r, ok ? new Color(.55f, .40f, .12f, .92f) : new Color(.12f, .11f, .10f, .9f), 8);
             Outline(r, ok ? new Color(Gold.r, Gold.g, Gold.b, .55f + .45f * (over ? 1 : pulse)) : new Color(1, 1, 1, .12f), over ? 2.5f : 1.5f, 8);
             Color text = ok ? Gold : Muted;
-            Label(r, $"✦ {tierName}   <color=#{ColorUtility.ToHtmlStringRGB(ok ? (Color)Paper : Muted)}>◆ {cost}</color>", 15, text, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(r, cost <= 0 ? $"✦ {tierName}" : $"✦ {tierName}   <color=#{ColorUtility.ToHtmlStringRGB(ok ? (Color)Paper : Muted)}>◆ {cost}</color>", 15, text, TextAnchor.MiddleCenter, FontStyle.Bold);
             return ok && Hit(r);
         }
 
@@ -2020,18 +2020,21 @@ namespace Cheonmyeongrok
         const float RecipeHeight = SlotSize + RecipePad * 2;
         static float RecipeWidth(Recipe recipe)
         {
-            if (recipe.spirit)
+            if (Grouped(recipe))
             {
-                // 같은 동물 짝은 한 칸(×2)으로 그린다. '+'는 왕 뒤에만, 나머지 칸 사이는 틈만.
+                // 같은 동물 짝은 한 칸(×2)으로 그린다. '+'는 왕 뒤에만, 나머지 칸 사이는 틈만(영수 조합, 2026-12-22부터 새끼가 붙은 신수 조합도).
                 int groups = 0;
                 for (int k = 0; k < recipe.species.Length; k++) if (!SameAsBefore(recipe, k)) groups++;
-                return RecipePad * 2 + (groups + 2) * SlotSize + SlotSymbol * 2 + SpiritGap * (groups - 1);
+                int gem = recipe.spirit || recipe.essence ? 1 : 0;   // 정수 칸(영수 조합)
+                return RecipePad * 2 + (groups + 1 + gem) * SlotSize + SlotSymbol * 2 + SpiritGap * (groups - 2 + gem);
             }
             int slots = recipe.species.Length + 1 + (recipe.essence ? 1 : 0);
             return RecipePad * 2 + slots * SlotSize + (slots - 1) * SlotSymbol;
         }
         // 영수 조합식(2026-12-21 사용자 요청): [영수] = [왕] + [성체×2] [새끼×2] [정수]. 같은 동물 짝은 업적 창처럼 한 칸에 ×2와 모은 수(1/2)로.
         const float SpiritGap = 8;
+        // 재료가 많은 조합식(영수, 새끼 2마리가 붙은 신수)은 왕 뒤에만 '+'를 쓰고 나머지는 틈으로 잇는다(조합표 폭 안에 들게).
+        static bool Grouped(Recipe recipe) => recipe.spirit || recipe.species.Length > 3;
         static bool SameAsBefore(Recipe recipe, int k) => k > 0 && recipe.species[k] == recipe.species[k - 1] && recipe.tiers[k] == recipe.tiers[k - 1];
         // 정보창 아래 조합식 줄 자리(전장 좌표, 줄이 둘이면 둘을 합친 칸). 이 위를 누르면 아래 동물을 집지 않는다(OverStats).
         Rect recipeStrip;
@@ -2080,13 +2083,13 @@ namespace Cheonmyeongrok
             x += symbol;
             for (int k = 0; k < recipe.species.Length; k++)
             {
-                if (recipe.spirit && SameAsBefore(recipe, k)) continue;
+                if (Grouped(recipe) && SameAsBefore(recipe, k)) continue;
                 // 영수 조합은 왕 뒤에만 '+', 그다음 칸 사이는 틈만
-                if (recipe.spirit && k > 1) x += SpiritGap;
+                if (Grouped(recipe) && k > 1) x += SpiritGap;
                 else if (k > 0) { RecipeSymbol(x, cy, "+", symbol); x += symbol; }
                 // 같은 동물·같은 등급이 이어지면 한 칸으로 묶어 센다(영수 조합의 성체 짝·새끼 짝).
                 int need = 1, owned = got[k] != null ? 1 : 0;
-                while (recipe.spirit && k + need < recipe.species.Length && SameAsBefore(recipe, k + need)) { if (got[k + need] != null) owned++; need++; }
+                while (Grouped(recipe) && k + need < recipe.species.Length && SameAsBefore(recipe, k + need)) { if (got[k + need] != null) owned++; need++; }
                 var have = got[k];
                 // 모았으면 실제 동물 그림(그 등급), 아니면 필요한 등급 그림을 어둡게
                 string path = have != null ? ArtPath(have.species, have.tier) : ArtPath(recipe.species[k], recipe.tiers[k]);

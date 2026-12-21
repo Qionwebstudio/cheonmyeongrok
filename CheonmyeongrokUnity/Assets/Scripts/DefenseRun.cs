@@ -81,7 +81,7 @@ namespace Cheonmyeongrok
         // 초반 라운드 무리 난도 배율(2026-12-15 사용자 요청: 1라운드 적 1마리는 새끼 1마리보다 약하게).
         // hordeEarly[k]는 k+1라운드 무리의 체력·공격 합에 곱한다. 배열 밖 라운드는 1.
         public double[] hordeEarly;
-        // 금전(2026-12-15 사용자 결정): 명식판 소환 비용은 한 라운드 안에서 summonGold부터 한 번마다 summonGoldStep씩 오른다(100 → 150 → 200…, 라운드마다 처음부터).
+        // 금전(2026-12-15 사용자 결정): 명식판 소환 비용은 summonGold부터 한 번마다 summonGoldStep씩 오른다(100 → 150 → 200…, 2026-12-22 사용자 결정: 라운드마다 처음으로 돌아가지 않고 판 내내 오름).
         // 판 시작 goldStart(2026-12-17 사용자 결정: 명식마다 다르던 재성 금전을 없애고 누구나 250으로 시작). 다음 라운드마다 goldPerRound(2026-12-17부터 0) + 이자(남은 금전 interestStep마다 interestGold, 최대 interestMax).
         // 2026-12-17 사용자 요청: 업적 보상을 빼면 한 라운드에 1~2번만 소환하게 시작 금전 250 → 100, 선물 50+50×재성(최대 250) → 50+25×재성(최대 150),
         // 이자 최대 50 → 20, 현상금 보스 금전 200~650 → 100~300으로 줄였다(라운드 수입 100 ≈ 소환 1번, 한 라운드 모으면 2번).
@@ -205,7 +205,7 @@ namespace Cheonmyeongrok
         public double[] chill = new double[2];
         public List<string> claimed = new List<string>();
         // 금전과 업적: achieved는 달성한 업적 id, rewarded는 보상을 받은 업적 id. goldVersion 0은 금전 이전 저장(Migrate에서 goldStart를 준다).
-        // summons: 이번 라운드에 금전으로 소환한 횟수(다음 소환 비용 계산, 라운드마다 0)
+        // summons: 이 판에서 금전으로 돌린 횟수(다음 소환 비용 계산, 2026-12-22부터 라운드가 바뀌어도 이어짐)
         public int gold, goldVersion, summons;
         // laneBought: 금전으로 늘린 진영 마리 수(양진·음진 공통). laneVersion 0은 진영 8마리 시절 저장(Migrate에서 +2를 줘 8마리를 지킨다).
         public int laneBought, laneVersion;
@@ -595,13 +595,14 @@ namespace Cheonmyeongrok
 
         public static readonly Recipe[] Recipes = BuildRecipes();
 
+        // 신수 조합(2026-12-22 사용자 결정): 대장 왕 + 나머지 두 동물 성체 1씩 + 그 두 동물 새끼 1씩(새끼 2마리).
         static Recipe[] BuildRecipes()
         {
             var list = new List<Recipe>();
             for (int i = 0; i < 4; i++)
-                list.Add(new Recipe { result = 12 + i, species = new[] { Trios[i][1], Trios[i][0], Trios[i][2] }, tiers = new[] { LeaderTier, MemberTier, MemberTier } });
+                list.Add(new Recipe { result = 12 + i, species = new[] { Trios[i][1], Trios[i][0], Trios[i][2], Trios[i][0], Trios[i][2] }, tiers = new[] { LeaderTier, MemberTier, MemberTier, 0, 0 } });
             for (int i = 0; i < 4; i++)
-                list.Add(new Recipe { result = 16 + i, species = new[] { Seasons[i][0], Seasons[i][1], Seasons[i][2] }, tiers = new[] { LeaderTier, MemberTier, MemberTier } });
+                list.Add(new Recipe { result = 16 + i, species = new[] { Seasons[i][0], Seasons[i][1], Seasons[i][2], Seasons[i][1], Seasons[i][2] }, tiers = new[] { LeaderTier, MemberTier, MemberTier, 0, 0 } });
             foreach (var s in SpiritRecipes)
                 list.Add(new Recipe { result = s[0], species = new[] { s[0], s[1], s[1], s[2], s[2] }, tiers = new[] { LeaderTier, MemberTier, MemberTier, 0, 0 }, spirit = true });
             return list.ToArray();
@@ -672,7 +673,7 @@ namespace Cheonmyeongrok
         //    무료 리롤이 처음부터 주어진다. 원하는 명식이 되면 소환(추가 비용 없음)하고, 소환은 명식을 바꾸지 않는다.
         //    금전을 내고 돌렸으면 소환해야 라운드를 시작할 수 있다(2026-12-21 사용자 요청). 판 처음의 무료 첫 명식은 소환하지 않아도 된다. ──
         public bool spun;
-        // 돌리기(금전)를 하고 아직 소환하지 않음: 전투 시작을 막는다. summons는 이번 라운드에 돌린 횟수(라운드마다 0).
+        // 돌리기(금전)를 하고 아직 소환하지 않음: 전투 시작을 막는다. summons는 이 판에서 돌린 횟수(판 처음 무료 명식이면 0).
         public bool Unsummoned => spun && summons > 0;
         public int SummonCost(DefenseData data) => data.summonGold + summons * data.summonGoldStep;
         public bool CanSpin(DefenseData data) => Editable && !FortunePending && !spun && gold >= SummonCost(data);
@@ -1015,6 +1016,8 @@ namespace Cheonmyeongrok
             StatsOf(target, data, out int health0, out int attack0, out _);
             int tier0 = target.tier;
             GainXp(target, gain, data);
+            // 왕 진화에 정수가 들지 않으면(kingEssence 0, 2026-12-22 사용자 결정) Lv13에 닿는 순간 바로 왕이 된다.
+            if (data.kingEssence <= 0 && CrownReady(target, data)) { target.tier = XpTierCap; target.xp = 0; }
             target.bonus += data.fodderBonus;
             target.bonusHealth += absorbHealth;
             target.bonusAttack += absorbAttack;
@@ -1902,11 +1905,11 @@ namespace Cheonmyeongrok
                 log.Add("귀순 · 새끼 1마리 합류");
             }
             if (Has(Fortune.Patron) && wave % 5 == 0) gate += 1;
-            // 금전: 라운드 수입 + 이자(남은 금전 기준), 소환 비용은 처음부터
+            // 금전: 라운드 수입 + 이자(남은 금전 기준), 소환 비용은 그대로
             int interest = Interest(data);
             gold += data.goldPerRound + interest;
             if (data.goldPerRound + interest > 0) log.Add((data.goldPerRound > 0 ? $"금전 +{data.goldPerRound}" : "") + (interest > 0 ? (data.goldPerRound > 0 ? " · " : "") + $"이자 +{interest}" : ""));
-            summons = 0;
+            // 소환 비용은 라운드가 바뀌어도 처음으로 돌아가지 않는다(2026-12-22 사용자 결정: 판 내내 한 번마다 +50).
             CheckAchievements(data);
             wave++;
             phase = Phase.Prepare;
