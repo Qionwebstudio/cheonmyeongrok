@@ -1399,7 +1399,7 @@ namespace Cheonmyeongrok
         //    명성은 업적이 아니라 따로 있는 개념(데이터 fame)으로, 트로피 오른쪽 '명성' 버튼의 칸에 보여 준다. ──
         bool showAchievements, showFame;
         // 2026-12-18 사용자 요청: 업적 창은 오른쪽(왼쪽 동물을 보면서), 7열, 칸을 조금 크게. 창 왼쪽 끝은 라운드 띠의 가장 왼쪽 칸, 아래 끝은 명식판 바로 위.
-        const int AchievementColumns = 7;
+        const int AchievementColumns = 5;   // 2026-12-21 사용자 요청: 7열은 눈에 안 들어와 5열(카드를 넓게)
         const float AchievementCardHeight = 118, AchievementGap = 6, AchievementHead = 32;
         static float AchievementLeft => Width / 2 - 126;
         static float AchievementPanelWidth => Width - 10 - AchievementLeft;

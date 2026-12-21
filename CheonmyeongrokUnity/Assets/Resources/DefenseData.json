@@ -42,7 +42,7 @@
     {"id": "pet", "name": "쓰다듬기 장인", "goal": "띠 동물 3번 콕", "kind": "pet", "count": 3, "ticket": 1, "ticketCount": 1},
     {"id": "hundred-ghosts", "name": "백귀 퇴치", "goal": "적 100마리", "kind": "kills", "count": 100, "ticket": 1, "ticketCount": 1},
     {"id": "rich", "name": "만석꾼", "goal": "금전 1000", "kind": "gold", "count": 1000, "essence": 1},
-    {"id": "yinyang", "name": "음양오행", "goal": "음양오행 모두 모으기", "kind": "yinyang", "tier": 0, "essence": 3},
+    {"id": "double", "name": "겹경사", "goal": "공명 2 · 성체 소환", "kind": "summon", "tier": 1, "essence": 1},
     {"id": "cow-chicken", "name": "소 닭 보듯", "goal": "소 · 닭 새끼", "members": [1, 9], "tier": 0, "count": 1, "essence": 1, "exact": true},
     {"id": "sheep-dog", "name": "양두구육", "goal": "양 새끼 2 · 개 새끼", "members": [7, 10], "tier": 0, "counts": [2, 1], "count": 1, "essence": 1, "exact": true},
     {"id": "snake-legs", "name": "사족", "goal": "뱀 새끼 3", "members": [5], "tier": 0, "count": 3, "essence": 2, "exact": true},
