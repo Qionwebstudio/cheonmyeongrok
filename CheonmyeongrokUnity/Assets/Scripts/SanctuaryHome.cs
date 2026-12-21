@@ -1400,7 +1400,7 @@ namespace Cheonmyeongrok
         bool showAchievements, showFame;
         // 2026-12-18 사용자 요청: 업적 창은 오른쪽(왼쪽 동물을 보면서), 7열, 칸을 조금 크게. 창 왼쪽 끝은 라운드 띠의 가장 왼쪽 칸, 아래 끝은 명식판 바로 위.
         const int AchievementColumns = 5;   // 2026-12-21 사용자 요청: 7열은 눈에 안 들어와 5열(카드를 넓게)
-        const float AchievementCardHeight = 118, AchievementGap = 6, AchievementHead = 32;
+        const float AchievementCardHeight = 136, AchievementGap = 6, AchievementHead = 32;
         static float AchievementLeft => Width / 2 - 126;
         static float AchievementPanelWidth => Width - 10 - AchievementLeft;
         static float AchievementCardWidth => Mathf.Floor((AchievementPanelWidth - AchievementGap - 14) / AchievementColumns - AchievementGap);   // 2026-12-17 사용자 요청: 150 → 132 → 106 → 98×94(8열, 조건 한 줄이라 낮게, 24개가 스크롤 없이 3줄)
@@ -1541,7 +1541,7 @@ namespace Cheonmyeongrok
                 bool twoRows = n > 4;
                 int perRow = twoRows ? (n + 1) / 2 : n;
                 float gap = twoRows ? 2 : 4;
-                float slot = Mathf.Min(twoRows ? 16 : 30, (inner - (perRow - 1) * gap) / perRow);
+                float slot = Mathf.Min(twoRows ? 20 : 38, (inner - (perRow - 1) * gap) / perRow);
                 float rowWidth = perRow * slot + (perRow - 1) * gap;
                 for (int k = 0; k < n; k++)
                 {
@@ -1550,44 +1550,44 @@ namespace Cheonmyeongrok
                     bool enough = done || have >= need;
                     Color tone = Tones[s < 12 ? BranchElements[s] : data.ElementOf(s)];
                     int row = twoRows ? k / perRow : 0, col = twoRows ? k % perRow : k;
-                    var box = new Rect(r.center.x - rowWidth / 2 + col * (slot + gap), r.y + 5 + row * (slot + 2), slot, slot);
+                    var box = new Rect(r.center.x - rowWidth / 2 + col * (slot + gap), r.y + 6 + row * (slot + 2), slot, slot);
                     Fill(box, enough ? new Color(tone.r, tone.g, tone.b, .38f) : new Color(0, 0, 0, .35f), 6);
                     Outline(box, enough ? tone : new Color(1, 1, 1, .16f), enough ? 1.5f : 1, 6);
                     int tier = Mathf.Clamp(a.tiers != null && k < a.tiers.Length ? a.tiers[k] : a.tier, 0, 3);
                     if (!DrawArt(Grow(box, -2), ArtPath(s, tier), enough ? Color.white : new Color(.5f, .5f, .53f, .85f)))
-                        Label(box, Name(s).Substring(0, 1), 12, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+                        Label(box, Name(s).Substring(0, 1), 14, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
                     // 종마다 모은 수(한 줄일 때만, 두 줄이면 아래 진행 막대로)
                     // 2마리 이상 모아야 하는 칸을 모으기 시작했으면(다 못 모았어도) 숫자만 하얗게(2026-12-18 사용자 요청)
                     bool started = !enough && need >= 2 && have > 0;
-                    if (!twoRows) Label(new Rect(box.x - 4, box.yMax, slot + 8, 12), $"{Mathf.Min(have, need)}/{need}", 11, enough ? Gold : started ? Color.white : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    if (!twoRows) Label(new Rect(box.x - 4, box.yMax, slot + 8, 14), $"{Mathf.Min(have, need)}/{need}", 12, enough ? Gold : started ? Color.white : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
             }
-            else AchievementIcon(new Rect(r.center.x - 17, r.y + 7, 34, 34), a, done);
+            else AchievementIcon(new Rect(r.center.x - 20, r.y + 8, 40, 40), a, done);
             // 진행 막대는 백귀 퇴치(처치 수)·만석꾼(금전)만, 처음 자리인 보상 줄 바로 위(2026-12-17 사용자 요청)
             bool bar = a.kind == "kills" || a.kind == "gold";
             if (bar)
             {
-                var track = new Rect(r.x + 8, r.y + 91, r.width - 16 - 38, 4);
+                var track = new Rect(r.x + 8, r.y + 104, r.width - 16 - 46, 5);
                 Fill(track, new Color(1, 1, 1, .10f), 2);
                 Fill(new Rect(track.x, track.y, track.width * Mathf.Clamp01(goal > 0 ? (float)now / goal : 0), track.height), done ? DoneTone : Gold, 2);
-                Label(new Rect(track.xMax + 1, r.y + 86, 37, 13), $"{Mathf.Min(now, goal)}/{goal}", 10, done ? DoneTone : Cream, TextAnchor.MiddleRight, FontStyle.Bold);
+                Label(new Rect(track.xMax + 1, r.y + 99, 45, 14), $"{Mathf.Min(now, goal)}/{goal}", 11, done ? DoneTone : Cream, TextAnchor.MiddleRight, FontStyle.Bold);
             }
 
             // 완료 ✔ / 잠김
             if (done) Label(new Rect(r.xMax - 20, r.y + 2, 17, 16), "✔", 13, DoneTone, TextAnchor.MiddleCenter, FontStyle.Bold);
             else if (waiting) Label(new Rect(r.x + 4, r.y + 2, 34, 14), "잠김", 9, Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
 
-            // 이름 · 조건 · 보상: 이름은 이름끼리(11), 조건은 조건끼리(10) 같은 크기(2026-12-17 사용자 요청)
-            Label(new Rect(r.x + 3, r.y + 48, r.width - 6, 17), a.name, 12, done ? DoneTone : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+            // 5열의 넓어진 카드에 맞춰 이름 14·조건 12로 키우고, 종류별 글자 크기는 통일한다.
+            Label(new Rect(r.x + 3, r.y + 60, r.width - 6, 20), a.name, 14, done ? DoneTone : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             // 동물 조건은 이름을 등급 색으로("개 · 닭×2"), 두 줄까지. 두 줄을 넘으면 데이터의 짧은 요약(goal)을 쓴다(2026-12-17 사용자 요청).
             string condition = members ? MemberCondition(a, done || waiting) : a.goal;
             if (members && !FitsTwoLines(condition, r.width - 6)) condition = a.goal;
-            Label(new Rect(r.x + 3, r.y + 65, r.width - 6, bar ? 15 : 30), condition, 11, done || waiting ? Muted : Cream, TextAnchor.MiddleCenter, FontStyle.Bold, !bar);
+            Label(new Rect(r.x + 3, r.y + 80, r.width - 6, bar ? 18 : 32), condition, 12, done || waiting ? Muted : Cream, TextAnchor.MiddleCenter, FontStyle.Bold, !bar);
 
             // 보상 줄: 금전(금색) · 정수(보라) · 부적(하늘색)
-            var reward = new Rect(r.x + 3, r.y + 99, r.width - 6, 16);
+            var reward = new Rect(r.x + 3, r.y + 115, r.width - 6, 18);
             Fill(reward, new Color(.96f, .84f, .43f, done ? .05f : .10f), 6);
-            RewardLine(reward, a.gold, a.essence, a.ticket, a.ticketCount, 11, done ? .55f : 1);
+            RewardLine(reward, a.gold, a.essence, a.ticket, a.ticketCount, 12, done ? .55f : 1);
         }
 
         // 동물 조건 글(2026-12-17 사용자 요청): 이름을 등급 색으로 "개 · 닭", 두 마리 이상이면 ×n. 신수는 업적 이름(금색)과 다른 청록색.
@@ -1623,11 +1623,11 @@ namespace Cheonmyeongrok
             return line;
         }
 
-        // 조건 글이 폭 안에 두 줄 이하로 들어가는가(글자 크기 11, 굵게). 한 번 재고 기억한다.
+        // 조건 글이 폭 안에 두 줄 이하로 들어가는가(글자 크기 12, 굵게). 한 번 재고 기억한다.
         bool FitsTwoLines(string value, float width)
         {
             if (conditionFits.TryGetValue(value, out bool fits)) return fits;
-            text.fontSize = 11; text.fontStyle = FontStyle.Bold;
+            text.fontSize = 12; text.fontStyle = FontStyle.Bold;
             bool wrap = text.wordWrap;
             text.wordWrap = true;
             float two = text.CalcHeight(new GUIContent("가\n가"), width) + 1;

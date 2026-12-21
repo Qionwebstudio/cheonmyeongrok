@@ -2604,6 +2604,14 @@ namespace Cheonmyeongrok
         static readonly string[] BoardElements = { "wood", "fire", "earth", "metal", "water" };
         static readonly string[] BoardAnimals = { "rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig" };
         static Rect BoardSlot(float[] slot) => new Rect(slot[0], slot[1], slot[2], slot[3]);
+        // 칸 사이에 여백을 만들되, 각 기둥의 가운데와 높이는 유지한다.
+        static Rect BoardTileRect(float[] slot)
+        {
+            Rect r = BoardSlot(slot);
+            r.x += 12;
+            r.width -= 24;
+            return r;
+        }
         static Rect BoardScreenSlot(float[] slot)
         {
             Rect r = BoardSlot(slot);
@@ -2630,9 +2638,8 @@ namespace Cheonmyeongrok
             ColorUtility.TryParseHtmlString(yang ? Layout.polarityStyle.yangText : Layout.polarityStyle.yinText, out var color);
             return color;
         }
-        bool BoardControl(float[] slot, string file, string icon, float[] iconSlot)
+        bool BoardControl(Rect r, string file, string icon, float[] iconSlot)
         {
-            Rect r = BoardSlot(slot);
             BoardArt(r, file, true);
             Rect glyph = BoardSlot(iconSlot);
             glyph.center = r.center;
@@ -2663,7 +2670,7 @@ namespace Cheonmyeongrok
                 bool lit = Resonates(card), yang = stem % 2 == 0;
                 int same = lit ? counts[branch] : 0;
                 var p = layout.pillars[i];
-                Rect top = BoardSlot(p.top), bottom = BoardSlot(p.bottom), pill = BoardSlot(p.pill);
+                Rect top = BoardTileRect(p.top), bottom = BoardTileRect(p.bottom), pill = BoardSlot(p.pill);
                 BoardArt(BoardSlot(p.label), files.label);
                 Label(BoardSlot(p.label), Pillars[i], 38, BoardInk(true), TextAnchor.MiddleCenter, FontStyle.Bold);
                 GUI.enabled = on && prepare;
@@ -2698,15 +2705,28 @@ namespace Cheonmyeongrok
                     BoardArt(BoardSlot(p.tier), files.tier);
                     Label(BoardSlot(p.tier), $"×{same} {TierNames[tier]}", 29, TierColor(branch, tier), TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
-                if (BoardControl(p.button, files.button, "icon-column.png", p.columnIcon)) Reroll(i, Part.All);
+                Rect columnButton = BoardSlot(p.button);
+                columnButton.x = bottom.center.x - columnButton.width / 2;
+                // 등급 배지가 표시되는 자리 아래에 고정해, 공명 여부에 따라 버튼이 움직이지 않게 한다.
+                columnButton.y = Mathf.Max(bottom.yMax, BoardSlot(p.tier).yMax) + 8;
+                if (BoardControl(columnButton, files.button, "icon-column.png", p.columnIcon)) Reroll(i, Part.All);
                 GUI.enabled = on;
             }
-            BoardArt(BoardSlot(layout.right.label), files.rightLabel);
-            Label(BoardSlot(layout.right.label), "명식", 34, BoardInk(true), TextAnchor.MiddleCenter, FontStyle.Bold);
+            var first = layout.pillars[0];
+            Rect allButton = BoardSlot(layout.right.all);
+            allButton.y = BoardSlot(first.pill).center.y - allButton.height / 2;
+            Rect stemButton = BoardSlot(layout.right.stems), branchButton = BoardSlot(layout.right.branches);
+            stemButton.center = new Vector2(allButton.center.x, BoardTileRect(first.top).center.y);
+            branchButton.center = new Vector2(allButton.center.x, BoardTileRect(first.bottom).center.y);
+            Rect boardLabel = BoardSlot(layout.right.label);
+            boardLabel.x = allButton.center.x - boardLabel.width / 2;
+            boardLabel.y = BoardSlot(first.label).y;
+            BoardArt(boardLabel, files.rightLabel);
+            Label(boardLabel, "명식", 34, BoardInk(true), TextAnchor.MiddleCenter, FontStyle.Bold);
             GUI.enabled = on && afford;
-            if (BoardControl(layout.right.all, files.rightButton, "icon-reroll.png", layout.iconSlots.reroll)) Reroll(-1, Part.All);
-            if (BoardControl(layout.right.stems, files.rightButton, "icon-swap.png", layout.iconSlots.swapTop)) Reroll(-1, Part.Stem);
-            if (BoardControl(layout.right.branches, files.rightButton, "icon-swap.png", layout.iconSlots.swapBottom)) Reroll(-1, Part.Branch);
+            if (BoardControl(allButton, files.rightButton, "icon-reroll.png", layout.iconSlots.reroll)) Reroll(-1, Part.All);
+            if (BoardControl(stemButton, files.rightButton, "icon-swap.png", layout.iconSlots.swapTop)) Reroll(-1, Part.Stem);
+            if (BoardControl(branchButton, files.rightButton, "icon-swap.png", layout.iconSlots.swapBottom)) Reroll(-1, Part.Branch);
             GUI.enabled = on;
             GUI.color = boardColor;
             DrawSpentBoard(frame);
