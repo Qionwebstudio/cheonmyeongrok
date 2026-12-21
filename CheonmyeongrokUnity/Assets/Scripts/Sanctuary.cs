@@ -975,6 +975,7 @@ namespace Cheonmyeongrok
         {
             // 전장은 항상 화면 전체(0,0 기준)라 그룹을 쓰지 않는다. 그룹 안에서는 글씨 선명화가 꺼져 흐려지기 때문이다.
             var r = new Rect(0, 0, area.width, area.height);
+            CloseOnGround(area);
             float divider = (float)data.LaneCenter(Center) * area.height;
             // 보스(구분선 위의 적)가 새로 나타나면 등장 연출을 시작한다.
             var boss = run.phase == Phase.Fight ? run.enemies.FirstOrDefault(e => e.lane == Center) : null;
@@ -1653,6 +1654,23 @@ namespace Cheonmyeongrok
                 Fill(new Rect(p.x - 5, p.y - 5, 10, 10), tone, 5);
                 Outline(new Rect(p.x - 5, p.y - 5, 10, 10), Ink, 1.5f, 5);
             }
+        }
+
+        // ── 2026-12-21 사용자 요청: 창(조합표·업적·명성·통계·시너지·오행 룰렛 설명·업그레이드·임무·부적)이 열려 있을 때 전장의 빈 곳을 누르면 모두 닫는다.
+        //    창·버튼 위(OverStats)는 그대로 두고, 정비 때 동물을 누르면 닫지 않는다(조합표를 보면서 동물을 고르고 합칠 수 있게). 누르기는 그대로 아래로 흘려 보낸다. ──
+        void CloseOnGround(Rect area)
+        {
+            var e = Event.current;
+            if (e.type != EventType.MouseDown || e.button != 0 || !GUI.enabled || paused) return;
+            if (OverStats(e.mousePosition, area)) return;
+            if (run.phase != Phase.Fight && UnderMouse(e.mousePosition, area, -1) >= 0) return;
+            CloseAllPanels();
+        }
+
+        void CloseAllPanels()
+        {
+            showCombos = showAchievements = showFame = showStats = showSynergy = showWheelInfo = ticketOpen = false;
+            dock = Dock.None;
         }
 
         // 명식·정비 단계: 동물을 끌어 진영 안 빈 곳에 놓으면 옮기고, 합칠 수 있는 동물 위에 놓으면 끈 쪽이 제물이 된다.
@@ -3439,6 +3457,8 @@ namespace Cheonmyeongrok
             Block(r, Ink);
             Label(new Rect(r.x + 24, 110, 500, 45), "수호수 도감", 29, Gold);
             if (Click(new Rect(r.x + 794, 119, 98, 32), "닫기")) codex = false;
+            // 도감 창 밖을 누르면 닫는다(2026-12-21 사용자 요청: 아무 곳이나 누르면 창이 닫히게).
+            if (Event.current.type == EventType.MouseDown && !r.Contains(Event.current.mousePosition)) { codex = false; Event.current.Use(); }
             scroll = GUI.BeginScrollView(new Rect(r.x + 24, 164, 865, 502), scroll, new Rect(0, 0, 836, total * 78));
             clipDepth++;
             for (int i = 0; i < total; i++)
