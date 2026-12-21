@@ -36,3 +36,5 @@
 - `2026-12-21_명식칸색상조정/` · Codex imagegen·System.Drawing · 명식칸 첫 색상 조정, 원본·시안·10종 확인본 보관 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/tile-*.png`
 
 - `2026-12-21_명식칸색상재조정/` · Codex imagegen·System.Drawing · 금색 복원, 음 오행 대비 강화, 수 양 파란색 조정. 이전안·시안·확인 합본 보관 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/tile-*.png`
+
+- `2026-12-21_명식칸음양대비/` · Codex imagegen·System.Drawing · 오행별 같은 색상 계열에서 음양 밝기 대비 강화, 양 목·화·금 색 보정. 이전안·시안·10종 확인본 보관 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/tile-*.png`
