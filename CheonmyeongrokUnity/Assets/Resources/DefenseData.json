@@ -40,7 +40,7 @@
   "achievements": [
     {"id": "blank", "name": "꽝", "goal": "빈손 소환", "kind": "blank", "ticket": 1, "ticketCount": 1},
     {"id": "pet", "name": "쓰다듬기 장인", "goal": "띠 동물 3번 콕", "kind": "pet", "count": 3, "ticket": 1, "ticketCount": 1},
-    {"id": "fickle", "name": "오락가락", "goal": "음양 전환 10번", "kind": "flip", "count": 10, "ticket": 1, "ticketCount": 1},
+    {"id": "fickle", "name": "오락가락", "goal": "음양 전환 5번", "kind": "flip", "count": 5, "ticket": 1, "ticketCount": 1},
     {"id": "hundred-ghosts", "name": "백귀 퇴치", "goal": "적 100마리", "kind": "kills", "count": 100, "ticket": 1, "ticketCount": 1},
     {"id": "rich", "name": "만석꾼", "goal": "금전 1000", "kind": "gold", "count": 1000, "essence": 1},
     {"id": "cow-chicken", "name": "소 닭 보듯", "goal": "소 · 닭 새끼", "members": [1, 9], "tier": 0, "count": 1, "essence": 1, "exact": true},
