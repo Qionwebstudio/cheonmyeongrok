@@ -757,15 +757,6 @@ namespace Cheonmyeongrok
                     chosen ? Gold : ready ? new Color32(142, 224, 122, 255) : cooling ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 GUI.enabled = on && run.Editable && lit;
                 Block(new Rect(cell.x + 6, cell.y + 38, cell.width - 12, 1), new Color(1, 1, 1, .12f));
-                if (unopened)
-                {
-                    // 아직 열리지 않은 보스(2026-12-21 사용자 요청): 보상 대신 가운데 큰 해골, 칸 전체를 빨간 X로 긋는다.
-                    SkullAndBones(new Vector2(cell.center.x, cell.y + 66), new Color(.55f, .53f, .50f));
-                    Color red = new Color(.91f, .28f, .25f, .75f);
-                    Segment(new Vector2(cell.x + 5, cell.y + 5), new Vector2(cell.xMax - 5, cell.yMax - 5), 3, red);
-                    Segment(new Vector2(cell.x + 5, cell.yMax - 5), new Vector2(cell.xMax - 5, cell.y + 5), 3, red);
-                    continue;
-                }
                 // 보상: 금전 · 정수(없으면 –)
                 Color amount = chosen ? Gold : lit ? Paper : Muted;
                 // 금전이 없는 보스(4–6, 2026-12-21)는 그 자리에 부적(등급 이름 × 장 수)
@@ -779,6 +770,19 @@ namespace Cheonmyeongrok
                 else Label(new Rect(cell.x, cell.y + 61, cell.width, 18), "–", 12, new Color(1, 1, 1, .25f), TextAnchor.MiddleCenter);
                 // 놓치면 잃는 라이프(2026-12-21부터 마지막 보스도 바로 실패가 아니라 penalty만큼)
                 Label(new Rect(cell.x, cell.y + 82, cell.width, 16), $"♥−{data.bounty.penalty[boss - 1]}", 11, lit ? Warn : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                if (unopened)
+                {
+                    // 아직 열리지 않은 보스(2026-12-21 사용자 요청): 보상은 그대로 보이고, 그 위에 옅게 칸 전체 X와 가운데 해골을 얹는다(너무 노골적이지 않게).
+                    Fill(cell, new Color(0, 0, 0, .22f), 7);
+                    Color red = new Color(.85f, .30f, .27f, .32f);
+                    Segment(new Vector2(cell.x + 8, cell.y + 8), new Vector2(cell.xMax - 8, cell.yMax - 8), 2, red);
+                    Segment(new Vector2(cell.x + 8, cell.yMax - 8), new Vector2(cell.xMax - 8, cell.y + 8), 2, red);
+                    MiniSkull(new Vector2(cell.center.x, cell.center.y + 6), 22, new Color(.80f, .76f, .70f, .45f));
+                    // 열리는 라운드 글자는 덮개 위에 다시 써서 잘 보이게
+                    GUI.enabled = on;
+                    Label(new Rect(cell.x, cell.y + 20, cell.width, 15), state, FitSize(state, 11, cell.width - 4, FontStyle.Bold), Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    GUI.enabled = on && run.Editable && lit;
+                }
                 if (Hit(cell)) { run.SetChallenge(!chosen, boss, data); Save(); }
             }
             GUI.enabled = on;
