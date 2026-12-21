@@ -2022,6 +2022,7 @@ namespace Cheonmyeongrok
                 case "start": glyph = "▶"; break;
                 case "peek": glyph = "?"; break;
                 case "blank": glyph = "꽝"; break;
+                case "flip": glyph = "☯"; break;
                 case "tier":
                     if (DrawArt(Grow(r, -3), ArtPath(4, Mathf.Clamp(a.tier, 0, 3)), shade)) return;
                     break;

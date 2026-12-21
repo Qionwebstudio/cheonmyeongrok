@@ -218,6 +218,8 @@ namespace Cheonmyeongrok
         // 이번에 새로 달성한 업적(화면이 '업적 달성' 알림을 띄우고 비운다, 저장하지 않음)
         [NonSerialized] public List<DefenseData.Achievement> freshAchievements = new List<DefenseData.Achievement>();
         public int pets, birthAnimal = -1;
+        // 오락가락 업적(2026-12-21): 한 판에 음양 전환한 횟수
+        public int flips;
         // 명식의 선물 ③: 강해지는 진영(0 양 · 1 음, -1 없음 = 예전 저장·연습 판)
         public int birthLane = -1;
         // 선택 소환권: 받은 권마다 소환할 등급(1 성체 · 2 왕). 정비 때 십이지 중 하나를 골라 쓴다.
@@ -543,7 +545,7 @@ namespace Cheonmyeongrok
             if (!Editable || !spun || FortunePending || column < 0 || column >= hand.Length) return false;
             int stem = Stem(hand[column]) ^ 1, branch = OppositeBranch[Branch(hand[column])];
             for (int candidate = stem; candidate < 60; candidate += 10)
-                if (Branch(candidate) == branch) { hand[column] = candidate; return true; }
+                if (Branch(candidate) == branch) { hand[column] = candidate; flips++; return true; }
             return false;
         }
 
@@ -818,6 +820,7 @@ namespace Cheonmyeongrok
                     break;
                 case "peek": goal = 1; now = peeked ? 1 : 0; break;
                 case "pet": now = Math.Min(pets, count); break;
+                case "flip": now = Math.Min(flips, count); break;   // 음양 전환 횟수(오락가락)
                 case "blank": goal = 1; now = blanked ? 1 : 0; break;
                 default:   // own
                     goal = 0; now = 0;
