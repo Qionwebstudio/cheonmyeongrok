@@ -3251,31 +3251,33 @@ namespace Cheonmyeongrok
             float sx = tile.width / original.width, sy = tile.height / original.height;
             return new Rect(tile.x + (slot[0] - original.x) * sx, tile.y + (slot[1] - original.y) * sy, slot[2] * sx, slot[3] * sy);
         }
-        // 2026-12-21 사용자 결정: 명식 칸 디자인은 Codex가 만든 칸(그림·글자색·글자 크기·배치)을 그대로 쓰고 크기만 BoardTileRect에 맞춘다.
+        // 명식 칸: 그림·글자색은 Codex가 만든 칸 그대로. 칸이 위아래로 길어져(원래 281×151 → 거의 정사각형) 빈 곳이 많아,
+        //   2026-12-21 사용자 요청으로 글자를 조금씩 키우고 칸 크기에 맞춰 다시 배치한다(위치표 비율로 늘리지 않음).
+        //   천간 칸: 한자 가운데 크게 · 그 아래 이름 · 오른쪽 위 오행. 지지 칸: 왼쪽 한자 · 그 아래 동물 이름 · 오른쪽 동물 그림 · 오른쪽 위 오행.
         void TileFace(Rect r, int row, int card, int column)
         {
-            var p = Layout.pillars[column];
             bool stemRow = row == 0;
             int index = stemRow ? Stem(card) : Branch(card);
             int element = stemRow ? StemElement(card) : BranchElements[index];
             bool yang = index % 2 == 0;
-            Rect original = BoardSlot(stemRow ? p.top : p.bottom);
             BoardArt(r, "tile-" + BoardElements[element] + (yang ? "-yang.png" : "-yin.png"));
             Color ink = BoardInk(yang);
-            Label(TileSlot(r, original, stemRow ? p.stemText : p.branchText),
-                (stemRow ? Stems[index] : Branches[index]).ToString(), 78, ink, TextAnchor.MiddleCenter);
-            Label(TileSlot(r, original, stemRow ? p.stemNameText : p.nameText),
-                stemRow ? StemNames[index].ToString() : AnimalNames[index],
-                30, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(TileSlot(r, original, stemRow ? p.elementTopText : p.elementBottomText),
-                "木火土金水"[element].ToString(), 30, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
-            if (!stemRow)
+            float w = r.width, h = r.height;
+            // 오른쪽 위 오행 글자
+            Label(new Rect(r.xMax - 18 - 46, r.y + 14, 46, 46), "木火土金水"[element].ToString(), 36, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            if (stemRow)
             {
-                Rect slot = TileSlot(r, original, p.animal);
-                float size = Mathf.Min(slot.width, slot.height);
-                // 정사각형 원본을 발끝 아래·가로 가운데에 맞춘다. UI 동물은 왼쪽 보기를 유지한다.
-                BoardArt(new Rect(slot.center.x - size / 2, slot.yMax - size, size, size), "animal-" + BoardAnimals[index] + ".png", true);
+                Label(new Rect(r.x, r.y + h * .10f, w, h * .58f), Stems[index].ToString(), 100, ink, TextAnchor.MiddleCenter);
+                Label(new Rect(r.x, r.y + h * .66f, w, h * .22f), StemNames[index].ToString(), 38, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+                return;
             }
+            float left = w * .54f;
+            Label(new Rect(r.x + 10, r.y + h * .10f, left, h * .56f), Branches[index].ToString(), 96, ink, TextAnchor.MiddleCenter);
+            Label(new Rect(r.x + 10, r.y + h * .66f, left, h * .22f), AnimalNames[index], 36, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            // 동물 그림: 오른쪽, 오행 글자 아래부터 칸 아래 끝 가까이까지. 정사각형 원본을 발끝 아래·가로 가운데에 맞춘다(왼쪽 보기 유지).
+            var slot = new Rect(r.x + left + 4, r.y + h * .26f, w - left - 22, h * .64f);
+            float size = Mathf.Min(slot.width, slot.height);
+            BoardArt(new Rect(slot.center.x - size / 2, slot.yMax - size, size, size), "animal-" + BoardAnimals[index] + ".png", true);
         }
         // 투명도 alpha로 칸 내용을 그린다(글자·그림은 GUI.color, 바탕은 Fade).
         void FadedFace(Rect r, int row, int card, float alpha, int column)
