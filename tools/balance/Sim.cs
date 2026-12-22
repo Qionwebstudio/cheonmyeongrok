@@ -183,6 +183,10 @@ static class Sim
         int lost = 0;
         var reach = new int[maxW + 1];
         var power = new double[maxW + 1];
+        // 보스별 도전 때 전력 구성(새끼·성체·왕·영수·신수) 합: 잡았을 때 / 못 잡았을 때 (열리는 라운드 ~ +3)
+        var compWin = new double[bosses + 1, 5]; var compLose = new double[bosses + 1, 5];
+        var nWin = new int[bosses + 1]; var nLose = new int[bosses + 1];
+        var roundComp = new double[maxW + 1, 5]; var hasKing = new int[maxW + 1];
         for (int s = 0; s < seeds; s++)
         {
             rng = new Random(1000 + s);
@@ -197,13 +201,21 @@ static class Sim
                 double pw = 0;
                 foreach (var b in r.beasts) { r.StatsOf(b, data, out int hp, out int atk, out _); pw += Math.Sqrt((double)hp * atk); }
                 power[w] += pw;
+                foreach (var b in r.beasts) { int t = DefenseRun.IsSpecial(b.species) ? 4 : Math.Min(b.tier, 3); roundComp[w, t]++; if (t == 2) { } }
+                if (r.beasts.Any(b => !DefenseRun.IsSpecial(b.species) && b.tier >= 2)) hasKing[w]++;
                 // 측정: 열린 보스마다 따로 도전해 본다(쿨타임 무시)
                 for (int k = 1; k <= bosses; k++)
                 {
                     int open = DefenseRun.BountyOpen(k, data);
                     if (w < open || w > open + 8) continue;
                     tries[k, w]++;
-                    if (TryBounty(r, k)) wins[k, w]++;
+                    bool won = TryBounty(r, k);
+                    if (won) wins[k, w]++;
+                    if (w <= open + 3)
+                    {
+                        foreach (var b in r.beasts) { int t = DefenseRun.IsSpecial(b.species) ? 4 : Math.Min(b.tier, 3); if (won) compWin[k, t]++; else compLose[k, t]++; }
+                        if (won) nWin[k]++; else nLose[k]++;
+                    }
                 }
                 // 실제 판: 가능한 가장 높은 보스 하나에, 복사본으로 잡힐 때만 도전(감으로 아는 플레이어)
                 if (p.bounties)
@@ -221,6 +233,9 @@ static class Sim
             }
         }
         Console.WriteLine($"mode={mode} seeds={seeds} lost={lost}");
+        Console.Write("왕 보유율·평균 왕:");
+        for (int w = 2; w <= maxW; w += 2) if (reach[w] > 0) Console.Write($" {w}:{100 * hasKing[w] / reach[w]}%/{roundComp[w, 2] / reach[w]:F1}");
+        Console.WriteLine();
         Console.Write("power:");
         for (int w = 1; w <= maxW; w += 1) if (reach[w] > 0) Console.Write($" {w}:{power[w] / reach[w]:F0}");
         Console.WriteLine();
@@ -229,6 +244,8 @@ static class Sim
             Console.Write($"boss{k} ");
             for (int w = 1; w <= maxW; w++) if (tries[k, w] > 0) Console.Write($" r{w}={100 * wins[k, w] / tries[k, w]}%");
             var fk = firstKill[k];
+            string Comp(double[,] c, int n) => n == 0 ? "-" : $"새끼 {c[k,0]/n:F1} 성체 {c[k,1]/n:F1} 왕 {c[k,2]/n:F1} 영수 {c[k,3]/n:F1} 신수 {c[k,4]/n:F1} ({n})";
+            Console.Write($"\n   잡음: {Comp(compWin, nWin[k])}\n   놓침: {Comp(compLose, nLose[k])}\n  ");
             Console.WriteLine(fk.Count > 0 ? $"  | killed {fk.Count}/{seeds} avgRound {fk.Average():F1}" : "  | never");
         }
     }
