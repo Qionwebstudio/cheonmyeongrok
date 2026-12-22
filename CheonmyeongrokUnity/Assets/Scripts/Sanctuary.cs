@@ -2006,10 +2006,11 @@ namespace Cheonmyeongrok
 
             // 4) 능력치 칸: 공격 · 공격 속도 · 방어(공격은 숫자가 길어지므로 가장 넓게)
             var unit = data.UnitAt(b.species);
-            StatCell(new Rect(x, y + 104, w * .46f - 3, 36), "⚔", $"{attack}" + Boost(upAttack) + Delta(toAttack - attack), "공격", new Color32(240, 128, 112, 255));
+            StatCell(new Rect(x, y + 104, w * .32f - 3, 36), "⚔", $"{attack}" + Boost(upAttack) + Delta(toAttack - attack), "공격", new Color32(240, 128, 112, 255));
             run.Synergy(b.species, b.tier, data, out _, out _, out _, out int synergySpeed, out _);
-            StatCell(new Rect(x + w * .46f, y + 104, w * .28f - 3, 36), "⚡", $"{(1 + synergySpeed / 100f) / unit.period:0.0}/초", "공격 속도", new Color32(240, 210, 110, 255));
-            StatCell(new Rect(x + w * .74f, y + 104, w * .26f, 36), "◈", $"{guard * 100:0}%", "방어", new Color32(143, 184, 240, 255));
+            StatCell(new Rect(x + w * .32f, y + 104, w * .24f - 3, 36), "⚡", $"{(1 + synergySpeed / 100f) / unit.period:0.0}/초", "공격 속도", new Color32(240, 210, 110, 255));
+            RangeCell(new Rect(x + w * .56f, y + 104, w * .24f - 3, 36), unit.range);
+            StatCell(new Rect(x + w * .80f, y + 104, w * .20f, 36), "◈", $"{guard * 100:0}%", "방어", new Color32(143, 184, 240, 255));
 
             // 5) 조합 특성(맨 아래)
             TraitSection(x, y + body, w, b.species, punished);
@@ -2062,6 +2063,19 @@ namespace Cheonmyeongrok
         }
 
         // 능력치 칸: 위에 아이콘+값, 아래에 이름
+        // 근접·원거리 칸(2026-12-22 사용자 요청: 둘을 분명히 구분하고 사거리도 보이게). 근접은 주황 칼, 원거리는 하늘색 과녁,
+        //    아래에 사거리(전장 폭의 100분의 1 단위, 근접 7 · 원거리 30). 판정 기준은 DefenseRun과 같은 사거리 0.15.
+        void RangeCell(Rect r, double range)
+        {
+            bool melee = range < .15;
+            Color tone = melee ? new Color32(240, 150, 90, 255) : new Color32(120, 200, 245, 255);
+            Fill(r, new Color(tone.r * .3f, tone.g * .3f, tone.b * .3f, .55f), 5);
+            Outline(r, new Color(tone.r, tone.g, tone.b, .7f), 1, 5);
+            string line = melee ? "⚔ 근접" : "◎ 원거리";
+            Label(new Rect(r.x + 2, r.y + 2, r.width - 4, 20), line, FitSize(line, 12, r.width - 6, FontStyle.Bold), tone, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(r.x, r.y + 21, r.width, 13), $"사거리 {System.Math.Floor(range * 100 + .5):0}", 9, Paper, TextAnchor.MiddleCenter);
+        }
+
         void StatCell(Rect r, string icon, string value, string caption, Color tone)
         {
             Fill(r, new Color(1, 1, 1, .05f), 5);
@@ -2288,9 +2302,10 @@ namespace Cheonmyeongrok
             string hpText = $"♥ {Mathf.CeilToInt((float)a.hp)}/{a.maxHp:0}" + Boost(upHealth);
             Label(hpBar, hpText, FitSize(hpText, 11, hpBar.width - 8, FontStyle.Bold), Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             // 공격 · 공격 속도(초당 공격 횟수, 봄사슴 등 가속 포함) · 방어: 정비 때 정보창과 같은 칸
-            StatCell(new Rect(x, r.y + 52, w * .46f - 3, 36), "⚔", $"{a.attack:0}" + Boost(upAttack), "공격", new Color32(240, 128, 112, 255));
-            StatCell(new Rect(x + w * .46f, r.y + 52, w * .28f - 3, 36), "⚡", $"{1 / a.period:0.0}/초", "공격 속도", new Color32(240, 210, 110, 255));
-            StatCell(new Rect(x + w * .74f, r.y + 52, w * .26f, 36), "◈", $"{System.Math.Min(.8, data.UnitAt(a.species).skill.guard + a.guardBonus) * 100:0}%", "방어", new Color32(143, 184, 240, 255));
+            StatCell(new Rect(x, r.y + 52, w * .32f - 3, 36), "⚔", $"{a.attack:0}" + Boost(upAttack), "공격", new Color32(240, 128, 112, 255));
+            StatCell(new Rect(x + w * .32f, r.y + 52, w * .24f - 3, 36), "⚡", $"{1 / a.period:0.0}/초", "공격 속도", new Color32(240, 210, 110, 255));
+            RangeCell(new Rect(x + w * .56f, r.y + 52, w * .24f - 3, 36), a.range);
+            StatCell(new Rect(x + w * .80f, r.y + 52, w * .20f, 36), "◈", $"{System.Math.Min(.8, data.UnitAt(a.species).skill.guard + a.guardBonus) * 100:0}%", "방어", new Color32(143, 184, 240, 255));
             // 전투 중에도 보유 동물의 경험치를 보여 준다(막타 처치 경험치로 바로 오른다).
             if (owner != null)
             {
