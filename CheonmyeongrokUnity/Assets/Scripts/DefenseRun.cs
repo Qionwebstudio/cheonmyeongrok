@@ -1733,11 +1733,12 @@ namespace Cheonmyeongrok
 
         // ── 사거리 원(2026-12-22 사용자 요청): 사거리는 전장 폭 기준 반지름이다. 세로 거리는 설계 화면 비율(800/1422)로 가로 단위로 바꿔 잰다.
         //    근접은 사거리 MeleeRange 미만(근접 약 0.05, 원거리 0.1~0.2). ──
-        public const double FieldAspect = 800.0 / 1422, MeleeRange = .09;
+        //    쿼터뷰라 사거리 원은 45도 위에서 본 타원(세로 = 가로 × ViewTilt)이다. 판정도 같은 타원으로 한다.
+        public const double FieldAspect = 800.0 / 1422, MeleeRange = .09, ViewTilt = .7;
         public static bool IsMelee(double range) => range < MeleeRange;
         static double Reach(Ally ally, Enemy foe, DefenseData data)
         {
-            double dx = foe.x - ally.x, dy = (data.LaneCenter(foe.lane) + foe.dy - ally.y) * FieldAspect;
+            double dx = foe.x - ally.x, dy = (data.LaneCenter(foe.lane) + foe.dy - ally.y) * FieldAspect / ViewTilt;
             return Math.Sqrt(dx * dx + dy * dy);
         }
 
