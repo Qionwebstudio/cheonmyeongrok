@@ -50,3 +50,4 @@
 - `2026-12-22_명식칸색상소폭조정/` · Codex imagegen·System.Drawing · 현재 명식칸 오행×음양 10종 내부 배경 HSV 채도·명도 각 +5%. 원본·시안·확인 합본 보관 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik/tile-*.png`
 
 - `2026-12-22_명식판6시안/` · Codex imagegen·System.Drawing · 한지·옻칠·청자·성좌·석판·비단 6종 전장+명식판 시안, 명식판·버튼·동물 좌표 고정, 바탕 원본·10색 비교·합성 스크립트 보관 · 게임 미적용
+- `2026-12-22_명식판장식6시안/` · Codex imagegen · 현재 두루마리 기준 장식·입체 프레임 포함 6종 재디자인과 비교표 · 게임 미적용
