@@ -28,7 +28,7 @@
   "enemyUpgradeLevel": 0.5,
   "hordeEarly": [0.4, 0.7, 0.85],
   "summonGold": 100,
-  "summonGoldStep": 50,
+  "summonGoldStep": 10,
   "goldStart": 250,
   "birthElementUpgrade": 1,
   "birthLaneBonus": 10,
