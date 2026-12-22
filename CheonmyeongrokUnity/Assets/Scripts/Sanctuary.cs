@@ -1630,6 +1630,8 @@ namespace Cheonmyeongrok
             var e = Event.current;
             if (e.type != EventType.MouseDown || e.button != 0 || !GUI.enabled || paused) return;
             if (OverStats(e.mousePosition, area)) return;
+            // 2026-12-22 사용자 요청: 합성 확인 창(합성·취소)을 누를 때는 창을 닫지 않는다(업적을 보면서 합칠 수 있게).
+            if (pendingTarget >= 0) return;
             if (run.phase != Phase.Fight && UnderMouse(e.mousePosition, area, -1) >= 0) return;
             CloseAllPanels();
         }

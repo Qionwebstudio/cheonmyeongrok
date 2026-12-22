@@ -2224,59 +2224,92 @@ namespace Cheonmyeongrok
             }
             if (glyph != null) Label(r, glyph, 22, done ? Muted : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
-            // ── 업적 달성 알림(2026-12-17 사용자 요청): 오른쪽 아래 빈자리에 작은 칸 '업적 달성 · 이름 · 보상'이 미끄러져 들어왔다 사라진다.
-        //    여럿이면 차례로 보여 준다. 보일 때 '띠링' 소리, 맨 위 금전·정수 칸에서 +n이 떠오르며 칸이 반짝인다. ──
-        readonly Queue<DefenseData.Achievement> toastQueue = new Queue<DefenseData.Achievement>();
-        DefenseData.Achievement toastNow;
-        float toastAt = -10, rewardFxAt = -10;
+            // ── 업적 달성 알림(2026-12-17 사용자 요청): 작은 칸 '업적 달성 · 이름 · 보상'이 미끄러져 들어왔다 사라진다.
+        //    2026-12-22 사용자 요청: 여럿을 함께 깨면 차례로가 아니라 위로 쌓아 한꺼번에 띄운다(먼저 깬 것이 아래).
+        //    명성 알림은 업적과 다른 색(남빛 바탕·은청색 테·名 문양)으로 구분한다.
+        //    보일 때 '띠링' 소리, 맨 위 금전·정수 칸에서 +n이 떠오르며 칸이 반짝인다. ──
+        sealed class Toast { public DefenseData.Achievement a; public float at, slot = -1; public bool fame; }
+        readonly List<Toast> toasts = new List<Toast>();
+        float rewardFxAt = -10;
         int rewardFxGold, rewardFxEssence;
         Rect hudGoldCell, hudEssenceCell;
-        const float ToastIn = .25f, ToastHold = 2.4f, ToastOut = .4f, RewardFxTime = 1.2f;
+        const float ToastIn = .25f, ToastHold = 2.4f, ToastOut = .4f, RewardFxTime = 1.2f, ToastStagger = .12f;
+        const int ToastMax = 6;
+        static readonly Color FameRim = new Color32(150, 222, 255, 255);
         AudioSource chimeSource;
         AudioClip chimeClip;
 
         void DrawAchievementToast()
         {
+            float now = Time.unscaledTime;
             if (run.freshAchievements != null && run.freshAchievements.Count > 0)
             {
-                foreach (var a in run.freshAchievements) toastQueue.Enqueue(a);
+                // 같은 순간에 깬 것들은 아주 조금씩 늦게 떠올라 쌓이는 것이 보이게 한다. 보상 연출은 합쳐서 한 번.
+                int gold = 0, essence = 0, k = 0;
+                foreach (var a in run.freshAchievements)
+                {
+                    toasts.Add(new Toast { a = a, at = now + k++ * ToastStagger, fame = data.fame != null && System.Array.IndexOf(data.fame, a) >= 0 });
+                    gold += a.gold; essence += a.essence;
+                }
                 run.freshAchievements.Clear();
-            }
-            float t = Time.unscaledTime - toastAt;
-            if (toastNow == null || t > ToastIn + ToastHold + ToastOut)
-            {
-                toastNow = toastQueue.Count > 0 ? toastQueue.Dequeue() : null;
-                if (toastNow == null) return;
-                toastAt = Time.unscaledTime;
-                t = 0;
-                rewardFxAt = Time.unscaledTime;
-                rewardFxGold = toastNow.gold;
-                rewardFxEssence = toastNow.essence;
+                while (toasts.Count > ToastMax) toasts.RemoveAt(0);
+                rewardFxAt = now; rewardFxGold = gold; rewardFxEssence = essence;
                 Chime();
             }
-            if (Event.current.type != EventType.Repaint) return;
+            toasts.RemoveAll(o => now - o.at > ToastIn + ToastHold + ToastOut);
+            if (toasts.Count == 0 || Event.current.type != EventType.Repaint) return;
             // 자리(2026-12-17 사용자 요청): 정비 때는 소환 버튼 오른쪽(밑에는 소환 부적 버튼이 늘 있다), 전투 중에는 배속 버튼 오른쪽.
-            //    아래에서 떠올라 들어오고, 나갈 때 흐려진다. 어두운 명식판과 구분되게 붉은 밤색 바탕 + 밝은 금테 + 색 글씨.
-            float slide = 1 - Mathf.Clamp01(t / ToastIn), fade = Mathf.Clamp01((ToastIn + ToastHold + ToastOut - t) / ToastOut);
-            const float w = 240, h = 64;
-            float x = run.Editable ? SideCircle.xMax + 12 : SpeedCircle.xMax + 10;
-            float y = run.Editable ? SideCircle.center.y - h / 2 : Mathf.Min(SideCircle.yMax + 6, Height - 4 - h);
-            var r = new Rect(Mathf.Min(x, Width - 6 - w), y + slide * 24, w, h);
+            //    맨 아래 칸이 그 자리이고 나머지는 위로 쌓인다. 아래 칸이 사라지면 위 칸들이 부드럽게 내려온다.
+            const float w = 240, h = 64, gap = 6;
+            float x = Mathf.Min(run.Editable ? SideCircle.xMax + 12 : SpeedCircle.xMax + 10, Width - 6 - w);
+            float baseY = run.Editable ? SideCircle.center.y - h / 2 : Mathf.Min(SideCircle.yMax + 6, Height - 4 - h);
             var keep = GUI.color;
-            GUI.color = new Color(1, 1, 1, fade);
+            for (int i = 0; i < toasts.Count; i++)
+            {
+                var o = toasts[i];
+                float t = now - o.at;
+                if (t < 0) continue;
+                o.slot = o.slot < 0 ? i : Mathf.MoveTowards(o.slot, i, Time.unscaledDeltaTime * 6);
+                float slide = 1 - Mathf.Clamp01(t / ToastIn), fade = Mathf.Clamp01((ToastIn + ToastHold + ToastOut - t) / ToastOut);
+                var r = new Rect(x, baseY - o.slot * (h + gap) + slide * 24, w, h);
+                GUI.color = new Color(1, 1, 1, fade * (1 - slide * .6f));
+                DrawToastCard(r, o.a, o.fame);
+            }
+            GUI.color = keep;
+        }
+
+        void DrawToastCard(Rect r, DefenseData.Achievement a, bool fame)
+        {
             float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 6);
-            Fill(Grow(r, 4), new Color(1f, .85f, .35f, .18f + .17f * pulse), 14);
-            Fill(r, new Color32(92, 34, 22, 245), 10, Vertical);
-            Outline(r, ToastRim, 2.5f, 10);
-            Trophy(new Vector2(r.x + 26, r.center.y - 2), ToastRim);
             float tx = r.x + 50, tw = r.width - 58;
-            Label(new Rect(tx, r.y + 4, tw, 16), data.fame != null && System.Array.IndexOf(data.fame, toastNow) >= 0 ? "✦ 명성 상승" : "✦ 업적 달성", 12, ToastRim, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(tx, r.y + 20, tw, 22), toastNow.name, FitSize(toastNow.name, 16, tw, FontStyle.Bold), Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
+            if (fame)
+            {
+                // 명성: 남빛 바탕 + 은청색 테 + 둥근 名 문양, 제목 옆에 단계 번호
+                Fill(Grow(r, 4), new Color(.55f, .85f, 1f, .16f + .16f * pulse), 14);
+                Fill(r, new Color32(24, 40, 84, 245), 10, Vertical);
+                Outline(r, FameRim, 2.5f, 10);
+                Outline(Grow(r, -4), new Color(FameRim.r, FameRim.g, FameRim.b, .35f), 1, 7);
+                var badge = new Rect(r.x + 9, r.center.y - 18, 36, 36);
+                Fill(badge, new Color32(40, 70, 130, 255), 18);
+                Outline(badge, FameRim, 2, 18);
+                Label(badge, "名", 20, Color.white, TextAnchor.MiddleCenter);
+                int stage = System.Array.IndexOf(data.fame, a) + 1;
+                Label(new Rect(tx, r.y + 4, tw, 16), $"✦ 명성 상승 · {stage}단계", 12, FameRim, TextAnchor.MiddleLeft, FontStyle.Bold);
+            }
+            else
+            {
+                // 업적: 붉은 밤색 바탕 + 밝은 금테 + 트로피
+                Fill(Grow(r, 4), new Color(1f, .85f, .35f, .18f + .17f * pulse), 14);
+                Fill(r, new Color32(92, 34, 22, 245), 10, Vertical);
+                Outline(r, ToastRim, 2.5f, 10);
+                Trophy(new Vector2(r.x + 26, r.center.y - 2), ToastRim);
+                Label(new Rect(tx, r.y + 4, tw, 16), "✦ 업적 달성", 12, ToastRim, TextAnchor.MiddleLeft, FontStyle.Bold);
+            }
+            Label(new Rect(tx, r.y + 20, tw, 22), a.name, FitSize(a.name, 16, tw, FontStyle.Bold), Color.white, TextAnchor.MiddleLeft, FontStyle.Bold);
             // 보상: 금전(금색) · 정수(보라) · 소환권(하늘색)
             var reward = new Rect(tx - 4, r.y + 42, tw + 4, 18);
             Fill(reward, new Color(0, 0, 0, .28f), 6);
-            RewardLine(reward, toastNow.gold, toastNow.essence, toastNow.ticket, toastNow.ticketCount, 13, 1);
-            GUI.color = keep;
+            RewardLine(reward, a.gold, a.essence, a.ticket, a.ticketCount, 13, 1);
         }
 
         // 맨 위 금전·정수 칸: 보상이 들어오면 칸이 반짝이고 아래에서 +n이 떠올라 칸으로 빨려 들어간다(띠링).
