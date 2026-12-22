@@ -1064,7 +1064,10 @@ namespace Cheonmyeongrok
             if (live)
             {
                 dragging = -1;
+                allyBars.Clear();
+                deferBars = true;
                 foreach (var ally in run.allies.OrderBy(a => a.y)) DrawAlly(ally, area);
+                deferBars = false;
                 // 아래쪽(앞)에 있는 적을 나중에 그려 앞에 보이게 한다.
                 foeUnder = null;
                 foreach (var enemy in run.enemies.OrderBy(e => data.LaneCenter(e.lane) + e.dy))
@@ -1087,6 +1090,7 @@ namespace Cheonmyeongrok
                     if (box.Contains(Event.current.mousePosition)) foeUnder = enemy;
                     if (enemy == pickedFoe) { pickedPoint = new Vector2(x, y); pickedSize = size; }
                 }
+                FlushAllyBars();
                 PickFoe(area);
                 DrawSkillFx(area);
                 DrawGoldDrops(area);
@@ -2015,7 +2019,7 @@ namespace Cheonmyeongrok
             var unit = data.UnitAt(b.species);
             StatCell(new Rect(x, y + 104, w * .32f - 3, 36), "⚔", $"{attack}" + Boost(upAttack) + Delta(toAttack - attack), "공격", new Color32(240, 128, 112, 255));
             run.Synergy(b.species, b.tier, data, out _, out _, out _, out int synergySpeed, out _);
-            StatCell(new Rect(x + w * .32f, y + 104, w * .24f - 3, 36), "⚡", $"{(1 + synergySpeed / 100f) / unit.period:0.0}/초", "공격 속도", new Color32(240, 210, 110, 255));
+            StatCell(new Rect(x + w * .32f, y + 104, w * .24f - 3, 36), "⚡", $"{(1 + synergySpeed / 100f) / data.PeriodOf(b.species, b.tier):0.0}/초", "공격 속도", new Color32(240, 210, 110, 255));
             RangeCell(new Rect(x + w * .56f, y + 104, w * .24f - 3, 36), unit.range, b.species);
             StatCell(new Rect(x + w * .80f, y + 104, w * .20f, 36), "◈", $"{guard * 100:0}%", "방어", new Color32(143, 184, 240, 255));
 
@@ -2648,8 +2652,25 @@ namespace Cheonmyeongrok
             GUI.color = color;
             // 체력 막대는 머리 바로 위, 레벨은 막대 오른쪽에 붙인다(2026-12-15 사용자 요청).
             float barY = head - 8;
+            // 전투 중 아군 체력 막대·레벨은 적 그림 위에 보이도록 모아 두었다가 적을 다 그린 뒤 그린다(2026-12-22 사용자 요청: 적과 겹쳐 안 보임).
+            if (live && deferBars) { allyBars.Add(new AllyBar { point = point, barY = barY, hp = hp, level = level, tone = TierColor(species, tier) }); return; }
             Label(new Rect(point.x + 18, barY - 5, 44, 14), "Lv" + level, 10, TierColor(species, tier), TextAnchor.MiddleLeft, FontStyle.Bold);
             if (live) Meter(new Rect(point.x - 16, barY, 32, 4), hp, new Color(.40f, .82f, .48f));
+        }
+
+        struct AllyBar { public Vector2 point; public float barY, hp; public int level; public Color tone; }
+        readonly List<AllyBar> allyBars = new List<AllyBar>();
+        bool deferBars;
+
+        void FlushAllyBars()
+        {
+            foreach (var bar in allyBars)
+            {
+                Label(new Rect(bar.point.x + 18, bar.barY - 5, 44, 14), "Lv" + bar.level, 10, bar.tone, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Fill(new Rect(bar.point.x - 17, bar.barY - 1, 34, 6), new Color(0, 0, 0, .55f), 2);
+                Meter(new Rect(bar.point.x - 16, bar.barY, 32, 4), bar.hp, new Color(.40f, .82f, .48f));
+            }
+            allyBars.Clear();
         }
 
         // ── 공격 모션: Art/motions/<동물id>-<단계>-attack-<번호>.png ──

@@ -32,6 +32,15 @@ namespace Cheonmyeongrok
         public int bossTicket = 2;
         public bool hordeElement;
         public double tick, zoneLeft, zoneRight, moveLeft, moveRight, sight, walkSpeed;
+        // 2026-12-22 사용자 요청: 전투 중 어그로가 끌리면 오른쪽 전장(chaseRight까지)으로 쫓아가 싸운다.
+        //    진화할수록 빨라진다: 등급(새끼·성체·왕·영수)별 이동 속도 배율 tierMove, 공격 속도 배율 tierHaste. 동물마다 이동 속도는 Unit.move(없으면 1).
+        public double chaseRight = .9;
+        public double[] tierMove = { 1, 1.1, 1.2, 1.3 }, tierHaste = { 1, 1.08, 1.16, 1.25 };
+        public double TierMove(int tier) => tierMove == null || tierMove.Length == 0 ? 1 : tierMove[Math.Min(Math.Max(tier, 0), tierMove.Length - 1)];
+        public double TierHaste(int tier) => tierHaste == null || tierHaste.Length == 0 ? 1 : tierHaste[Math.Min(Math.Max(tier, 0), tierHaste.Length - 1)];
+        // 그 동물·등급의 기본 공격 주기(초)와 걷는 속도(전장 폭/초). 시너지·대운은 전투 때 따로 곱한다.
+        public double PeriodOf(int species, int tier) => UnitAt(species).period / TierHaste(tier);
+        public double MoveOf(int species, int tier) => walkSpeed * (UnitAt(species).move > 0 ? UnitAt(species).move : 1) * TierMove(tier);
         public double[] tierAttack, tierHealth, specialAttack, specialHealth, laneTop, laneBottom;
         public int[] specialFodderXp;
         // 흡수 레벨(2026-12-17 사용자 결정, 슬롯바운드식): 합칠 때마다 받는 쪽 레벨 + absorbBase + absorbGrade[제물 등급] + 제물 레벨 ÷ absorbLevelDiv(내림)
@@ -121,7 +130,7 @@ namespace Cheonmyeongrok
         // 진영 0(양)·1(음)의 가운데, 2는 음양 구분선(보스 길)
         public double LaneCenter(int lane) => lane >= 2 ? (laneBottom[0] + laneTop[1]) / 2 : (laneTop[lane] + laneBottom[lane]) / 2;
         // trait: 기본 특징(2026-12-22 사용자 요청) splash 광역(느리지만 주변 피해) · rapid 속사 · heavy 강타(한 방) · tank 탱커(체력) · strong 강함 · weak 약함. 정보창에 아이콘 칩.
-        [Serializable] public sealed class Unit { public string id, name, role, trait; public int hp, attack, element; public double period, range; public Skill skill; }
+        [Serializable] public sealed class Unit { public string id, name, role, trait; public int hp, attack, element; public double period, range, move; public Skill skill; }
         [Serializable] public sealed class Skill
         {
             public string name, desc;
@@ -254,6 +263,8 @@ namespace Cheonmyeongrok
             public double x, y, hy, hp, maxHp, attack, period, cooldown, range, strike, tx, ty, dealt, taken;
             // 조합 시너지로 더한 방어(0~1에 더하는 값)·보스 피해 %(예전 저장은 0)
             public double guardBonus, bossDamage;
+            // 걷는 속도(전장 폭/초, 예전 저장은 0 → walkSpeed)
+            public double speed;
             // 오행과 상극 피해 배율(counter = DefenseData.counterBonus, 예전 저장은 0이라 상극 피해 없음)
             public int element;
             public double counter;
@@ -1446,7 +1457,7 @@ namespace Cheonmyeongrok
                 {
                     x = b.x, y = b.y, hy = b.y, lane = b.lane, species = b.species, tier = b.tier, level = b.level,
                     hp = hp, maxHp = hp, range = unit.range, attack = attack,
-                    period = unit.period / (1 + haste[b.lane]) / (1 + speed / 100d), cycle = Math.Max(2, 4 - quicken[b.lane]),
+                    period = data.PeriodOf(b.species, b.tier) / (1 + haste[b.lane]) / (1 + speed / 100d), speed = data.MoveOf(b.species, b.tier), cycle = Math.Max(2, 4 - quicken[b.lane]),
                     cooldown = .12 + order++ % 4 * .05, owner = b.id,
                     guardBonus = guard - unit.skill.guard, bossDamage = boss, element = data.ElementOf(b.species), counter = data.counterBonus
                 });
@@ -1719,10 +1730,10 @@ namespace Cheonmyeongrok
             if (Math.Abs(near.x - ally.x) > data.sight) { Drift(ally, ally.hy, data, dt); return; }
             if (Reach(ally, near, data) > ally.range)
             {
-                double step = data.walkSpeed * dt, hold = Math.Min(.05, ally.range * .7);
+                double step = (ally.speed > 0 ? ally.speed : data.walkSpeed) * dt, hold = Math.Min(.05, ally.range * .8);
                 ally.x = near.x > ally.x ? Math.Min(near.x - hold, ally.x + step) : Math.Max(near.x + hold, ally.x - step);
-                // 아군은 전투 중에도 진영 왼쪽(moveRight까지)을 벗어나지 않는다. 적이 다가오면 그 자리에서 싸운다.
-                ally.x = Clamp(ally.x, .02, data.moveRight);
+                // 2026-12-22 사용자 요청: 배치는 진영 왼쪽이지만, 적을 보면(어그로) 오른쪽 전장(chaseRight)까지 쫓아가 싸운다.
+                ally.x = Clamp(ally.x, .02, data.chaseRight > 0 ? data.chaseRight : data.moveRight);
             }
             Drift(ally, AimY(ally, near, data), data, dt);
             if (ally.cooldown > 0) return;
@@ -1751,17 +1762,19 @@ namespace Cheonmyeongrok
             if (foe.lane == Center)
             {
                 double divider = data.LaneCenter(Center), side = ally.lane == 0 ? -1 : 1;
-                return melee ? divider + side * .035 + spread * .5 : ally.hy + (divider + side * .06 - ally.hy) * .7;
+                return melee ? divider + side * .025 + spread * .2 : ally.hy + (divider + side * .06 - ally.hy) * .7;
             }
             double aim = data.LaneCenter(foe.lane) + foe.dy;
-            // 근접은 원이 작아 적과 거의 같은 높이로 붙는다. 원거리는 사거리 원 안에 들도록 적 쪽으로 70% 다가간다.
-            return melee ? aim + spread * .2 : ally.hy + (aim - ally.hy) * .7;
+            // 2026-12-22 사용자 요청: 적과 겹쳐 체력이 안 보이지 않게 위아래로 퍼져 싸운다.
+            //    근접은 적보다 조금 위나 아래(동물마다 번갈아)에 서고, 원거리는 제 높이를 더 지키며 적 쪽으로 절반만 다가간다.
+            double offset = (ally.owner & 1) == 0 ? -.028 : .028;
+            return melee ? aim + offset + spread * .2 : ally.hy + (aim - ally.hy) * .5;
         }
 
         // 세로로 목표 위치까지 걷는다. 가로보다 조금 느리게 움직여 비스듬히 다가간다.
         static void Drift(Ally ally, double aimY, DefenseData data, double dt)
         {
-            double step = data.walkSpeed * .8 * dt;
+            double step = (ally.speed > 0 ? ally.speed : data.walkSpeed) * .8 * dt;
             ally.y = Clamp(ally.y + Clamp(aimY - ally.y, -step, step), data.laneTop[0], data.laneBottom[1]);
         }
 
