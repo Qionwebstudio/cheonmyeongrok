@@ -199,7 +199,7 @@ namespace Cheonmyeongrok
             if (font == null || Event.current.type != EventType.Layout || Mathf.Abs(scale - warmedScale) < .001f) return;
             warmedScale = scale;
             float board = scale * BoardScreenWidth / Mathf.Max(1, BoardWidth);
-            foreach (int size in new[] { 114, 110, 46, 44, 42 })
+            foreach (int size in new[] { 110, 44, 36 })
                 font.RequestCharactersInTexture(WarmBoardGlyphs, Mathf.Max(1, Mathf.RoundToInt(size * board)), FontStyle.Normal);
             for (int size = 10; size <= 22; size++)
                 font.RequestCharactersInTexture(WarmDigits, Mathf.Max(1, Mathf.RoundToInt(size * scale)), FontStyle.Normal);
@@ -3276,11 +3276,11 @@ namespace Cheonmyeongrok
             Color ink = BoardInk(yang);
             float w = r.width, h = r.height;
             // 오른쪽 위 오행 글자
-            Label(new Rect(r.xMax - 16 - 52, r.y + 12, 52, 52), "木火土金水"[element].ToString(), 42, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(r.xMax - 24 - 46, r.y + 20, 46, 46), "木火土金水"[element].ToString(), 36, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
             if (stemRow)
             {
-                Label(new Rect(r.x, r.y + h * .06f, w, h * .62f), Stems[index].ToString(), 114, ink, TextAnchor.MiddleCenter);
-                Label(new Rect(r.x, r.y + h * .64f, w, h * .27f), StemNames[index].ToString(), 46, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(r.x, r.y + h * .06f, w, h * .62f), Stems[index].ToString(), 110, ink, TextAnchor.MiddleCenter);
+                Label(new Rect(r.x, r.y + h * .64f, w, h * .27f), StemNames[index].ToString(), 44, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
                 return;
             }
             float left = w * .54f;
