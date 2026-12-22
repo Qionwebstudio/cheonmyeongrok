@@ -1607,7 +1607,7 @@ namespace Cheonmyeongrok
         {
             var point = new Vector2((float)ally.x * area.width, (float)ally.y * area.height + Shift(ally.lane));
             float t = (float)(ally.strike / .25);
-            bool melee = ally.range < .15;
+            bool melee = IsMelee(ally.range);
             if (melee && t > 0) point.x += 7 * t * (ally.tx >= ally.x ? 1 : -1);
             DrawUnit(point, ally.species, ally.tier, ally.level, (float)(ally.hp / ally.maxHp), Color.clear, true, 1, t > 0 ? 1 - t : -1, SwayPhase(ally.hy, ally.species));
             if (!melee && t > 0 && ally.hp > 0)
@@ -2083,7 +2083,7 @@ namespace Cheonmyeongrok
                 Label(new Rect(r.x, r.y + 21, r.width, 13), "공격 없음", 9, Muted, TextAnchor.MiddleCenter);
                 return;
             }
-            bool melee = range < .15;
+            bool melee = IsMelee(range);
             Color tone = melee ? new Color32(240, 150, 90, 255) : new Color32(120, 200, 245, 255);
             Fill(r, new Color(tone.r * .3f, tone.g * .3f, tone.b * .3f, .55f), 5);
             Outline(r, new Color(tone.r, tone.g, tone.b, .7f), 1, 5);
@@ -2333,27 +2333,18 @@ namespace Cheonmyeongrok
             TraitSection(x, r.y + body, w, a.species, owner != null && run.SelfPunished(owner, data));
         }
 
-        // 사거리 범위(2026-12-22 사용자 요청): 공격은 같은 진영 안에서 가로 거리만 보므로(DefenseRun.Fight) 그 진영 높이 전체에
-        //    동물 위치 ± 사거리 띠를 옅게 칠하고, 양쪽 끝에 세로선, 오른쪽 끝 위에 "사거리 n". 근접은 주황, 원거리는 하늘색(RangeCell과 같은 색).
+        // 사거리 원(2026-12-22 사용자 요청): 동물 발밑을 중심으로 사거리 원만 그린다(글자 없음). 근접은 주황, 원거리는 하늘색.
+        //    반지름은 전장 폭 × 사거리, 세로는 DefenseRun.Reach와 같은 비율(FieldAspect)로 바꿔 16:9에서는 정확한 원이 된다.
         void DrawRange(Vector2 p, int species, int lane, double range, Rect area)
         {
             var unit = data.UnitAt(species);
-            if (unit == null || unit.attack == 0 || range <= 0 || lane > 1 || Event.current.type != EventType.Repaint) return;
-            bool melee = range < .15;
-            Color tone = melee ? new Color32(240, 150, 90, 255) : new Color32(120, 200, 245, 255);
-            float top = (float)data.laneTop[lane] * area.height - 40, bottom = (float)data.laneBottom[lane] * area.height + 14;
-            float left = Mathf.Max(0, p.x - (float)range * area.width), right = Mathf.Min(area.width, p.x + (float)range * area.width);
-            var band = Rect.MinMaxRect(left, top, right, bottom);
+            if (unit == null || unit.attack == 0 || range <= 0 || Event.current.type != EventType.Repaint) return;
+            Color tone = IsMelee(range) ? new Color32(240, 150, 90, 255) : new Color32(120, 200, 245, 255);
+            float rx = (float)range * area.width, ry = (float)(range / FieldAspect) * area.height;
+            var circle = new Rect(p.x - rx, p.y - ry, rx * 2, ry * 2);
             float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 4);
-            Fill(band, new Color(tone.r, tone.g, tone.b, .10f + .04f * pulse), 6);
-            Block(new Rect(left, top, 2, band.height), new Color(tone.r, tone.g, tone.b, .75f));
-            Block(new Rect(right - 2, top, 2, band.height), new Color(tone.r, tone.g, tone.b, .75f));
-            // 동물에서 양쪽 끝까지 가는 가는 선
-            Block(new Rect(left, p.y - 1, right - left, 2), new Color(tone.r, tone.g, tone.b, .45f));
-            string caption = $"{(melee ? "근접" : "원거리")} · 사거리 {System.Math.Floor(range * 100 + .5):0}";
-            var tag = new Rect(Mathf.Clamp(right - 112, 4, area.width - 112), top + 4, 108, 20);
-            Fill(tag, new Color(0, 0, 0, .6f), 5);
-            Label(tag, caption, 12, tone, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Fill(circle, new Color(tone.r, tone.g, tone.b, .10f + .05f * pulse), Mathf.Min(rx, ry));
+            Outline(circle, new Color(tone.r, tone.g, tone.b, .85f), 2, Mathf.Min(rx, ry));
         }
 
         static Vector2 At(Beast b, Rect area) => new Vector2((float)b.x * area.width, (float)b.y * area.height);

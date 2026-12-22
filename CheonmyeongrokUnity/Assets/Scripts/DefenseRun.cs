@@ -1714,28 +1714,38 @@ namespace Cheonmyeongrok
                 foreach (var foe in group.Where(e => e.x > lead)) foe.x -= (foe.x - lead) * pull;
                 return;
             }
-            var near = foes.OrderBy(e => Math.Abs(e.x - ally.x)).First();
-            double gap = Math.Abs(near.x - ally.x);
-            if (gap > data.sight) { Drift(ally, ally.hy, data, dt); return; }
-            if (gap > ally.range)
+            // 사거리는 동물을 중심으로 한 원(2026-12-22 사용자 요청, 예전에는 가로 거리만 봄). 원 밖이면 가까이 걸어간다.
+            var near = foes.OrderBy(e => Reach(ally, e, data)).First();
+            if (Math.Abs(near.x - ally.x) > data.sight) { Drift(ally, ally.hy, data, dt); return; }
+            if (Reach(ally, near, data) > ally.range)
             {
-                double step = data.walkSpeed * dt;
-                ally.x = near.x > ally.x ? Math.Min(near.x - .05, ally.x + step) : Math.Max(near.x + .05, ally.x - step);
+                double step = data.walkSpeed * dt, hold = Math.Min(.05, ally.range * .7);
+                ally.x = near.x > ally.x ? Math.Min(near.x - hold, ally.x + step) : Math.Max(near.x + hold, ally.x - step);
                 // 아군은 전투 중에도 진영 왼쪽(moveRight까지)을 벗어나지 않는다. 적이 다가오면 그 자리에서 싸운다.
                 ally.x = Clamp(ally.x, .02, data.moveRight);
             }
             Drift(ally, AimY(ally, near, data), data, dt);
             if (ally.cooldown > 0) return;
-            var target = foes.Where(e => Math.Abs(e.x - ally.x) <= ally.range + .01).OrderBy(e => Math.Abs(e.x - ally.x)).FirstOrDefault();
+            var target = foes.Where(e => Reach(ally, e, data) <= ally.range + .01).OrderBy(e => Reach(ally, e, data)).FirstOrDefault();
             if (target == null) return;
             Cast(ally, target, foes, data);
+        }
+
+        // ── 사거리 원(2026-12-22 사용자 요청): 사거리는 전장 폭 기준 반지름이다. 세로 거리는 설계 화면 비율(800/1422)로 가로 단위로 바꿔 잰다.
+        //    근접은 사거리 MeleeRange 미만(근접 약 0.05, 원거리 0.1~0.2). ──
+        public const double FieldAspect = 800.0 / 1422, MeleeRange = .09;
+        public static bool IsMelee(double range) => range < MeleeRange;
+        static double Reach(Ally ally, Enemy foe, DefenseData data)
+        {
+            double dx = foe.x - ally.x, dy = (data.LaneCenter(foe.lane) + foe.dy - ally.y) * FieldAspect;
+            return Math.Sqrt(dx * dx + dy * dy);
         }
 
         // 적을 향해 갈 세로 위치. 원래 자리와의 차이를 조금 남겨 한 점에 겹치지 않게 한다.
         // 구분선(가운데)의 적에게는 양·음 진영이 모두 가운데로 모인다. 근거리는 구분선에 바짝, 원거리는 조금 뒤에 선다.
         static double AimY(Ally ally, Enemy foe, DefenseData data)
         {
-            bool melee = ally.range < .15;
+            bool melee = IsMelee(ally.range);
             double home = data.LaneCenter(ally.lane), spread = (ally.hy - home) * .35;
             if (foe.lane == Center)
             {
@@ -1743,7 +1753,8 @@ namespace Cheonmyeongrok
                 return melee ? divider + side * .035 + spread * .5 : ally.hy + (divider + side * .06 - ally.hy) * .7;
             }
             double aim = data.LaneCenter(foe.lane) + foe.dy;
-            return melee ? aim + spread : ally.hy + (aim - ally.hy) * .5;
+            // 근접은 원이 작아 적과 거의 같은 높이로 붙는다. 원거리는 사거리 원 안에 들도록 적 쪽으로 70% 다가간다.
+            return melee ? aim + spread * .2 : ally.hy + (aim - ally.hy) * .7;
         }
 
         // 세로로 목표 위치까지 걷는다. 가로보다 조금 느리게 움직여 비스듬히 다가간다.
