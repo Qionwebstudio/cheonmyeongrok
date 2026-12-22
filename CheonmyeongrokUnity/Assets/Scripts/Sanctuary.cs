@@ -2093,7 +2093,7 @@ namespace Cheonmyeongrok
         // 영수 조합식(2026-12-21 사용자 요청): [영수] = [왕] + [성체×2] [새끼×2] [정수]. 같은 동물 짝은 업적 창처럼 한 칸에 ×2와 모은 수(1/2)로.
         const float SpiritGap = 8;
         // 정수: 네모 칸 없이 보석 아이콘 + 필요한 수만(2026-12-22 사용자 요청)
-        const float GemWidth = 38;
+        const float GemWidth = 26;
         // 재료가 많은 조합식(영수, 새끼 2마리가 붙은 신수)은 왕 뒤에만 '+'를 쓰고 나머지는 틈으로 잇는다(조합표 폭 안에 들게).
         static bool Grouped(Recipe recipe) => recipe.spirit || recipe.species.Length > 3;
         static bool SameAsBefore(Recipe recipe, int k) => k > 0 && recipe.species[k] == recipe.species[k - 1] && recipe.tiers[k] == recipe.tiers[k - 1];
@@ -2113,16 +2113,18 @@ namespace Cheonmyeongrok
             bool essenceOk = run.essence >= cost;
             bool ready = run.Editable && GUI.enabled && essenceOk && got.All(g => g != null);
             float t = Time.unscaledTime, pulse = .5f + .5f * Mathf.Sin(t * 5);
-            if (background) Fill(r, new Color(.05f, .07f, .10f, .94f), 8);
+            // 바탕·테두리는 동물 칸만 감싸고, 정수는 테두리 바깥 오른쪽에 '+'로 따로 붙인다(2026-12-22 사용자 요청).
+            var box = cost > 0 ? new Rect(r.x, r.y, r.width - symbol - GemWidth, r.height) : r;
+            if (background) Fill(box, new Color(.05f, .07f, .10f, .94f), 8);
             if (ready)
             {
                 // 지금 누르면 된다: 금테가 숨 쉬고, 빛 띠가 왼쪽에서 오른쪽으로 훑는다.
-                Outline(Grow(r, 2 + 3 * pulse), new Color(Gold.r, Gold.g, Gold.b, .2f + .4f * pulse), 2 + 2 * pulse, 10 + 3 * pulse);
-                Outline(r, Gold, 2, 8);
+                Outline(Grow(box, 2 + 3 * pulse), new Color(Gold.r, Gold.g, Gold.b, .2f + .4f * pulse), 2 + 2 * pulse, 10 + 3 * pulse);
+                Outline(box, Gold, 2, 8);
                 float sweep = Mathf.Repeat(t * .9f, 1.5f) - .25f;
-                if (sweep > 0 && sweep < 1) Fill(new Rect(r.x + sweep * (r.width - 28), r.y + 3, 28, r.height - 6), new Color(1, .95f, .7f, .18f), 8);
+                if (sweep > 0 && sweep < 1) Fill(new Rect(box.x + sweep * (box.width - 28), box.y + 3, 28, box.height - 6), new Color(1, .95f, .7f, .18f), 8);
             }
-            else if (background) Outline(r, new Color(.92f, .79f, .51f, .4f), 1.5f, 8);
+            else if (background) Outline(box, new Color(.92f, .79f, .51f, .4f), 1.5f, 8);
 
             float x = r.x + RecipePad, y = r.y + (r.height - slotSize) / 2, cy = y + slotSize / 2;
             // 결과: 준비되면 밝게(커졌다 작아짐), 아니면 반쯤 어둡게. 영수 조합은 그 동물의 영수 그림.
@@ -2174,13 +2176,14 @@ namespace Cheonmyeongrok
             }
             if (cost > 0)
             {
-                // 정수(2026-12-22 사용자 요청): 맨 뒤에 '+'로 따로 떼고, 네모 칸 없이 보라 보석 아이콘 + 필요한 수만. 모자라면 흐리게.
+                // 정수(2026-12-22 사용자 요청): 테두리 바깥에 '+' + 작은 보라 보석, 그 밑에 필요한 수. 모자라면 흐리게.
+                x = box.xMax;
                 RecipeSymbol(x, cy, "+", symbol); x += symbol;
                 var color = GUI.color;
                 if (!essenceOk) GUI.color = new Color(color.r * .55f, color.g * .55f, color.b * .55f, color.a);
-                EssenceIcon(new Vector2(x + 9, cy), 15);
+                EssenceIcon(new Vector2(x + GemWidth / 2, cy - 8), 7);
                 GUI.color = color;
-                Label(new Rect(x + 18, y, GemWidth - 18, slotSize), cost.ToString(), 20, essenceOk ? EssenceTone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(x, cy + 2, GemWidth, 18), cost.ToString(), 15, essenceOk ? EssenceTone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
             return ready && Hit(r) && run.Make(recipe, baseBeast != null ? baseBeast.id : -1, data);
         }
