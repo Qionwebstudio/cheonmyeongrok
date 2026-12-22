@@ -2333,21 +2333,24 @@ namespace Cheonmyeongrok
             TraitSection(x, r.y + body, w, a.species, owner != null && run.SelfPunished(owner, data));
         }
 
-        // 사거리 원(2026-12-22 사용자 요청): 동물 발밑을 중심으로 사거리만 그린다(글자 없음). 근접은 주황, 원거리는 하늘색.
+        // 사거리 원(2026-12-22 사용자 요청): 동물 발밑을 중심으로 사거리만 그린다(글자 없음). 흰 원(근접·원거리 같은 색).
         //    쿼터뷰라 45도 위에서 본 타원: 가로 반지름 = 전장 폭 × 사거리, 세로 = 가로 × ViewTilt(DefenseRun.Reach와 같은 타원).
         void DrawRange(Vector2 p, int species, int lane, double range, Rect area)
         {
             var unit = data.UnitAt(species);
             if (unit == null || unit.attack == 0 || range <= 0 || Event.current.type != EventType.Repaint) return;
-            Color tone = IsMelee(range) ? new Color32(240, 150, 90, 255) : new Color32(120, 200, 245, 255);
+            // 2026-12-22 사용자 요청: 근접·원거리 색 대신 고급스러운 흰 원. 가는 흰 선 + 바깥 은은한 빛 + 안쪽 아주 옅은 막.
             float rx = (float)range * area.width, ry = (float)(range * ViewTilt / FieldAspect) * area.height;
-            // 정원을 그리고 세로만 눌러 타원으로 만든다(둥근 모서리 사각형으로는 타원이 안 됨). 테두리도 위아래가 얇아져 바닥에 누운 원처럼 보인다.
+            // 정원을 그리고 세로만 눌러 타원으로 만든다(둥근 모서리 사각형으로는 타원이 안 됨). 선도 위아래가 얇아져 바닥에 누운 원처럼 보인다.
             var circle = new Rect(p.x - rx, p.y - rx, rx * 2, rx * 2);
-            float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 4);
+            float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 3);
             var keep = GUI.matrix;
             GUIUtility.ScaleAroundPivot(new Vector2(1, ry / rx), p);
-            Fill(circle, new Color(tone.r, tone.g, tone.b, .10f + .05f * pulse), rx);
-            Outline(circle, new Color(tone.r, tone.g, tone.b, .85f), 2.5f, rx);
+            Fill(circle, new Color(1, 1, 1, .045f), rx);
+            Fill(Grow(circle, -rx * .12f), new Color(1, 1, 1, .025f), rx * .88f);
+            Outline(Grow(circle, 4), new Color(1, 1, 1, .06f + .04f * pulse), 6, rx + 4);
+            Outline(Grow(circle, 1.5f), new Color(1, 1, 1, .16f), 3, rx + 1.5f);
+            Outline(circle, new Color(1, 1, 1, .92f), 1.6f, rx);
             GUI.matrix = keep;
         }
 
