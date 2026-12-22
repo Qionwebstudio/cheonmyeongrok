@@ -2733,10 +2733,17 @@ namespace Cheonmyeongrok
             }
             return Paint(r, resource, ScaleMode.StretchToFill);
         }
-        static Color BoardInk(bool yang)
+        static readonly Color BoardLetter = new Color32(255, 242, 214, 255);
+        static readonly Color BoardLetterEdge = new Color32(34, 25, 24, 255);
+        // 명식 글씨는 음양·오행과 관계없이 한 색으로 그리고, 밝은 칸에서도 읽히게 1px 안팎의 어두운 윤곽을 준다.
+        void BoardLabel(Rect rect, string value, int size)
         {
-            ColorUtility.TryParseHtmlString(yang ? Layout.polarityStyle.yangText : Layout.polarityStyle.yinText, out var color);
-            return color;
+            const float d = 3;
+            Label(new Rect(rect.x - d, rect.y, rect.width, rect.height), value, size, BoardLetterEdge, TextAnchor.MiddleCenter);
+            Label(new Rect(rect.x + d, rect.y, rect.width, rect.height), value, size, BoardLetterEdge, TextAnchor.MiddleCenter);
+            Label(new Rect(rect.x, rect.y - d, rect.width, rect.height), value, size, BoardLetterEdge, TextAnchor.MiddleCenter);
+            Label(new Rect(rect.x, rect.y + d, rect.width, rect.height), value, size, BoardLetterEdge, TextAnchor.MiddleCenter);
+            Label(rect, value, size, BoardLetter, TextAnchor.MiddleCenter);
         }
         bool BoardControl(Rect r, string file, string icon, float[] iconSlot)
         {
@@ -2780,7 +2787,7 @@ namespace Cheonmyeongrok
                 if (GUI.enabled && Hover(pill)) Outline(pill, Gold, 4, pill.height / 2);
                 float half = pill.width / 2;
                 Rect word = new Rect(pill.x + (yang ? half * .2f : half), pill.y, half * .8f, pill.height);
-                Label(word, yang ? "양" : "음", 34, GUI.enabled ? (yang ? new Color32(250, 226, 170, 255) : (Color32)Cream) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                BoardLabel(word, yang ? "양" : "음", 34);
                 float mark = pill.height * .78f;
                 Vector2 markCenter = new Vector2(pill.x + (yang ? half * 1.4f : half * .6f), pill.center.y);
                 BoardArt(new Rect(markCenter.x - mark / 2, markCenter.y - mark / 2, mark, mark), "icon-taegeuk.png", true);
@@ -2812,14 +2819,14 @@ namespace Cheonmyeongrok
                     Rect tag = BoardSlot(p.tier);
                     tag.center = new Vector2(bottom.center.x, seam);
                     BoardArt(tag, files.tier);
-                    Label(tag, $"×{same} {TierNames[tier]}", 29, TierColor(branch, tier), TextAnchor.MiddleCenter, FontStyle.Bold);
+                    BoardLabel(tag, $"×{same} {TierNames[tier]}", 29);
                 }
                 else if (lit)
                 {
                     Rect tag = BoardSlot(p.resonance);
                     tag.center = new Vector2(bottom.center.x, seam);
                     BoardArt(tag, files.resonance);
-                    Label(tag, "✦ 공명", 29, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    BoardLabel(tag, "✦ 공명", 29);
                 }
                 Rect columnButton = BoardSlot(p.button);
                 columnButton.x = bottom.center.x - columnButton.width / 2;
@@ -3274,20 +3281,19 @@ namespace Cheonmyeongrok
             int element = stemRow ? StemElement(card) : BranchElements[index];
             bool yang = index % 2 == 0;
             BoardArt(r, "tile-" + BoardElements[element] + (yang ? "-yang.png" : "-yin.png"));
-            Color ink = BoardInk(yang);
             float w = r.width, h = r.height;
             // 오른쪽 위 오행 글자
-            Label(new Rect(r.xMax - 18 - 46, r.y + 20, 46, 46), "木火土金水"[element].ToString(), 36, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            BoardLabel(new Rect(r.xMax - 18 - 46, r.y + 20, 46, 46), "木火土金水"[element].ToString(), 36);
             if (stemRow)
             {
                 // 천간: 한자·이름 묶음을 칸 정가운데에(2026-12-22 사용자 요청)
-                Label(new Rect(r.x, r.y + h * .11f, w, h * .58f), Stems[index].ToString(), 116, ink, TextAnchor.MiddleCenter);
-                Label(new Rect(r.x, r.y + h * .66f, w, h * .26f), StemNames[index].ToString(), 47, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+                BoardLabel(new Rect(r.x, r.y + h * .11f, w, h * .58f), Stems[index].ToString(), 116);
+                BoardLabel(new Rect(r.x, r.y + h * .66f, w, h * .26f), StemNames[index].ToString(), 47);
                 return;
             }
             float left = w * .54f;
-            Label(new Rect(r.x + 22, r.y + h * .10f, left, h * .60f), Branches[index].ToString(), 116, ink, TextAnchor.MiddleCenter);
-            Label(new Rect(r.x + 22, r.y + h * .64f, left, h * .27f), BranchNames[index].ToString(), 47, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+            BoardLabel(new Rect(r.x + 22, r.y + h * .10f, left, h * .60f), Branches[index].ToString(), 116);
+            BoardLabel(new Rect(r.x + 22, r.y + h * .64f, left, h * .27f), BranchNames[index].ToString(), 47);
             // 동물 그림: 오른쪽, 오행 글자 아래부터 칸 아래 끝 가까이까지. 정사각형 원본을 발끝 아래·가로 가운데에 맞춘다(왼쪽 보기 유지).
             var slot = new Rect(r.x + left + 4, r.y + h * .26f, w - left - 22, h * .64f);
             float size = Mathf.Min(slot.width, slot.height);
