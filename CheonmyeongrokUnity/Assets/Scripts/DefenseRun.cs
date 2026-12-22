@@ -1626,7 +1626,7 @@ namespace Cheonmyeongrok
                     if (enemy.type == "bounty")
                     {
                         // 막아 줄 아군이 없어 성문까지 오면 현상금 보스는 라이프를 빼앗고 달아난다(높은 보스일수록 많이, 보상 없음).
-                        // 마지막 현상금 보스도 바로 실패가 아니라 penalty만큼만 잃는다(2026-12-21 사용자 결정, 보스 6 = −10).
+                        // 마지막 현상금 보스도 바로 실패가 아니라 penalty만큼만 잃는다(2026-12-21 사용자 결정).
                         int boss = enemy.boss > 0 ? enemy.boss : difficulty;
                         int penalty = data.bounty.penalty[Math.Min(boss, data.bounty.penalty.Length) - 1];
                         gate = Math.Max(0, gate - penalty);
