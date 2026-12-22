@@ -1755,10 +1755,9 @@ namespace Cheonmyeongrok
                 var target = run.Find(targetId);
                 var fodder = run.Find(id);
                 // 합칠 수 없는 조합(기본 동물 ↔ 삼합·방합 유닛 등)은 아무 일도 일어나지 않는다.
-                // 합칠 수 있으면 '합성 / 취소' 창을 띄운다. 제물이 새끼(기본 동물)면 묻지 않고 바로 합성한다.
+                // 합칠 수 있으면 '합성 / 취소' 창을 띄운다. 새끼(Lv1) 제물도 늘 묻는다(2026-12-22 사용자 요청).
                 if (!run.CanFeed(target, fodder, data)) return;
-                if (fodder.tier == 0 && !IsSpecial(fodder.species)) Merge(targetId, id);
-                else { pendingTarget = targetId; pendingFodder = id; }
+                pendingTarget = targetId; pendingFodder = id;
                 return;
             }
             if (run.Move(id, mouse.x / area.width, mouse.y / area.height, data)) Save();
