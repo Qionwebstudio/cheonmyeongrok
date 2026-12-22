@@ -1200,6 +1200,135 @@ namespace Cheonmyeongrok
         }
 
 
+        // ── 승리·패배 화면(2026-12-22 사용자 요청): 판이 끝나면 화면 정가운데에 커다란 "승리"/"패배"가 애니메이션으로 나타나고 아래에 '나가기'.
+        //    승리: 금빛 글자가 한 자씩 위에서 떨어져 통통 튀며 커졌다 자리 잡고, 뒤로 빛살이 돌고 빛 띠가 글자를 훑는다.
+        //    패배: 붉은 글자가 크게 쾅 내려앉으며 화면과 글자가 흔들리고, 금 간 듯 어두워진다.
+        //    글자 크기를 바꾸면 글꼴 캐시가 넘치므로(2026-12-21 문제) 크기는 고정하고 행렬로만 키운다. ──
+        float endAt = -1;
+        const float EndButtonDelay = 1.3f;
+
+        void DrawEndScreen()
+        {
+            bool won = run.phase == Phase.Won;
+            if (endAt < 0) { endAt = Time.unscaledTime; if (!won) shakeAt = Time.unscaledTime; }
+            float t = Time.unscaledTime - endAt;
+            var center = new Vector2(Width / 2, Height / 2 - 40);
+            // 1) 화면을 서서히 어둡게
+            float dim = Mathf.Clamp01(t / .45f);
+            Block(new Rect(0, 0, Width, Height), new Color(0, 0, 0, (won ? .55f : .68f) * dim));
+            if (!won) Block(new Rect(0, 0, Width, Height), new Color(.35f, 0, 0, .22f * dim));
+
+            Color main = won ? new Color32(255, 214, 102, 255) : new Color32(232, 70, 60, 255);
+            Color deep = won ? new Color32(150, 90, 20, 255) : new Color32(70, 10, 10, 255);
+            // 2) 글자 뒤 빛: 승리는 천천히 도는 빛살 + 퍼지는 고리, 패배는 어두운 붉은 번짐
+            if (Event.current.type == EventType.Repaint)
+            {
+                float glow = Mathf.Clamp01((t - .2f) / .4f);
+                if (won)
+                {
+                    var old = GUI.matrix;
+                    for (int i = 0; i < 12; i++)
+                    {
+                        float angle = t * 18 + i * 30;
+                        GUI.matrix = old * Matrix4x4.TRS(center, Quaternion.Euler(0, 0, angle), Vector3.one);
+                        Block(new Rect(0, -7, 360, 14), new Color(1, .88f, .5f, .10f * glow));
+                    }
+                    GUI.matrix = old;
+                    for (int k = 0; k < 2; k++)
+                    {
+                        float ring = Mathf.Repeat(t * .6f + k * .5f, 1);
+                        float rr = 60 + ring * 260;
+                        Outline(new Rect(center.x - rr, center.y - rr, rr * 2, rr * 2), new Color(1, .85f, .45f, .35f * (1 - ring) * glow), 3, rr);
+                    }
+                }
+                Fill(new Rect(center.x - 260, center.y - 110, 520, 220), new Color(main.r, main.g, main.b, (won ? .10f : .14f) * glow), 110);
+            }
+
+            // 3) 큰 글자: 한 자씩
+            string word = won ? "승리" : "패배";
+            const int size = 150;
+            const float gap = 170;
+            for (int i = 0; i < word.Length; i++)
+            {
+                float start = (won ? .25f : .2f) + i * (won ? .18f : .12f);
+                float p = (t - start) / (won ? .55f : .35f);
+                if (p <= 0) continue;
+                float scale, dy, alpha = Mathf.Clamp01(p * 3), angle = 0;
+                if (won)
+                {
+                    // 위에서 떨어져 통통 튀며 1.25배 → 1배
+                    float e = Mathf.Clamp01(p);
+                    dy = -220 * (1 - e) * (1 - e) - Mathf.Abs(Mathf.Sin(Mathf.Clamp01(p - .55f) * Mathf.PI * 2.2f)) * 18 * Mathf.Clamp01(1.6f - p);
+                    scale = p < 1 ? Mathf.Lerp(1.6f, 1, e) : 1 + .03f * Mathf.Sin((t - start) * 3 + i);
+                }
+                else
+                {
+                    // 2.4배에서 쾅 내려앉은 뒤 잠깐 흔들림, 살짝 기울어짐
+                    float e = Mathf.Clamp01(p);
+                    scale = Mathf.Lerp(2.4f, 1, e * e);
+                    dy = 0;
+                    float shake = Mathf.Clamp01(1.4f - p) * (p >= 1 ? 1 : 0);
+                    dy += Mathf.Sin(t * 60 + i) * 5 * shake;
+                    angle = (i == 0 ? -4 : 5) * Mathf.Clamp01(p);
+                }
+                var pos = new Vector2(center.x + (i - (word.Length - 1) / 2f) * gap, center.y + dy);
+                var old = GUI.matrix;
+                GUI.matrix = old * Matrix4x4.TRS(pos, Quaternion.Euler(0, 0, angle), new Vector3(scale, scale, 1));
+                clipDepth++;   // 행렬로 키우는 동안 글자 크기는 고정(TextScale 1)
+                var box = new Rect(-120, -100, 240, 200);
+                // 두꺼운 테두리(짙은 색 8방향) → 본 글자 → 위쪽 밝은 띠
+                for (int k = 0; k < 8; k++)
+                {
+                    float a = k * Mathf.PI / 4;
+                    Label(new Rect(box.x + Mathf.Cos(a) * 6, box.y + Mathf.Sin(a) * 6 + 4, box.width, box.height), word[i].ToString(), size, new Color(deep.r, deep.g, deep.b, alpha), TextAnchor.MiddleCenter);
+                }
+                Label(new Rect(box.x, box.y + 10, box.width, box.height), word[i].ToString(), size, new Color(0, 0, 0, .45f * alpha), TextAnchor.MiddleCenter);
+                Label(box, word[i].ToString(), size, new Color(main.r, main.g, main.b, alpha), TextAnchor.MiddleCenter);
+                if (won && p > 1)
+                {
+                    // 빛 띠가 글자를 훑고 지나감(2.4초마다)
+                    float sweep = Mathf.Repeat(t * .42f - i * .08f, 1);
+                    if (sweep < .35f)
+                    {
+                        float sx = Mathf.Lerp(-90, 90, sweep / .35f);
+                        GUI.BeginClip(new Rect(box.x + 120 + sx - 14, box.y, 28, box.height));
+                        Label(new Rect(-(120 + sx - 14), 0, box.width, box.height), word[i].ToString(), size, new Color(1, 1, .9f, .65f * alpha), TextAnchor.MiddleCenter);
+                        GUI.EndClip();
+                    }
+                }
+                clipDepth--;
+                GUI.matrix = old;
+            }
+
+            // 4) 부제: 몇 라운드까지
+            float sub = Mathf.Clamp01((t - .9f) / .35f);
+            if (sub > 0)
+            {
+                string caption = won ? $"원정 완수 · 총 {run.LastRound(data)}라운드" : $"⚔ {run.wave}라운드 · 라이프 소진";
+                Label(new Rect(0, center.y + 108 + 12 * (1 - sub), Width, 34), caption, 22, new Color(Cream.r, Cream.g, Cream.b, sub), TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+            // 5) 나가기 버튼(조금 뒤에 아래에서 떠오름)
+            float b = Mathf.Clamp01((t - EndButtonDelay) / .3f);
+            if (b > 0)
+            {
+                var r = new Rect(Width / 2 - 130, center.y + 170 + 20 * (1 - b), 260, 66);
+                bool on = GUI.enabled;
+                GUI.enabled = b >= 1;
+                Fade = b;
+                bool exit = won ? GoldButton(r, "나가기", 24) : DarkButton(r, "나가기", 24, Warn);
+                Fade = 1;
+                GUI.enabled = on;
+                if (exit)
+                {
+                    // 원정은 끝난 기록을 지우고, 연습은 저장한 채 맵 선택 화면으로
+                    if (practicing) Save();
+                    else { PlayerPrefs.DeleteKey(SaveKey); PlayerPrefs.Save(); }
+                    bool practice = practicing;
+                    FadeTo(() => { run = null; endAt = -1; OpenMapsNow(practice); });
+                }
+            }
+        }
+
         // ── 재화 아이콘(2026-12-15 사용자 요청): 금전 = 엽전, 소울 = 혼불(작은 넋), 정수 = 보라 보석. c는 가운데, s는 반지름 정도 ──
         static readonly Color CoinGold = new Color32(245, 208, 96, 255), CoinRim = new Color32(168, 118, 36, 255);
         static readonly Color SoulBlue = new Color32(140, 214, 255, 255), GemPurple = new Color32(168, 96, 236, 255);

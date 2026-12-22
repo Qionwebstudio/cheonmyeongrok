@@ -217,7 +217,8 @@ namespace Cheonmyeongrok
             bool intro = IntroHiding;
             if (intro && Event.current.isMouse) Event.current.Use();
             bool enabled = GUI.enabled;
-            GUI.enabled = enabled && !codex && !confirmReset && !paused;
+            bool ended = run.phase == Phase.Won || run.phase == Phase.Lost;
+            GUI.enabled = enabled && !codex && !confirmReset && !paused && !ended;
             // 전장이 화면 전체를 쓰고, 명식판은 화면 가운데 아래에 겹쳐 놓는다.
             // 업그레이드·현상금·영물 합성·오행 편성은 명식판 옆 버튼으로 열고 닫는다.
             DrawField(new Rect(0, 0, Width, Height));
@@ -233,7 +234,7 @@ namespace Cheonmyeongrok
                 DrawTickets();
             }
             DrawAchievementToast();
-            GUI.enabled = enabled && !paused;
+            GUI.enabled = enabled && !paused && !ended;
             if (TopButton(TopRect, practicing ? "원정으로" : "연습")) TogglePractice();
             // 일시정지(ㅣㅣ): 누르면 가운데 창(계속하기·나가기). 대운을 고르는 동안에는 숨긴다.
             if (!run.FortunePending && PauseButton(PauseRect)) { paused = true; confirmQuit = confirmRestart = false; codex = false; confirmReset = false; }
@@ -245,6 +246,7 @@ namespace Cheonmyeongrok
             if (run.FortunePending) DrawFortune();
             // 맨 마지막: 나가기를 고르면 run이 바뀌거나 비므로 뒤에 그리는 것이 없어야 한다.
             if (paused) DrawPauseMenu();
+            else if (ended) DrawEndScreen(); else endAt = -1;
         }
 
 
