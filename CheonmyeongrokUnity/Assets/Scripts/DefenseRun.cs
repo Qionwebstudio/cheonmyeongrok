@@ -574,39 +574,55 @@ namespace Cheonmyeongrok
         //    species[0]·tiers[0]이 베이스, 나머지가 재료다. 화면의 조합표와 정보창 아래 재료 줄이 이 표를 그린다. ──
         public sealed class Recipe { public int result; public int[] species, tiers; public bool essence, spirit; }
 
-        // ── 영수 조합(2026-12-21 사용자 결정, 예전 '최대 레벨 왕 + 정수 5' 승급을 바꿈): 그 동물 왕 Lv30(만렙) + 같은 종 성체 2마리 + 같은 종 새끼 2마리 + 정수.
-        //    성체 짝은 육합(子丑·寅亥·卯戌·辰酉·巳申·午未)의 짝 동물, 새끼 짝은 업적·설화에서 가져왔다. 십이지는 베이스·성체 짝·새끼 짝에 한 번씩 고루 쓰인다.
-        //    자형 동물(용·말·닭·돼지)을 짝으로 모으면 모으는 동안 둘 다 절반이 되어 어려우므로 정수가 많다(spiritEssence, 성체 짝 +2 · 새끼 짝 +1).
-        //    { 베이스, 성체 짝, 새끼 짝 } ──
-        static readonly int[][] SpiritRecipes =
+        // ── 조합 재료(2026-12-22 사용자 결정: 모두 똑같으면 외우기 어려워 다양하게):
+        //    새끼는 늘 한 종류만 2마리(가끔 3마리), 성체는 한 종류 2마리(가끔 3마리)이거나 두 종류 1마리씩.
+        //    { 결과, 베이스(왕), 성체…, -1, 새끼 종, 새끼 마리 수 } ──
+        static readonly int[][] DivineTable =
         {
-            new[] { 0, 1, 11 },    // 쥐: 소(육합 子丑 · 소 등에 탄 쥐) / 돼지(亥子)
-            new[] { 1, 0, 9 },     // 소: 쥐(육합) / 닭(소 닭 보듯)
-            new[] { 2, 11, 3 },    // 호랑이: 돼지(육합 寅亥) / 토끼(산중호걸)
-            new[] { 3, 10, 0 },    // 토끼: 개(육합 卯戌) / 쥐(번식왕)
-            new[] { 4, 9, 5 },     // 용: 닭(육합 辰酉) / 뱀(용두사미)
-            new[] { 5, 8, 4 },     // 뱀: 원숭이(육합 巳申) / 용(이무기의 꿈)
-            new[] { 6, 7, 2 },     // 말: 양(육합 午未) / 호랑이(기호지세)
-            new[] { 7, 6, 1 },     // 양: 말(육합) / 소(태평성대)
-            new[] { 8, 5, 10 },    // 원숭이: 뱀(육합) / 개(견원지간)
-            new[] { 9, 4, 6 },     // 닭: 용(육합) / 말(장날 구경)
-            new[] { 10, 3, 8 },    // 개: 토끼(육합) / 원숭이(견원지간)
-            new[] { 11, 2, 7 },    // 돼지: 호랑이(육합) / 양(亥卯未)
+            new[] { 12, 3, 11, 7, -1, 7, 2 },     // 청룡: 토끼 왕 + 돼지·양 성체 + 양 새끼 2
+            new[] { 13, 6, 2, 2, -1, 10, 3 },     // 주작: 말 왕 + 호랑이 성체 2 + 개 새끼 3
+            new[] { 14, 9, 5, 1, -1, 1, 3 },      // 백호: 닭 왕 + 뱀·소 성체 + 소 새끼 3
+            new[] { 15, 0, 4, 8, -1, 8, 2 },      // 현무: 쥐 왕 + 용·원숭이 성체 + 원숭이 새끼 2
+            new[] { 16, 2, 3, 3, -1, 2, 2 },      // 봄사슴: 호랑이 왕 + 토끼 성체 2 + 호랑이 새끼 2
+            new[] { 17, 5, 7, 7, 7, -1, 5, 2 },   // 여름제비: 뱀 왕 + 양 성체 3 + 뱀 새끼 2
+            new[] { 18, 8, 9, 10, -1, 10, 2 },    // 가을다람쥐: 원숭이 왕 + 닭·개 성체 + 개 새끼 2
+            new[] { 19, 11, 0, 0, -1, 1, 3 },     // 겨울여우: 돼지 왕 + 쥐 성체 2 + 소 새끼 3
+        };
+        // 영수 조합: 그 동물 왕 Lv30(만렙) + 성체 + 새끼 + 정수(spiritEssence). 성체에는 육합 짝 동물이 들어가고, 새끼는 열두 동물이 한 번씩 쓰인다.
+        static readonly int[][] SpiritTable =
+        {
+            new[] { 0, 0, 1, 1, -1, 11, 2 },      // 쥐: 소 성체 2 + 돼지 새끼 2
+            new[] { 1, 1, 0, 5, -1, 9, 2 },       // 소: 쥐·뱀 성체 + 닭 새끼 2
+            new[] { 2, 2, 11, 6, -1, 3, 3 },      // 호랑이: 돼지·말 성체 + 토끼 새끼 3
+            new[] { 3, 3, 10, 10, 10, -1, 0, 2 }, // 토끼: 개 성체 3 + 쥐 새끼 2
+            new[] { 4, 4, 9, 8, -1, 5, 2 },       // 용: 닭·원숭이 성체 + 뱀 새끼 2
+            new[] { 5, 5, 8, 8, -1, 4, 2 },       // 뱀: 원숭이 성체 2 + 용 새끼 2
+            new[] { 6, 6, 7, 10, -1, 2, 3 },      // 말: 양·개 성체 + 호랑이 새끼 3
+            new[] { 7, 7, 6, 6, -1, 1, 3 },       // 양: 말 성체 2 + 소 새끼 3
+            new[] { 8, 8, 5, 0, -1, 10, 2 },      // 원숭이: 뱀·쥐 성체 + 개 새끼 2
+            new[] { 9, 9, 4, 1, -1, 6, 2 },       // 닭: 용·소 성체 + 말 새끼 2
+            new[] { 10, 10, 3, 3, -1, 8, 3 },     // 개: 토끼 성체 2 + 원숭이 새끼 3
+            new[] { 11, 11, 2, 2, 2, -1, 7, 2 },  // 돼지: 호랑이 성체 3 + 양 새끼 2
         };
 
         public static readonly Recipe[] Recipes = BuildRecipes();
 
-        // 신수 조합(2026-12-22 사용자 결정): 대장 왕 + 나머지 두 동물 성체 1씩 + 그 두 동물 새끼 1씩(새끼 2마리).
         static Recipe[] BuildRecipes()
         {
             var list = new List<Recipe>();
-            for (int i = 0; i < 4; i++)
-                list.Add(new Recipe { result = 12 + i, species = new[] { Trios[i][1], Trios[i][0], Trios[i][2], Trios[i][0], Trios[i][2] }, tiers = new[] { LeaderTier, MemberTier, MemberTier, 0, 0 } });
-            for (int i = 0; i < 4; i++)
-                list.Add(new Recipe { result = 16 + i, species = new[] { Seasons[i][0], Seasons[i][1], Seasons[i][2], Seasons[i][1], Seasons[i][2] }, tiers = new[] { LeaderTier, MemberTier, MemberTier, 0, 0 } });
-            foreach (var s in SpiritRecipes)
-                list.Add(new Recipe { result = s[0], species = new[] { s[0], s[1], s[1], s[2], s[2] }, tiers = new[] { LeaderTier, MemberTier, MemberTier, 0, 0 }, spirit = true });
+            foreach (var row in DivineTable) list.Add(FromRow(row, false));
+            foreach (var row in SpiritTable) list.Add(FromRow(row, true));
             return list.ToArray();
+        }
+
+        static Recipe FromRow(int[] row, bool spirit)
+        {
+            int cut = Array.IndexOf(row, -1, 2), cub = row[cut + 1], cubs = row[cut + 2];
+            var species = new List<int> { row[1] };
+            var tiers = new List<int> { LeaderTier };
+            for (int k = 2; k < cut; k++) { species.Add(row[k]); tiers.Add(MemberTier); }
+            for (int k = 0; k < cubs; k++) { species.Add(cub); tiers.Add(0); }
+            return new Recipe { result = row[0], species = species.ToArray(), tiers = tiers.ToArray(), spirit = spirit };
         }
 
         // 그 종이 베이스인 신수 조합식(없으면 null). 영수 조합식은 SpiritRecipeOf.

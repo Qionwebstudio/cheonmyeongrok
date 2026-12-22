@@ -1120,9 +1120,9 @@ namespace Cheonmyeongrok
         {
             float want = ComboHead + ComboTabRecipes(comboTab).Count() * (RecipeHeight + ComboRowGap) + 4 + ComboFoot;
             float max = DockButton(Dock.Upgrade).y - 8 - (area.y + 56);
-            return new Rect(area.x + 10, area.y + 56, 372, Mathf.Min(want, max));
+            return new Rect(area.x + 10, area.y + 56, 392, Mathf.Min(want, max));
         }
-        const float ComboHead = 6 + 32 + 38 + 22, ComboFoot = 56, ComboRowGap = 4;
+        const float ComboHead = 6 + 32 + 38, ComboFoot = 56, ComboRowGap = 4;
         // 도감: 조합표 버튼 바로 오른쪽, 같은 크기의 아이콘(펼친 책)
         Rect CodexButton(Rect area) => new Rect(area.x + 10 + 44 + 8, area.y + 8, 44, 40);
 
@@ -1193,14 +1193,7 @@ namespace Cheonmyeongrok
             }
             y += 38;
 
-            // 열 제목: 결과 | 베이스 | 재료
-            bool spiritTab = comboTab == SpiritTab;
-            float cell = SlotSize, slot = cell + SlotSymbol, pad = RecipePad;
-            Label(new Rect(x + pad - 4, y, cell + 8, 20), "결과", 13, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(x + pad + slot - 6, y, cell + 12, 20), "베이스", 13, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            if (spiritTab) Label(new Rect(x + pad + slot * 2, y, cell * 3 + SpiritGap * 2, 20), "성체 · 새끼 · 정수", 13, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            else Label(new Rect(x + pad + slot * 2, y, slot + cell, 20), "재료", 13, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-            y += 22;
+            // 열 제목(결과·베이스·재료)은 2026-12-22 사용자 요청으로 지우고 줄 목록을 위로 올림
 
             // 줄 목록: 창보다 길면 휠이나 위아래로 끌어 넘긴다. 줄을 누르면 조합되므로 8px 넘게 끌었을 때만 넘김으로 본다.
             float footTop = panel.yMax - ComboFoot;
@@ -2091,14 +2084,16 @@ namespace Cheonmyeongrok
                 // 같은 동물 짝은 한 칸(×2)으로 그린다. '+'는 왕 뒤에만, 나머지 칸 사이는 틈만(영수 조합, 2026-12-22부터 새끼가 붙은 신수 조합도).
                 int groups = 0;
                 for (int k = 0; k < recipe.species.Length; k++) if (!SameAsBefore(recipe, k)) groups++;
-                int gem = recipe.spirit || recipe.essence ? 1 : 0;   // 정수 칸(영수 조합)
-                return RecipePad * 2 + (groups + 1 + gem) * SlotSize + SlotSymbol * 2 + SpiritGap * (groups - 2 + gem);
+                int gem = recipe.spirit || recipe.essence ? 1 : 0;   // 정수(영수 조합): 맨 뒤에 "+ ◆n"
+                return RecipePad * 2 + (groups + 1) * SlotSize + SlotSymbol * 2 + SpiritGap * (groups - 2) + gem * (SlotSymbol + GemWidth);
             }
             int slots = recipe.species.Length + 1 + (recipe.essence ? 1 : 0);
             return RecipePad * 2 + slots * SlotSize + (slots - 1) * SlotSymbol;
         }
         // 영수 조합식(2026-12-21 사용자 요청): [영수] = [왕] + [성체×2] [새끼×2] [정수]. 같은 동물 짝은 업적 창처럼 한 칸에 ×2와 모은 수(1/2)로.
         const float SpiritGap = 8;
+        // 정수: 네모 칸 없이 보석 아이콘 + 필요한 수만(2026-12-22 사용자 요청)
+        const float GemWidth = 38;
         // 재료가 많은 조합식(영수, 새끼 2마리가 붙은 신수)은 왕 뒤에만 '+'를 쓰고 나머지는 틈으로 잇는다(조합표 폭 안에 들게).
         static bool Grouped(Recipe recipe) => recipe.spirit || recipe.species.Length > 3;
         static bool SameAsBefore(Recipe recipe, int k) => k > 0 && recipe.species[k] == recipe.species[k - 1] && recipe.tiers[k] == recipe.tiers[k - 1];
@@ -2179,19 +2174,13 @@ namespace Cheonmyeongrok
             }
             if (cost > 0)
             {
-                if (recipe.spirit) x += SpiritGap;
-                else { RecipeSymbol(x, cy, "+", symbol); x += symbol; }
-                var gem = new Rect(x, y, slotSize, slotSize);
-                // 정수 칸: 정보줄과 같은 보라 보석 아이콘(2026-12-21 사용자 요청), 칸 아래는 가진 정수/필요한 정수.
-                Fill(gem, essenceOk ? new Color(1, 1, 1, .10f) : new Color(0, 0, 0, .45f), 7);
-                Outline(gem, EssenceTone, 1.5f, 7);
+                // 정수(2026-12-22 사용자 요청): 맨 뒤에 '+'로 따로 떼고, 네모 칸 없이 보라 보석 아이콘 + 필요한 수만. 모자라면 흐리게.
+                RecipeSymbol(x, cy, "+", symbol); x += symbol;
                 var color = GUI.color;
                 if (!essenceOk) GUI.color = new Color(color.r * .55f, color.g * .55f, color.b * .55f, color.a);
-                EssenceIcon(new Vector2(gem.center.x, gem.y + (gem.height - 15) / 2 + 1), 12);
+                EssenceIcon(new Vector2(x + 9, cy), 15);
                 GUI.color = color;
-                Fill(new Rect(gem.x + 2, gem.yMax - 15, gem.width - 4, 13), new Color(0, 0, 0, .55f), 3);
-                string have = $"{Mathf.Min(run.essence, 99)}/{cost}";
-                Label(new Rect(gem.x, gem.yMax - 16, gem.width, 15), have, FitSize(have, 11, gem.width - 2, FontStyle.Bold), essenceOk ? Gold : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(x + 18, y, GemWidth - 18, slotSize), cost.ToString(), 20, essenceOk ? EssenceTone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
             return ready && Hit(r) && run.Make(recipe, baseBeast != null ? baseBeast.id : -1, data);
         }
