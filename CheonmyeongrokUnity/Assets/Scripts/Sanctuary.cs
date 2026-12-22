@@ -1095,7 +1095,11 @@ namespace Cheonmyeongrok
                 var mouse = Event.current.mousePosition;
                 var aimed = run.allies.OrderByDescending(a => a.y).FirstOrDefault(a =>
                     UnitBox(new Vector2((float)a.x * area.width, (float)a.y * area.height), Size(a.species, a.tier)).Contains(mouse));
-                if (aimed != null && GUI.enabled) AllyCard(aimed, area);
+                if (aimed != null && GUI.enabled)
+                {
+                    DrawRange(new Vector2((float)aimed.x * area.width, (float)aimed.y * area.height), aimed.species, aimed.lane, aimed.range, area);
+                    AllyCard(aimed, area);
+                }
             }
             else DrawRoster(area);
             BossSparks(fx, divider, area);
@@ -1688,6 +1692,9 @@ namespace Cheonmyeongrok
             bool hoverOk = hover >= 0 && run.CanFeed(run.Find(hover), held, data);
             // 끌고 있지 않을 때 마우스를 올린 동물 (터치 화면에는 없는 보조 표시)
             int pointed = held == null && !confirming && GUI.enabled ? UnderMouse(e.mousePosition, area, -1) : -1;
+            // 고른(또는 마우스를 올린) 동물의 사거리 범위를 동물 밑에 그린다(2026-12-22 사용자 요청).
+            if (held == null && !confirming && run.Find(pointed >= 0 ? pointed : selected) is Beast ranged)
+                DrawRange(At(ranged, area), ranged.species, ranged.lane, data.UnitAt(ranged.species).range, area);
             foreach (var b in run.beasts.OrderBy(b => b.y))
             {
                 var point = At(b, area);
@@ -2009,7 +2016,7 @@ namespace Cheonmyeongrok
             StatCell(new Rect(x, y + 104, w * .32f - 3, 36), "⚔", $"{attack}" + Boost(upAttack) + Delta(toAttack - attack), "공격", new Color32(240, 128, 112, 255));
             run.Synergy(b.species, b.tier, data, out _, out _, out _, out int synergySpeed, out _);
             StatCell(new Rect(x + w * .32f, y + 104, w * .24f - 3, 36), "⚡", $"{(1 + synergySpeed / 100f) / unit.period:0.0}/초", "공격 속도", new Color32(240, 210, 110, 255));
-            RangeCell(new Rect(x + w * .56f, y + 104, w * .24f - 3, 36), unit.range);
+            RangeCell(new Rect(x + w * .56f, y + 104, w * .24f - 3, 36), unit.range, b.species);
             StatCell(new Rect(x + w * .80f, y + 104, w * .20f, 36), "◈", $"{guard * 100:0}%", "방어", new Color32(143, 184, 240, 255));
 
             // 5) 조합 특성(맨 아래)
@@ -2065,8 +2072,17 @@ namespace Cheonmyeongrok
         // 능력치 칸: 위에 아이콘+값, 아래에 이름
         // 근접·원거리 칸(2026-12-22 사용자 요청: 둘을 분명히 구분하고 사거리도 보이게). 근접은 주황 칼, 원거리는 하늘색 과녁,
         //    아래에 사거리(전장 폭의 100분의 1 단위, 근접 7 · 원거리 30). 판정 기준은 DefenseRun과 같은 사거리 0.15.
-        void RangeCell(Rect r, double range)
+        void RangeCell(Rect r, double range, int species)
         {
+            var unit = data.UnitAt(species);
+            if (unit != null && unit.attack == 0)
+            {
+                // 계절 동물: 직접 공격하지 않으므로 사거리 대신 역할(지원·제어)
+                Fill(r, new Color(1, 1, 1, .05f), 5);
+                Label(new Rect(r.x + 2, r.y + 2, r.width - 4, 20), $"✦ {unit.role}", 12, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(r.x, r.y + 21, r.width, 13), "공격 없음", 9, Muted, TextAnchor.MiddleCenter);
+                return;
+            }
             bool melee = range < .15;
             Color tone = melee ? new Color32(240, 150, 90, 255) : new Color32(120, 200, 245, 255);
             Fill(r, new Color(tone.r * .3f, tone.g * .3f, tone.b * .3f, .55f), 5);
@@ -2304,7 +2320,7 @@ namespace Cheonmyeongrok
             // 공격 · 공격 속도(초당 공격 횟수, 봄사슴 등 가속 포함) · 방어: 정비 때 정보창과 같은 칸
             StatCell(new Rect(x, r.y + 52, w * .32f - 3, 36), "⚔", $"{a.attack:0}" + Boost(upAttack), "공격", new Color32(240, 128, 112, 255));
             StatCell(new Rect(x + w * .32f, r.y + 52, w * .24f - 3, 36), "⚡", $"{1 / a.period:0.0}/초", "공격 속도", new Color32(240, 210, 110, 255));
-            RangeCell(new Rect(x + w * .56f, r.y + 52, w * .24f - 3, 36), a.range);
+            RangeCell(new Rect(x + w * .56f, r.y + 52, w * .24f - 3, 36), a.range, a.species);
             StatCell(new Rect(x + w * .80f, r.y + 52, w * .20f, 36), "◈", $"{System.Math.Min(.8, data.UnitAt(a.species).skill.guard + a.guardBonus) * 100:0}%", "방어", new Color32(143, 184, 240, 255));
             // 전투 중에도 보유 동물의 경험치를 보여 준다(막타 처치 경험치로 바로 오른다).
             if (owner != null)
@@ -2315,6 +2331,29 @@ namespace Cheonmyeongrok
             }
             // 조합 특성(맨 아래): 전투 능력치는 시작 때 정해지므로 보유 동물 기준으로 적용 여부를 본다.
             TraitSection(x, r.y + body, w, a.species, owner != null && run.SelfPunished(owner, data));
+        }
+
+        // 사거리 범위(2026-12-22 사용자 요청): 공격은 같은 진영 안에서 가로 거리만 보므로(DefenseRun.Fight) 그 진영 높이 전체에
+        //    동물 위치 ± 사거리 띠를 옅게 칠하고, 양쪽 끝에 세로선, 오른쪽 끝 위에 "사거리 n". 근접은 주황, 원거리는 하늘색(RangeCell과 같은 색).
+        void DrawRange(Vector2 p, int species, int lane, double range, Rect area)
+        {
+            var unit = data.UnitAt(species);
+            if (unit == null || unit.attack == 0 || range <= 0 || lane > 1 || Event.current.type != EventType.Repaint) return;
+            bool melee = range < .15;
+            Color tone = melee ? new Color32(240, 150, 90, 255) : new Color32(120, 200, 245, 255);
+            float top = (float)data.laneTop[lane] * area.height - 40, bottom = (float)data.laneBottom[lane] * area.height + 14;
+            float left = Mathf.Max(0, p.x - (float)range * area.width), right = Mathf.Min(area.width, p.x + (float)range * area.width);
+            var band = Rect.MinMaxRect(left, top, right, bottom);
+            float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 4);
+            Fill(band, new Color(tone.r, tone.g, tone.b, .10f + .04f * pulse), 6);
+            Block(new Rect(left, top, 2, band.height), new Color(tone.r, tone.g, tone.b, .75f));
+            Block(new Rect(right - 2, top, 2, band.height), new Color(tone.r, tone.g, tone.b, .75f));
+            // 동물에서 양쪽 끝까지 가는 가는 선
+            Block(new Rect(left, p.y - 1, right - left, 2), new Color(tone.r, tone.g, tone.b, .45f));
+            string caption = $"{(melee ? "근접" : "원거리")} · 사거리 {System.Math.Floor(range * 100 + .5):0}";
+            var tag = new Rect(Mathf.Clamp(right - 112, 4, area.width - 112), top + 4, 108, 20);
+            Fill(tag, new Color(0, 0, 0, .6f), 5);
+            Label(tag, caption, 12, tone, TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
         static Vector2 At(Beast b, Rect area) => new Vector2((float)b.x * area.width, (float)b.y * area.height);
