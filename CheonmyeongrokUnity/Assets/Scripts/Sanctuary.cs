@@ -1200,8 +1200,15 @@ namespace Cheonmyeongrok
         Rect CombosPanel(Rect area)
         {
             float want = ComboHead + ComboTabRecipes(comboTab).Count() * (RecipeHeight + ComboRowGap) + 4 + ComboFoot;
-            float max = DockButton(Dock.Upgrade).y - 8 - (area.y + 56);
+            float max = (DockButton(Dock.Upgrade).y - 8 - (area.y + 56)) / ComboScale;
             return new Rect(area.x + 10, area.y + 56, 392, Mathf.Min(want, max));
+        }
+        // 조합표는 ComboScale배로 줄여 그린다(2026-12-24 사용자 요청: 조금 작게). 배치는 원래 크기로 계산하고 왼쪽 위를 기준으로 줄인다.
+        const float ComboScale = .86f;
+        Rect CombosPanelShown(Rect area)
+        {
+            var p = CombosPanel(area);
+            return new Rect(p.x, p.y, p.width * ComboScale, p.height * ComboScale);
         }
         const float ComboHead = 6 + 32 + 38, ComboFoot = 56, ComboRowGap = 4;
         // 도감: 조합표 버튼 바로 오른쪽, 같은 크기의 아이콘(펼친 책)
@@ -1251,6 +1258,8 @@ namespace Cheonmyeongrok
             if (!showCombos) return;
 
             var panel = CombosPanel(area);
+            var keepMatrix = GUI.matrix;
+            GUIUtility.ScaleAroundPivot(Vector2.one * ComboScale, panel.position);
             Fill(panel, new Color(.05f, .07f, .10f, .95f), 10);
             Outline(panel, new Color(.92f, .79f, .51f, .45f), 1.5f, 10);
             float x = panel.x + 14, w = panel.width - 28, y = panel.y + 6;
@@ -1335,6 +1344,7 @@ namespace Cheonmyeongrok
             string summon = "소환 · 같은 동물 공명 1 새끼 · 2 성체 · 3 왕 · 4 영수", synergy = "시너지 · 오행 왕부터 · 삼합 공격 · 방합 체력 영수부터";
             Label(new Rect(x, y + 5, w, 22), summon, FitSize(summon, 13, w, FontStyle.Normal), Paper);
             Label(new Rect(x, y + 28, w, 22), synergy, FitSize(synergy, 13, w, FontStyle.Normal), Paper);
+            GUI.matrix = keepMatrix;
         }
 
         // 2026-12-21 사용자 요청: 삼합·방합은 한 탭(신수 8종), 영수는 음양 구분 없이 子丑寅卯辰巳午未申酉戌亥 순서로 한 탭
@@ -1668,7 +1678,7 @@ namespace Cheonmyeongrok
         {
             var screen = mouse + area.position;
             return recipeStrip.Contains(mouse) || ascendButton.Contains(mouse) || laneBuyRect.Contains(mouse) && UnderMouse(mouse, area, -1) < 0 || beastCardRect.Contains(mouse) || StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
-                || CombosButton(area).Contains(screen) || showCombos && CombosPanel(area).Contains(screen)
+                || CombosButton(area).Contains(screen) || showCombos && CombosPanelShown(area).Contains(screen)
                 || CodexButton(area).Contains(screen) || SynergyButton(area).Contains(screen) || showSynergy && SynergyRect(area).Contains(screen) || trackerShown && trackerRect.Contains(screen)
                 || AchievementsButton(area).Contains(screen) || showAchievements && AchievementsPanel(area).Contains(screen)
                 || FameButton(area).Contains(screen) || showFame && FamePanel(area).Contains(screen)
@@ -2033,7 +2043,8 @@ namespace Cheonmyeongrok
             {
                 if (row == null) continue;
                 float rw = RecipeWidth(row);
-                var strip = new Rect(Mathf.Clamp(r.x + (r.width - rw) / 2, 4, area.width - rw - 4), below, rw, RecipeHeight);
+                // 정보창 왼쪽 끝에 맞춘다(2026-12-24 사용자 요청: 좌측 정렬)
+                var strip = new Rect(Mathf.Clamp(r.x, 4, area.width - rw - 4), below, rw, RecipeHeight);
                 below += RecipeHeight + 4;
                 recipeStrip = recipeStrip.width > 0 ? Rect.MinMaxRect(Mathf.Min(recipeStrip.xMin, strip.xMin), recipeStrip.yMin, Mathf.Max(recipeStrip.xMax, strip.xMax), strip.yMax) : strip;
                 if (RecipeRow(strip, row, b, true))
