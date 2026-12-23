@@ -618,10 +618,12 @@ namespace Cheonmyeongrok
             EssenceIcon(c, 6.5f);
         }
 
-        // ── 정수 뽑기(2026-12-23 사용자 요청): 주사위 버튼을 누르면 바로 금전 100을 내고 정수 1~5개(같은 확률)를 뽑는다. 칸은 열지 않는다.
+        // ── 정수 뽑기(2026-12-23 사용자 요청): 주사위 버튼을 처음 누르면 위에 설명 말풍선이 뜨고, 그때 한 번 더 누르면 금전 100을 내고
+        //   정수 1~5개(같은 확률)를 뽑는다. 말풍선이 떠 있는 동안은 누를 때마다 뽑고, 4초 동안 안 누르거나 다른 곳을 누르면 닫힌다.
         //   버튼 아래에 값(엽전 100), 뽑으면 버튼 위로 +n이 떠오르고 맨 위 정수 칸이 반짝인다.
-        float gambleAt = -9;
+        float gambleAt = -9, gambleArmAt = -9;
         int gambleWon;
+        const float GambleArmTime = 4f;
 
         void GambleButton()
         {
@@ -631,8 +633,15 @@ namespace Cheonmyeongrok
             Outline(r, new Color(.92f, .79f, .51f, can ? .45f : .2f), 1.5f, 12);
             DiceIcon(r.center + new Vector2(0, -8), can ? Cream : new Color(Cream.r, Cream.g, Cream.b, .4f));
             IconAmount(new Rect(r.x, r.yMax - 15, r.width, 13), 0, data.gamble != null ? data.gamble.cost.ToString() : "", 12, can ? Gold : Warn);
-            if (Hit(r) && can)
+            bool armed = Time.unscaledTime - gambleArmAt < GambleArmTime;
+            // 다른 곳을 누르면 말풍선을 닫는다
+            if (armed && Event.current.type == EventType.MouseDown && !r.Contains(Event.current.mousePosition)) { gambleArmAt = -9; armed = false; }
+            if (armed) GambleTip(r, can);
+            bool clicked = Hit(r);   // Hit은 한 번만 부른다(두 번째 부름은 이미 쓴 클릭이라 false)
+            if (clicked && !armed) gambleArmAt = Time.unscaledTime;
+            else if (clicked && can)
             {
+                gambleArmAt = Time.unscaledTime;
                 int pick = run.Gamble(data, Draw);
                 if (pick >= 0)
                 {
@@ -648,11 +657,29 @@ namespace Cheonmyeongrok
                 var keep = GUI.color;
                 GUI.color = new Color(1, 1, 1, Mathf.Clamp01((1 - t) * 2));
                 float rise = 1 - (1 - t) * (1 - t);
-                var label = new Rect(r.x - 10, r.y - 26 - rise * 22, r.width + 20, 26);
+                var label = new Rect(r.x - 10, r.center.y - 13 - rise * 30, r.width + 20, 26);
                 EssenceIcon(new Vector2(label.center.x - 14, label.center.y), 8);
                 Label(new Rect(label.center.x - 4, label.y, 40, label.height), $"+{gambleWon}", 20, new Color32(196, 150, 255, 255), TextAnchor.MiddleLeft, FontStyle.Bold);
                 GUI.color = keep;
             }
+        }
+
+        // 정수 뽑기 설명 말풍선: 버튼 바로 위. 제목 / 엽전 100 → 보석 1~5 / 한 번 더 누르면 뽑기(금전이 모자라면 빨간 안내)
+        void GambleTip(Rect button, bool can)
+        {
+            var g = data.gamble;
+            if (g == null || g.prizes == null || g.prizes.Length == 0) return;
+            var tip = new Rect(button.x - 20, button.y - 8 - 86, 196, 86);
+            Fill(tip, new Color(.04f, .06f, .09f, .96f), 10);
+            Outline(tip, Gold, 1.5f, 10);
+            Label(new Rect(tip.x + 12, tip.y + 6, tip.width - 24, 22), "정수 뽑기", 15, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            float cy = tip.y + 42;
+            GoldIcon(new Vector2(tip.x + 22, cy), 8);
+            Label(new Rect(tip.x + 34, cy - 11, 50, 22), g.cost.ToString(), 15, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(tip.x + 72, cy - 11, 24, 22), "→", 15, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+            EssenceIcon(new Vector2(tip.x + 108, cy), 7);
+            Label(new Rect(tip.x + 120, cy - 11, 70, 22), $"{g.prizes[0]}~{g.prizes[g.prizes.Length - 1]}", 15, new Color32(196, 150, 255, 255), TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(tip.x + 12, tip.yMax - 26, tip.width - 24, 20), can ? "한 번 더 누르면 뽑기" : "금전 부족", 13, can ? Cream : Warn, TextAnchor.MiddleLeft);
         }
 
         // 굵은 위 화살표: 진한 외곽선 위에 밝은 선을 겹쳐 선명하게
