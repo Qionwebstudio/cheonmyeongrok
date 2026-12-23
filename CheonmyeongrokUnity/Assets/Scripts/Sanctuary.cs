@@ -30,7 +30,7 @@ namespace Cheonmyeongrok
         // 설계 좌표: 16:9(1422.2×800). 1920×1080 화면이면 1.35배로 꽉 찬다(2026-12-14, 예전 1360×800).
         const float Height = 800, Width = Height * 16 / 9;
         // 동물 크기: 새끼는 그대로, 성체부터 크게. 삼합·방합 유닛은 3단계.
-        static readonly float[] BasicSizes = { 68, 98, 124, 138 };
+        static readonly float[] BasicSizes = { 68, 98, 124, 190 };   // 영수는 2026-12-23 사용자 요청으로 훨씬 키움(138 → 190)
         static readonly float[] SpecialSizes = { 74, 96, 174 };   // 신수(2단계)는 2026-12-15 1.5배로 키움
         // 모든 캐릭터(아군·적·보스) 크기 배율(2026-12-14 사용자 요청으로 80%). 그림·누르는 칸·체력 막대가 함께 줄어든다.
         const float CharacterScale = .8f;
@@ -39,7 +39,7 @@ namespace Cheonmyeongrok
         // 신수는 캔버스 높이 275: 그림 평균 키 약 233으로 영수(약 164)보다 훨씬 크게(2026-12-15 사용자 요청, 183에서 1.5배. rok은 140).
         // RokToScreen: rok 전장 1px → 이 화면 px. 전장 전체 크기는 이 값 하나로 맞춘다(전투 화면 비율에 맞춰 0.8 → 0.72).
         const float RokToScreen = .72f, RokGuardianHeight = 275;
-        static readonly float[] RokStageScale = { .54f, .54f * .83f, .54f * .79f, .54f * .81f };
+        static readonly float[] RokStageScale = { .54f, .54f * .83f, .54f * .79f, .54f * .81f * 1.5f };   // 영수 그림 1.5배(2026-12-23 사용자 요청)
         static readonly string[] Pillars = { "연주", "월주", "일주", "시주" };
         static readonly string[] PhaseNames = { "명식", "정비", "전투 중", "방어 성공", "원정 승리", "산문 함락" };
         static readonly string[] LaneNames = { "양진", "음진" };
