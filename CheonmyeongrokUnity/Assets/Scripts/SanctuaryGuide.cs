@@ -12,7 +12,7 @@ namespace Cheonmyeongrok
         int guideTab, guideSel = -1;
 
         // 묶음 선 모양: 닫힌 다각형 · 열린 사슬 · 자기 자신(자형 고리)
-        enum GuideShape { Loop, Chain, Self }
+        enum GuideShape { Loop, Chain, Self, Ring }
 
         sealed class GuideGroup
         {
@@ -31,7 +31,7 @@ namespace Cheonmyeongrok
         static GuideTab[] guideTabs;
         static GuideTab[] GuideTabs => guideTabs ??= new[]
         {
-            new GuideTab { name = "십이지", mark = "十二支", title = "열두 지지", shape = GuideShape.Loop,
+            new GuideTab { name = "십이지", mark = "十二支", title = "열두 지지", shape = GuideShape.Ring,
                 lore = "子丑寅卯辰巳午未申酉戌亥. 하루의 열두 시진, 한 해의 열두 달, 열두 방위를 나타내는 글자예요. 글자마다 동물이 하나씩 짝지어져 띠가 되었고, 양과 음이 번갈아 놓여요.",
                 game = "명식의 지지 칸이 곧 소환할 동물이에요. 양 동물은 위 진영, 음 동물은 아래 진영에 서요.",
                 groups = new[] { new GuideGroup("양 · 위 진영", GuideYang, 0, 2, 4, 6, 8, 10), new GuideGroup("음 · 아래 진영", GuideYin, 1, 3, 5, 7, 9, 11) } },
@@ -144,14 +144,17 @@ namespace Cheonmyeongrok
                 Fill(row, sel ? new Color(grp.tone.r, grp.tone.g, grp.tone.b, .22f) : Hover(row) ? new Color(1, 1, 1, .07f) : new Color(1, 1, 1, .03f), 9);
                 Outline(row, new Color(grp.tone.r, grp.tone.g, grp.tone.b, sel ? .95f : .35f), sel ? 2 : 1, 9);
                 Fill(new Rect(row.x + 8, row.y + 8, 6, row.height - 16), grp.tone, 3);
-                float hx = row.x + 24;
+                // 동물 초상화(2026-12-24 사용자 요청: 한자 대신). 여섯 마리 묶음은 겹쳐 놓는다.
+                float hx = row.x + 22;
                 int shown = tab.shape == GuideShape.Self ? 2 : grp.members.Length;
+                float step = shown > 4 ? 22 : 31;
                 for (int k = 0; k < shown; k++)
                 {
                     int s = grp.members[Mathf.Min(k, grp.members.Length - 1)];
-                    Label(new Rect(hx, row.y, 26, row.height), Branches[s].ToString(), 20, Tones[data.ElementOf(s)], TextAnchor.MiddleCenter, FontStyle.Bold);
-                    hx += 26;
+                    GuidePortrait(new Rect(hx, row.y + 3, 30, 30), s, grp.tone);
+                    hx += step;
                 }
+                hx += 30 - step;
                 Label(new Rect(hx + 10, row.y, row.xMax - hx - 18, row.height), grp.note, 15, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
                 if (Hit(row)) guideSel = sel ? -1 : g;
             }
@@ -162,6 +165,24 @@ namespace Cheonmyeongrok
             Fill(r, new Color(tone.r, tone.g, tone.b, .2f), 10);
             Outline(r, new Color(tone.r, tone.g, tone.b, .7f), 1, 10);
             Label(r, value, 12, tone, TextAnchor.MiddleCenter, FontStyle.Bold);
+        }
+
+        // 연결 띠: 넓은 번짐 + 짙은 테 + 색 심 + 가운데 밝은 줄(고른 묶음은 숨 쉬듯 밝아짐)
+        static void GuideLink(Vector2 from, Vector2 to, Color tone, float alpha, float pulse)
+        {
+            Segment(from, to, 22, new Color(tone.r, tone.g, tone.b, (.16f + .14f * pulse) * alpha));
+            Segment(from, to, 13, new Color(Ink.r, Ink.g, Ink.b, .9f * alpha));
+            Segment(from, to, 8, new Color(tone.r, tone.g, tone.b, alpha));
+            Segment(from, to, 2.5f, new Color(1, 1, 1, (.35f + .3f * pulse) * alpha));
+        }
+
+        // 작은 둥근 초상화(묶음 줄)
+        void GuidePortrait(Rect r, int species, Color tone)
+        {
+            Fill(Grow(r, 2), Ink, r.width / 2 + 2);
+            Fill(r, new Color(.10f, .13f, .18f, 1), r.width / 2);
+            Outline(r, tone, 2, r.width / 2);
+            if (!Paint(Grow(r, -4), ArtPath(species, 0))) Placeholder(Grow(r, -4), AnimalNames[species].Substring(0, 1), tone);
         }
 
         static Vector2 GuideNode(Vector2 c, float radius, int species)
@@ -180,25 +201,26 @@ namespace Cheonmyeongrok
 
             // 묶음 선(고른 묶음이 있으면 그것만 진하게)
             var focus = new bool[12];
+            var halo = new Color[12];
+            var doubleHalo = new bool[12];
             bool any = guideSel >= 0 && guideSel < tab.groups.Length;
             for (int g = 0; g < tab.groups.Length; g++)
             {
                 var grp = tab.groups[g];
                 bool lit = !any || g == guideSel;
                 if (lit) foreach (int s in grp.members) focus[s] = true;
-                var tone = new Color(grp.tone.r, grp.tone.g, grp.tone.b, lit ? .95f : .14f);
-                float width = lit && any ? 7 : 4;
+                // 모든 탭의 연결을 같은 꼴로(2026-12-24 사용자 요청): 굵은 띠(번짐 + 짙은 테 + 색 심) + 묶인 동물마다 같은 색 고리.
+                //   바로 옆 동물끼리 짧게 이어져도 띠와 고리 색으로 한눈에 보이게 한다. 십이지 탭은 선 없이 고리만, 자형은 고리를 두 겹.
+                float a = lit ? 1 : .15f, pulse = lit && any ? Mathf.Sin(Time.unscaledTime * 4) * .5f + .5f : 0;
                 int n = grp.members.Length;
-                if (tab.shape == GuideShape.Self)
+                if (tab.shape == GuideShape.Loop || tab.shape == GuideShape.Chain)
                 {
-                    var p = GuideNode(c, radius, grp.members[0]);
-                    float ring = 44 + (lit && any ? Mathf.Sin(Time.unscaledTime * 4) * 3 : 0);
-                    Outline(new Rect(p.x - ring, p.y - ring, ring * 2, ring * 2), tone, width * .7f, ring);
-                    continue;
+                    int edges = tab.shape == GuideShape.Chain || n == 2 ? n - 1 : n;
+                    for (int k = 0; k < edges; k++)
+                        GuideLink(GuideNode(c, radius, grp.members[k]), GuideNode(c, radius, grp.members[(k + 1) % n]), grp.tone, a, pulse);
                 }
-                int edges = tab.shape == GuideShape.Chain || n == 2 ? n - 1 : n;
-                for (int k = 0; k < edges; k++)
-                    Segment(GuideNode(c, radius, grp.members[k]), GuideNode(c, radius, grp.members[(k + 1) % n]), width, tone);
+                foreach (int s in grp.members) halo[s] = new Color(grp.tone.r, grp.tone.g, grp.tone.b, a);
+                if (tab.shape == GuideShape.Self) foreach (int s in grp.members) doubleHalo[s] = true;
             }
 
             // 열두 동물
@@ -208,12 +230,21 @@ namespace Cheonmyeongrok
                 bool lit = !any || focus[s];
                 var keep = GUI.color;
                 GUI.color = new Color(1, 1, 1, lit ? 1 : .35f);
-                var node = new Rect(p.x - 33, p.y - 33, 66, 66);
+                var node = new Rect(p.x - 30, p.y - 30, 60, 60);
                 Color tone = Tones[data.ElementOf(s)];
-                Fill(Grow(node, 3), Ink, 36);
-                Fill(node, new Color(.10f, .13f, .18f, 1), 33);
-                Outline(node, tone, 3, 33);
-                if (!Paint(Grow(node, -9), ArtPath(s, 0))) Placeholder(Grow(node, -9), AnimalNames[s].Substring(0, 1), tone);
+                GUI.color = keep;
+                if (halo[s].a > 0)
+                {
+                    // 묶음 고리: 번짐 + 색 고리(자형은 두 겹)
+                    Fill(Grow(node, 12), new Color(halo[s].r, halo[s].g, halo[s].b, .22f * halo[s].a), 42);
+                    Outline(Grow(node, 8), halo[s], 4, 38);
+                    if (doubleHalo[s]) Outline(Grow(node, 15), new Color(halo[s].r, halo[s].g, halo[s].b, .7f * halo[s].a), 3, 45);
+                }
+                GUI.color = new Color(1, 1, 1, lit ? 1 : .35f);
+                Fill(Grow(node, 3), Ink, 33);
+                Fill(node, new Color(.10f, .13f, .18f, 1), 30);
+                Outline(node, tone, 3, 30);
+                if (!Paint(Grow(node, -8), ArtPath(s, 0))) Placeholder(Grow(node, -8), AnimalNames[s].Substring(0, 1), tone);
                 var tag = new Rect(p.x - 30, node.yMax - 10, 60, 20);
                 Fill(tag, new Color(.04f, .05f, .08f, .95f), 10);
                 Outline(tag, new Color(tone.r, tone.g, tone.b, .8f), 1, 10);
