@@ -834,11 +834,14 @@ namespace Cheonmyeongrok
             for (int k = 0; k < 4; k++) if (System.Array.IndexOf(Trios[k], animal) >= 0) g = k;
             string trioElement = new[] { "목(木)", "화(火)", "금(金)", "수(水)" }[g];
             int leader = Trios[g][1];
-            string a = AnimalNames[friends[0]], b = AnimalNames[friends[1]], c = AnimalNames[friends[2]], divine = Name(12 + g);
-            string members = string.Join("·", Trios[g].Where(s => s != leader).Select(s => AnimalNames[s]));
+            // 2026-12-24: 삼합 = 계절 동물(가운데 왕 + 재료), 방합 = 사신(세 동물 왕)
+            string a = AnimalNames[friends[0]], b = AnimalNames[friends[1]], c = AnimalNames[friends[2]], divine = Name(16 + g);
+            int sg = 0;
+            for (int k = 0; k < 4; k++) if (System.Array.IndexOf(Seasons[k], animal) >= 0) sg = k;
+            string guardian = Name(12 + sg), kings = string.Join("·", Seasons[sg].Select(s => AnimalNames[s]));
             return $"{a}·{b}{Josa(b, "은", "는")} {AnimalNames[animal]}띠와 삼합을 이루는 친구예요. 셋이 모이면 {trioElement}의 큰 기운이 완성돼요. "
                  + $"{c}{Josa(c, "은", "는")} 육합으로 맺어진 짝꿍이라 서로의 빈자리를 채워 줘요.\n"
-                 + $"<color=#E9C982>필드에 {AnimalNames[leader]} 왕과 {members} 성체를 모으면 신수 {divine}{Josa(divine, "을", "를")} 부를 수 있어요.</color>";
+                 + $"<color=#E9C982>{AnimalNames[leader]} 왕에 재료를 모으면 {divine}, {kings} 왕을 모으면 {guardian}{Josa(guardian, "을", "를")} 부를 수 있어요.</color>";
         }
 
         // 받침이 있으면 first, 없으면 second(은/는, 을/를)

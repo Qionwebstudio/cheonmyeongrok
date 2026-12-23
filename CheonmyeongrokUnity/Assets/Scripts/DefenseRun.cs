@@ -580,9 +580,10 @@ namespace Cheonmyeongrok
             return counts;
         }
 
-        // ── 신수 = 필드 조합(2026-12-01 확정): 대장 동물 왕 1 + 나머지 두 동물 성체 1씩. 등급이 더 높은 재료도 되고, 가장 낮은 등급부터 쓴다.
-        //    대장은 신수와 오행·음양이 같은 동물: 삼합은 가운데(亥★卯未 토끼·寅★午戌 말·巳★酉丑 닭·申★子辰 쥐),
-        //    방합은 계절을 여는 동물(★寅卯辰 호랑이·★巳午未 뱀·★申酉戌 원숭이·★亥子丑 돼지). 신수는 대장 자리에 생기고 진영도 대장을 따른다.
+        // ── 신수 = 필드 조합(2026-12-24 사용자 결정: 사신은 방합, 계절 동물은 삼합). 대장은 신수와 오행·음양이 같은 가운데 동물(子·午·卯·酉).
+        //    사신 = 방합 세 동물 왕 1마리씩(寅★卯辰 청룡·巳★午未 주작·申★酉戌 백호·亥★子丑 현무).
+        //    계절 동물 = 삼합 가운데 동물 왕 + 성체 + 새끼(亥★卯未 봄사슴·寅★午戌 여름제비·巳★酉丑 가을다람쥐·申★子辰 겨울여우).
+        //    같은 왕이 사신과 계절 동물 두 조합식의 베이스가 된다(RecipesOf). 신수는 대장 자리에 생기고 진영도 대장을 따른다.
         //    지지 조합(삼합·방합)은 전통에서 가져왔고, 신수 조합과 효과는 게임이 만든 것이다. ──
         public const int LeaderTier = 2, MemberTier = 1;
 
@@ -593,16 +594,21 @@ namespace Cheonmyeongrok
         // ── 조합 재료(2026-12-22 사용자 결정: 모두 똑같으면 외우기 어려워 다양하게):
         //    새끼는 늘 한 종류만 2마리(가끔 3마리), 성체는 한 종류 2마리(가끔 3마리)이거나 두 종류 1마리씩.
         //    { 결과, 베이스(왕), 성체…, -1, 새끼 종, 새끼 마리 수 } ──
+        // 사신(방합): { 결과, 베이스 왕, 재료 왕, 재료 왕 }
+        static readonly int[][] GuardianTable =
+        {
+            new[] { 12, 3, 2, 4 },     // 청룡: 토끼 왕 + 호랑이 왕 + 용 왕(寅卯辰)
+            new[] { 13, 6, 5, 7 },     // 주작: 말 왕 + 뱀 왕 + 양 왕(巳午未)
+            new[] { 14, 9, 8, 10 },    // 백호: 닭 왕 + 원숭이 왕 + 개 왕(申酉戌)
+            new[] { 15, 0, 11, 1 },    // 현무: 쥐 왕 + 돼지 왕 + 소 왕(亥子丑)
+        };
+        // 계절 동물(삼합): { 결과, 베이스(왕), 성체…, -1, 새끼 종, 새끼 마리 수 }
         static readonly int[][] DivineTable =
         {
-            new[] { 12, 3, 11, 7, -1, 7, 2 },     // 청룡: 토끼 왕 + 돼지·양 성체 + 양 새끼 2
-            new[] { 13, 6, 2, 2, -1, 10, 3 },     // 주작: 말 왕 + 호랑이 성체 2 + 개 새끼 3
-            new[] { 14, 9, 5, 1, -1, 1, 3 },      // 백호: 닭 왕 + 뱀·소 성체 + 소 새끼 3
-            new[] { 15, 0, 4, 8, -1, 8, 2 },      // 현무: 쥐 왕 + 용·원숭이 성체 + 원숭이 새끼 2
-            new[] { 16, 2, 3, 3, -1, 2, 2 },      // 봄사슴: 호랑이 왕 + 토끼 성체 2 + 호랑이 새끼 2
-            new[] { 17, 5, 7, 7, 7, -1, 5, 2 },   // 여름제비: 뱀 왕 + 양 성체 3 + 뱀 새끼 2
-            new[] { 18, 8, 9, 10, -1, 10, 2 },    // 가을다람쥐: 원숭이 왕 + 닭·개 성체 + 개 새끼 2
-            new[] { 19, 11, 0, 0, -1, 1, 3 },     // 겨울여우: 돼지 왕 + 쥐 성체 2 + 소 새끼 3
+            new[] { 16, 3, 11, 7, -1, 7, 2 },     // 봄사슴: 토끼 왕 + 돼지·양 성체 + 양 새끼 2(亥卯未)
+            new[] { 17, 6, 2, 2, -1, 10, 3 },     // 여름제비: 말 왕 + 호랑이 성체 2 + 개 새끼 3(寅午戌)
+            new[] { 18, 9, 5, 1, -1, 1, 3 },      // 가을다람쥐: 닭 왕 + 뱀·소 성체 + 소 새끼 3(巳酉丑)
+            new[] { 19, 0, 4, 8, -1, 8, 2 },      // 겨울여우: 쥐 왕 + 용·원숭이 성체 + 원숭이 새끼 2(申子辰)
         };
         // 영수 조합: 그 동물 왕 Lv30(만렙) + 성체 + 새끼 + 정수(spiritEssence). 성체에는 육합 짝 동물이 들어가고, 새끼는 열두 동물이 한 번씩 쓰인다.
         static readonly int[][] SpiritTable =
@@ -626,6 +632,8 @@ namespace Cheonmyeongrok
         static Recipe[] BuildRecipes()
         {
             var list = new List<Recipe>();
+            foreach (var row in GuardianTable)
+                list.Add(new Recipe { result = row[0], species = new[] { row[1], row[2], row[3] }, tiers = new[] { LeaderTier, LeaderTier, LeaderTier } });
             foreach (var row in DivineTable) list.Add(FromRow(row, false));
             foreach (var row in SpiritTable) list.Add(FromRow(row, true));
             return list.ToArray();
@@ -643,6 +651,8 @@ namespace Cheonmyeongrok
 
         // 그 종이 베이스인 신수 조합식(없으면 null). 영수 조합식은 SpiritRecipeOf.
         public static Recipe RecipeOf(int species) => Recipes.FirstOrDefault(r => !r.spirit && r.species[0] == species);
+        // 그 종이 베이스인 신수 조합식 모두(가운데 동물 왕은 사신·계절 동물 둘)
+        public static IEnumerable<Recipe> RecipesOf(int species) => Recipes.Where(r => !r.spirit && r.species[0] == species);
         public static Recipe SpiritRecipeOf(int species) => Recipes.FirstOrDefault(r => r.spirit && r.species[0] == species);
         public static bool IsLeader(int species) => RecipeOf(species) != null && IsSpecial(RecipeOf(species).result);
         public static int EssenceOf(Recipe recipe, DefenseData data) =>

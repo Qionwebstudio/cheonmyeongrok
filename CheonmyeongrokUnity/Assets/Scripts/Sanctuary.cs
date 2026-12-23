@@ -1083,7 +1083,7 @@ namespace Cheonmyeongrok
                 int[] kinds = season ? seasonKinds : trioKinds;
                 for (int g = 0; g < 4; g++)
                 {
-                    GroupRow(x, y, w, groups[g], (season ? 16 : 12) + g, kinds[g], season);
+                    GroupRow(x, y, w, groups[g], (season ? 12 : 16) + g, kinds[g], season);   // 2026-12-24: 방합 = 사신, 삼합 = 계절 동물
                     y += SynergyRow;
                 }
             }
@@ -2021,13 +2021,13 @@ namespace Cheonmyeongrok
 
             // 누른 동물이 조합식의 베이스와 종·등급이 정확히 같을 때만 정보창 바로 아래에 조합식 줄을 붙인다(사용자 규칙: 여름제비는 뱀 왕만,
             // 뱀 성체·뱀 영수·재료 동물을 누르면 나오지 않는다). 모두 모이면 줄이 빛나며 눌러서 조합한다.
-            var recipe = fodder == null && run.Editable ? RecipeOf(b.species) : null;
-            if (recipe != null && b.tier != recipe.tiers[0]) recipe = null;
+            // 가운데 동물(子·午·卯·酉) 왕은 사신(방합)·계절 동물(삼합) 두 줄이 뜬다(2026-12-24).
+            var recipes = fodder == null && run.Editable ? RecipesOf(b.species).Where(rc => rc.tiers[0] == b.tier).ToList() : new List<Recipe>();
             // 십이지 왕이면 그 아래에 영수 조합식 줄(2026-12-21 사용자 결정: 예전 '영수 ◆5' 승급 버튼 대신). 베이스 칸은 최대 레벨(Lv30)이 되어야 밝아진다.
             var spirit = fodder == null && run.Editable && b.species < 12 && b.tier == LeaderTier ? SpiritRecipeOf(b.species) : null;
             // Lv13에서 기다리는 성체면 정보창 바로 아래에 왕 진화 버튼(정수 kingEssence개, 2026-12-18 사용자 결정). 조합식 줄은 그 아래.
             bool crown = fodder == null && run.Editable && CrownReady(b, data);
-            float extra = (crown ? AscendHeight + 4 : 0) + (recipe != null ? RecipeHeight + 4 : 0) + (spirit != null ? RecipeHeight + 4 : 0);
+            float extra = (crown ? AscendHeight + 4 : 0) + recipes.Count * (RecipeHeight + 4) + (spirit != null ? RecipeHeight + 4 : 0);
             var r = CardRect(At(b, area), Size(b.species, b.tier), h + extra, area);
             float below = r.y + h + 4;
             if (crown)
@@ -2041,7 +2041,8 @@ namespace Cheonmyeongrok
                     Notify($"{Name(b.species)} 왕 진화", false);
                 }
             }
-            foreach (var row in new[] { recipe, spirit })
+            if (spirit != null) recipes.Add(spirit);
+            foreach (var row in recipes)
             {
                 if (row == null) continue;
                 float rw = RecipeWidth(row);
@@ -3036,16 +3037,20 @@ namespace Cheonmyeongrok
                 if (run.spun)
                 {
                     bool paid = freeLeft == 0, poor = paid && run.essence < cost;
+                    // 2026-12-24 사용자 요청: 소환 버튼에서 살짝 위로 띄우고, 앞에 "리롤 비용"을 붙이고 값(무료 n · 보석 n)은 색을 달리한다.
+                    const int Size = 13;
+                    string head = "리롤 비용", value = paid ? cost.ToString() : $"무료 {freeLeft}";
+                    text.fontSize = Size; text.fontStyle = FontStyle.Bold;
+                    float hw = text.CalcSize(new GUIContent(head)).x, vw = text.CalcSize(new GUIContent(value)).x, gem = paid ? 16 : 0;
+                    float need = hw + 6 + gem + vw + 20;
+                    tag = new Rect(tag.center.x - Mathf.Max(tag.width, need) / 2, tag.y - 10, Mathf.Max(tag.width, need), tag.height);
                     BoardArt(tag, Layout.files.free);
-                    if (paid)
-                    {
-                        string rollPrice = cost.ToString();
-                        text.fontSize = 13; text.fontStyle = FontStyle.Normal;
-                        float tw = text.CalcSize(new GUIContent(rollPrice)).x, left = tag.center.x - (12 + 4 + tw) / 2;
-                        EssenceIcon(new Vector2(left + 6, tag.center.y), 6);
-                        Label(new Rect(left + 16, tag.y, tw + 6, tag.height), rollPrice, 13, poor ? Warn : Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-                    }
-                    else Label(tag, $"무료 {freeLeft}", 13, new Color32(142, 224, 122, 255), TextAnchor.MiddleCenter, FontStyle.Bold);
+                    float left = tag.center.x - (hw + 6 + gem + vw) / 2;
+                    Label(new Rect(left, tag.y, hw + 4, tag.height), head, Size, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    left += hw + 6;
+                    if (paid) { EssenceIcon(new Vector2(left + 6, tag.center.y), 6); left += gem; }
+                    Color tone = !paid ? new Color32(142, 224, 122, 255) : poor ? Warn : new Color32(206, 160, 255, 255);
+                    Label(new Rect(left, tag.y, vw + 6, tag.height), value, Size, tone, TextAnchor.MiddleLeft, FontStyle.Bold);
                 }
                 // 버튼(2026-12-18 사용자 결정): 처음에는 '돌리기' + 금전 비용 → 누르면 명식판 전체가 새로 나오고 '소환'(금전 표시 없음)으로 바뀐다.
                 // 소환하면 명식은 그대로 두고 다시 '돌리기'(오른 비용)로 돌아간다. 금전이 모자라면 어둡게, 비용은 빨강.
