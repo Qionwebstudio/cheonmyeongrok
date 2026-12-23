@@ -1058,7 +1058,7 @@ namespace Cheonmyeongrok
                 Fill(tag, new Color(.04f, .06f, .09f, .7f), 12);
                 Label(tag, $"{LaneNames[lane]} {count}/{run.LaneLimit(data)}", 14, count > run.LaneLimit(data) ? Warn : Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             }
-            if (!IntroHiding) LaneBuyButton(divider);
+            if (!IntroHiding) LaneBuyButton(divider, area);
 
             bool live = run.phase == Phase.Fight || run.phase == Phase.Won || run.phase == Phase.Lost;
             if (live)
@@ -1560,7 +1560,7 @@ namespace Cheonmyeongrok
 
         const float LaneTagGap = 6;   // 음양 구분선과 양진·음진 표시 사이
 
-        void LaneBuyButton(float divider)
+        void LaneBuyButton(float divider, Rect area)
         {
             laneBuyRect = default;
             if (!run.Editable || run.FortunePending || !run.LaneBuyLeft(data)) return;
@@ -1573,6 +1573,8 @@ namespace Cheonmyeongrok
             Outline(r, armed ? Gold : new Color(.92f, .79f, .51f, afford ? .55f : .2f), armed ? 2 : 1, 10);
             Label(new Rect(r.x, r.y + 2, r.width, 18), armed ? "한 번 더" : $"진영 +1", 12, afford ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
             IconAmount(new Rect(r.x, r.y + 20, r.width, 18), 0, cost.ToString(), 12, afford ? Gold : Warn);
+            // 버튼 위에 동물이 서 있으면 동물을 먼저 집고 끌 수 있게 버튼은 누르지 않는다(2026-12-22 사용자 요청).
+            if (UnderMouse(Event.current.mousePosition, area, -1) >= 0 || dragging >= 0) return;
             if (!Hit(r)) return;
             if (!afford) { Notify($"금전 부족 · 진영 +1 ◎{cost}", true); return; }
             if (!armed) { laneBuyArmed = Time.unscaledTime; return; }
@@ -1588,7 +1590,7 @@ namespace Cheonmyeongrok
         bool OverStats(Vector2 mouse, Rect area)
         {
             var screen = mouse + area.position;
-            return recipeStrip.Contains(mouse) || ascendButton.Contains(mouse) || laneBuyRect.Contains(mouse) || beastCardRect.Contains(mouse) || StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
+            return recipeStrip.Contains(mouse) || ascendButton.Contains(mouse) || laneBuyRect.Contains(mouse) && UnderMouse(mouse, area, -1) < 0 || beastCardRect.Contains(mouse) || StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
                 || CombosButton(area).Contains(screen) || showCombos && CombosPanel(area).Contains(screen)
                 || CodexButton(area).Contains(screen) || SynergyButton(area).Contains(screen) || showSynergy && SynergyRect(area).Contains(screen) || trackerShown && trackerRect.Contains(screen)
                 || AchievementsButton(area).Contains(screen) || showAchievements && AchievementsPanel(area).Contains(screen)
