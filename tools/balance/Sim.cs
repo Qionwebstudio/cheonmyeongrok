@@ -15,7 +15,7 @@ static class Sim
     static DefenseRun Clone(DefenseRun r) => JsonSerializer.Deserialize<DefenseRun>(JsonSerializer.Serialize(r, Opt), Opt);
 
     // 정책: spins = 라운드당 최대 소환 수, upgrades = 정수 업그레이드 여부, bounties = 잡을 수 있으면 현상금 보스 도전
-    sealed class Policy { public int spins = 2; public bool upgrades = true, bounties = true, crown = true; public string name = "avg"; }
+    sealed class Policy { public int spins = 2; public bool upgrades = true, bounties = true, crown = true, hunt; public string name = "avg"; }
 
     static int Score(DefenseRun r)
     {
@@ -51,6 +51,42 @@ static class Sim
         }
     }
 
+    // 업적 사냥: 아직 못 깬 own 업적에 필요한 (종, 등급) 마리 수만큼 레벨 낮은 것부터 지킨다
+    static HashSet<int> Protected(DefenseRun r, Policy p)
+    {
+        var keep = new HashSet<int>();
+        if (!p.hunt) return keep;
+        var need = new Dictionary<(int, int), int>();
+        // 가장 가까운(진행률이 높은) 업적 하나만 노린다
+        var open = data.achievements.Where(a => string.IsNullOrEmpty(a.kind) && a.members != null && !r.achieved.Contains(a.id) && a.members.All(m => m < 12)).ToList();
+        if (open.Count == 0) return keep;
+        var target = open.OrderByDescending(a => { r.AchievementProgress(a, data, out int n, out int g); return (double)n / g - 0.01 * Enumerable.Range(0, a.members.Length).Max(k => DefenseRun.TierAt(a, k)); }).First();
+        foreach (var a in new[] { target })
+        {
+            for (int k = 0; k < a.members.Length; k++)
+            {
+                var key = (a.members[k], DefenseRun.TierAt(a, k));
+                need[key] = Math.Max(need.TryGetValue(key, out int v) ? v : 0, DefenseRun.CountAt(a, k));
+            }
+        }
+        foreach (var kv in need)
+            foreach (var b in r.beasts.Where(b => b.species == kv.Key.Item1 && b.tier == kv.Key.Item2).OrderBy(b => b.level).Take(kv.Value))
+                keep.Add(b.id);
+        return keep;
+    }
+
+    // 업적 사냥 부적: 등급 t 부적으로 그 등급이 모자란 업적 동물을 고른다
+    static int TicketPick(DefenseRun r, int tier)
+    {
+        foreach (var a in data.achievements)
+        {
+            if (!string.IsNullOrEmpty(a.kind) || a.members == null || r.achieved.Contains(a.id)) continue;
+            for (int k = 0; k < a.members.Length; k++)
+                if (DefenseRun.TierAt(a, k) == tier && a.members[k] < 12 && r.HaveAt(a, k) < DefenseRun.CountAt(a, k)) return a.members[k];
+        }
+        return -1;
+    }
+
     static void Manage(DefenseRun r, Policy p)
     {
         r.CheckAchievements(data);
@@ -60,6 +96,7 @@ static class Sim
         {
             var best = r.beasts.Where(b => b.species < 12).OrderByDescending(b => b.tier * 100 + b.level).FirstOrDefault();
             int species = best != null ? best.species : Draw(12);
+            if (p.hunt) { int pick = TicketPick(r, r.tickets[0]); if (pick >= 0) species = pick; }
             if (!r.UseTicket(species, data, Draw)) break;
         }
         // 신수 조합
@@ -71,7 +108,8 @@ static class Sim
         while (changed && guard++ < 200)
         {
             changed = false;
-            foreach (var g in r.beasts.Where(b => b.species < 12).GroupBy(b => b.species).Where(g => g.Count() >= 2).ToList())
+            var keep = Protected(r, p);
+            foreach (var g in r.beasts.Where(b => b.species < 12 && !keep.Contains(b.id)).GroupBy(b => b.species).Where(g => g.Count() >= 2).ToList())
             {
                 var list = g.OrderByDescending(b => b.tier * 100 + b.level).ToList();
                 var target = list.FirstOrDefault(t => list.Any(f => f != t && r.CanFeed(t, f, data)));
@@ -81,13 +119,15 @@ static class Sim
             }
         }
         // 왕 만들기
+        r.CheckAchievements(data);
         if (p.crown) foreach (var b in r.beasts.ToList()) if (r.CanCrown(b, data)) r.Crown(b.id, data);
         // 진영 넘치면 가장 약한 것을 가장 강한(먹을 수 있는) 것에
         guard = 0;
         while (r.LaneCrowded(data) && guard++ < 50)
         {
             int lane = r.LaneCount(0) > r.LaneLimit(data) ? 0 : 1;
-            var weak = r.beasts.Where(b => b.lane == lane).OrderBy(b => b.tier * 100 + b.level).First();
+            var guardSet = Protected(r, p);
+            var weak = r.beasts.Where(b => b.lane == lane).OrderBy(b => (guardSet.Contains(b.id) ? 10000 : 0) + b.tier * 100 + b.level).First();
             var strong = r.beasts.Where(b => b != weak && r.CanFeed(b, weak, data)).OrderByDescending(b => b.tier * 100 + b.level).FirstOrDefault();
             if (strong == null) { r.beasts.Remove(weak); continue; }   // 먹을 곳이 없으면 버린다(실제로는 드묾)
             r.Feed(strong.id, weak.id, data);
@@ -174,8 +214,10 @@ static class Sim
         var p = new Policy { name = mode };
         if (mode == "weak") { p.spins = 1; p.upgrades = false; }
         if (mode == "nobounty") p.bounties = false;
+        if (mode == "hunt") p.hunt = true;
+        var achRound = new Dictionary<string, List<int>>();
         int bosses = data.bounty.hp.Length;
-        int maxW = 30;
+        int maxW = 40;
         var tries = new int[bosses + 1, maxW + 1];
         var wins = new int[bosses + 1, maxW + 1];
         var firstKill = new List<int>[bosses + 1];
@@ -193,6 +235,7 @@ static class Sim
             var r = DefenseRun.New(data, Draw);
             r.map = 5;   // 사냥 맵(적 오행 없음)
             var killed = new int[bosses + 1];
+            var seen = new HashSet<string>();
             while (r.wave <= maxW)
             {
                 int w = r.wave;
@@ -227,12 +270,19 @@ static class Sim
                             break;
                         }
                 Fight(r);
+                r.CheckAchievements(data);
+                foreach (var id in r.achieved.Concat(r.fameReached)) { if (!achRound.ContainsKey(id)) achRound[id] = new List<int>(); if (achRound[id].Count < s + 1 && !seen.Contains(id)) { achRound[id].Add(w); seen.Add(id); } }
                 if (r.phase == DefenseRun.Phase.Lost) { lost++; break; }
                 if (r.phase == DefenseRun.Phase.Clear) r.Advance(data, Draw);
                 else break;
             }
         }
         Console.WriteLine($"mode={mode} seeds={seeds} lost={lost}");
+        foreach (var a in data.achievements.Concat(data.fame))
+        {
+            var l = achRound.TryGetValue(a.id, out var v) ? v : new List<int>();
+            Console.WriteLine($"ACH {a.name}\t{100.0 * l.Count / seeds:F0}%\t{(l.Count > 0 ? l.Average() : 0):F1}\tR20:{100.0 * l.Count(x => x <= 20) / seeds:F0}%");
+        }
         Console.Write("왕 보유율·평균 왕:");
         for (int w = 2; w <= maxW; w += 2) if (reach[w] > 0) Console.Write($" {w}:{100 * hasKing[w] / reach[w]}%/{roundComp[w, 2] / reach[w]:F1}");
         Console.WriteLine();
