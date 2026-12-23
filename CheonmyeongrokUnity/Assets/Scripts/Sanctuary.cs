@@ -119,7 +119,7 @@ namespace Cheonmyeongrok
             if (run.map < 0) run.map = keepMap;   // 맵이 없던 판이면 지금 맵을 이어 쓴다
             ResetBeastFx(false);
             selected = dragging = pendingTarget = pendingFodder = -1;
-            paused = false; elapsed = 0; notice = ""; confirmReset = false; codex = false;
+            paused = false; elapsed = 0; notice = ""; confirmReset = false; codex = false; sajuGuide = false;
             Save();
         }
 
@@ -132,14 +132,14 @@ namespace Cheonmyeongrok
         void Update()
         {
             if (run == null || view != View.Game) return;
-            if (run.phase == Phase.Clear && !codex && !confirmReset && !paused)
+            if (run.phase == Phase.Clear && !codex && !sajuGuide && !confirmReset && !paused)
             {
                 if (clearedAt < 0) clearedAt = Time.unscaledTime;
                 else if (Time.unscaledTime - clearedAt >= ClearPause) { run.Advance(data, Draw); Save(); clearedAt = -1; }
                 return;
             }
             clearedAt = -1;
-            if (paused || codex || confirmReset || run.phase != Phase.Fight) return;
+            if (paused || codex || sajuGuide || confirmReset || run.phase != Phase.Fight) return;
             elapsed += Mathf.Min(Time.unscaledDeltaTime, .25f) * speed;
             while (elapsed >= data.tick && run.phase == Phase.Fight)
             {
@@ -218,7 +218,7 @@ namespace Cheonmyeongrok
             if (intro && Event.current.isMouse) Event.current.Use();
             bool enabled = GUI.enabled;
             bool ended = run.phase == Phase.Won || run.phase == Phase.Lost;
-            GUI.enabled = enabled && !codex && !confirmReset && !paused && !ended;
+            GUI.enabled = enabled && !codex && !sajuGuide && !confirmReset && !paused && !ended;
             // 전장이 화면 전체를 쓰고, 명식판은 화면 가운데 아래에 겹쳐 놓는다.
             // 업그레이드·현상금·영물 합성·오행 편성은 명식판 옆 버튼으로 열고 닫는다.
             DrawField(new Rect(0, 0, Width, Height));
@@ -237,11 +237,12 @@ namespace Cheonmyeongrok
             GUI.enabled = enabled && !paused && !ended;
             if (TopButton(TopRect, practicing ? "원정으로" : "연습")) TogglePractice();
             // 일시정지(ㅣㅣ): 누르면 가운데 창(계속하기·나가기). 대운을 고르는 동안에는 숨긴다.
-            if (!run.FortunePending && PauseButton(PauseRect)) { paused = true; confirmQuit = confirmRestart = false; codex = false; confirmReset = false; }
+            if (!run.FortunePending && PauseButton(PauseRect)) { paused = true; confirmQuit = confirmRestart = false; codex = sajuGuide = false; confirmReset = false; }
             // 연습 칸은 정비 때만(전투 중에는 몬스터가 오는 오른쪽을 가리지 않게 숨긴다)
             if (practicing && run.Editable && !run.FortunePending && !showAchievements) DrawPractice();
             GUI.enabled = enabled;
             if (codex) DrawCodex();
+            if (sajuGuide) DrawSajuGuide();
             if (confirmReset) DrawReset();
             if (run.FortunePending) DrawFortune();
             // 맨 마지막: 나가기를 고르면 run이 바뀌거나 비므로 뒤에 그리는 것이 없어야 한다.
@@ -1236,7 +1237,7 @@ namespace Cheonmyeongrok
             // 도감이 열려 있으면 전장이 눌리지 않게(GUI.enabled false) 되어 있어도, 이 버튼은 눌러 도감을 닫을 수 있게 한다(2026-12-21 사용자 요청).
             bool enabled = GUI.enabled;
             if (codex && !paused && !confirmReset) GUI.enabled = true;
-            if (Hit(button)) { codex = !codex; confirmReset = false; }
+            if (Hit(button)) { codex = !codex; sajuGuide = false; confirmReset = false; }
             GUI.enabled = enabled;
         }
 
@@ -1254,6 +1255,7 @@ namespace Cheonmyeongrok
             Fill(new Rect(c.x - 4, c.y - 4, 8, 8), Tones[1], 4);
             if (Hit(button)) { showCombos = !showCombos; if (showCombos) showAchievements = showFame = false; }
             DrawCodexButton(area);
+            DrawGuideButton(area);
             DrawAchievements(area);
             if (!showCombos) return;
 
@@ -1679,7 +1681,7 @@ namespace Cheonmyeongrok
             var screen = mouse + area.position;
             return recipeStrip.Contains(mouse) || ascendButton.Contains(mouse) || laneBuyRect.Contains(mouse) && UnderMouse(mouse, area, -1) < 0 || beastCardRect.Contains(mouse) || StatsButton(area).Contains(screen) || showStats && StatsPanel(area).Contains(screen)
                 || CombosButton(area).Contains(screen) || showCombos && CombosPanelShown(area).Contains(screen)
-                || CodexButton(area).Contains(screen) || SynergyButton(area).Contains(screen) || showSynergy && SynergyRect(area).Contains(screen) || trackerShown && trackerRect.Contains(screen)
+                || CodexButton(area).Contains(screen) || GuideButton(area).Contains(screen) || SynergyButton(area).Contains(screen) || showSynergy && SynergyRect(area).Contains(screen) || trackerShown && trackerRect.Contains(screen)
                 || AchievementsButton(area).Contains(screen) || showAchievements && AchievementsPanel(area).Contains(screen)
                 || FameButton(area).Contains(screen) || showFame && FamePanel(area).Contains(screen)
                 || OverInterface(screen);

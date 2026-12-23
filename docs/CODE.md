@@ -61,6 +61,7 @@
   - 선명한 글씨: `Label`·`Click`은 `GUI.matrix` 배율만큼 글자 크기를 바꿔 실제 화면 픽셀 크기로 그린다(`TextScale`). 그룹 안(`clipDepth > 0`, 전장·도감)에서는 예전 방식.
   - `DrawUpgrades`/`UpgradeCell`/`ElementCell`: '업그레이드' 버튼으로 여는 칸(1줄 십이지 4칸·소울, 2줄 신수 3칸·소울, 3줄 오행 5칸·정수)
   - `GambleButton`/`DiceIcon`: 업그레이드 왼쪽 주사위 버튼(`Dock.Gamble` 자리), 처음 누르면 설명 말풍선(`GambleTip`), 한 번 더 누르면 정수 뽑기. 규칙은 `DefenseRun.Gamble`(금전 `gamble.cost` → `prizes`를 `weights` 비율로).
+  - `SanctuaryGuide.cs`(partial): 사주 이야기 창. `GuideTabs`(탭 데이터: 전통 설명·게임 효과·묶음), `DrawGuideButton`, `DrawSajuGuide`, `DrawGuideWheel`(원판·묶음 선).
   - 합성 확인: `Drop`이 `pendingTarget/pendingFodder`를 정하면 `DrawRoster`가 `ConfirmRect` 위치에 '합성/취소' 창을 그리고, '합성'이면 `Merge`(→ `Feed`)
   - 능력치 창 `BeastCard`/`AllyCard`(전투 중): 레벨, 경험치, 진화까지 레벨 칸 막대(`StageBar`), 진화까지 남은 경험치, 체력·공격·방어. 제목("말 · 성체") 바로 오른쪽에 작은 음양·오행 네모(`CardTitle`/`Chip`, 양 흰 바탕·음 검은 바탕). 끌어서 합칠 대상 위에 있거나 합성 대기 중이면 `FeedPreview` 값으로 늘어나는 양을 초록색으로 보여준다. 합성 확인 창은 능력치 창 반대쪽에 뜬다.
 - 검증: Unity Editor가 열려 있어도 `Editor/Data/DotNetSdk`의 dotnet으로 규칙 코드 시뮬레이션과, `Managed/UnityEngine/*.dll`을 참조한 컴파일 검사를 할 수 있다(프로젝트 파일은 저장소 밖에 둔다).

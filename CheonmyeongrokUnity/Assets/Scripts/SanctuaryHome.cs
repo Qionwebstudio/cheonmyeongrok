@@ -66,7 +66,7 @@ namespace Cheonmyeongrok
             if (map >= 0) run.map = map;
             ResetBeastFx(fresh && !practice);
             selected = dragging = pendingTarget = pendingFodder = -1;
-            paused = confirmQuit = confirmReset = codex = false;
+            paused = confirmQuit = confirmReset = codex = sajuGuide = false;
             elapsed = 0; notice = ""; speed = 1;
             view = View.Game;
             Save();
