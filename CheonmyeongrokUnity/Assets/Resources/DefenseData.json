@@ -126,7 +126,7 @@
   "basicGrowth": {"stageStart": [1, 5, 13, 20], "xpPerLevel": [1, 1, 1, 1], "maxLevel": 30, "perLevel": 0.06},
   "specialGrowth": {"stageStart": [1, 5, 9], "xpPerLevel": [5, 10, 20], "maxLevel": 9, "perLevel": 0.04},
   "upgrade": {"cost": 1, "step": 1, "every": 1, "attack": 6, "health": 6},
-  "gamble": {"cost": 100, "prizes": [1, 2, 3], "weights": [60, 30, 10]},
+  "gamble": {"cost": 100, "prizes": [1, 2, 3, 4, 5], "weights": [1, 1, 1, 1, 1]},
   "elementSynergy": [
     {"kind": "health", "values": [0, 0, 10, 10, 24]},
     {"kind": "attack", "values": [0, 0, 10, 10, 24]},

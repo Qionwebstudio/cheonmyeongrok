@@ -546,12 +546,6 @@ namespace Cheonmyeongrok
         // 열린 칸: 아이콘 바로 위, 화면 왼쪽 끝부터 명식판 왼쪽 끝 앞까지(명식판을 가리지 않는다).
         Rect DockPanel(Dock d)
         {
-            if (d == Dock.Gamble)
-            {
-                // 정수 뽑기 칸은 작게: 뽑기 아이콘 바로 위
-                var gamble = DockButton(Dock.Gamble);
-                return new Rect(Mathf.Max(10, gamble.x - 20), gamble.y - 8 - GambleHeight, GambleWidth, GambleHeight);
-            }
             float w = BoardRect.x - 6 - 10;
             float h = d == Dock.Upgrade ? DockHead + 2 * UpgradeCard + 6 + 10 : DockHead + BountyCard + 28;
             var icon = DockButton(Dock.Bounty);
@@ -575,8 +569,7 @@ namespace Cheonmyeongrok
         void DrawDock()
         {
             bool upgradeReady = run.Editable && (run.essence >= Enumerable.Range(0, 4).Min(i => run.UpgradeCost(i, false, data)) || run.essence >= Enumerable.Range(0, 5).Min(i => run.ElementUpgradeCost(i, data)));
-            var dice = DockIcon(Dock.Gamble, false);
-            DiceIcon(dice.center, dock == Dock.Gamble ? Gold : Cream);
+            GambleButton();
             var up = DockIcon(Dock.Upgrade, upgradeReady);
             UpArrow(up.center, dock == Dock.Upgrade ? Gold : Cream);
             bool canBounty = run.Editable && run.BountyAvailable(data);
@@ -611,7 +604,6 @@ namespace Cheonmyeongrok
             if (dock == Dock.None) return;
             var panel = DockPanel(dock);
             if (dock == Dock.Upgrade) DrawUpgrades(panel);
-            else if (dock == Dock.Gamble) DrawGamblePanel(panel);
             else DrawBountyPanel(panel);
         }
 
@@ -626,77 +618,40 @@ namespace Cheonmyeongrok
             EssenceIcon(c, 6.5f);
         }
 
-        // ── 정수 뽑기(2026-12-23 사용자 요청): 금전 100을 내고 정수 1~3개를 뽑는다. 확률·값은 DefenseData.gamble.
-        //   [결과 칸(굴러가다 멈추며 +n이 튐) | 확률 세 줄 + 뽑기 버튼(엽전 100)]
-        const float GambleWidth = 300, GambleHeight = 158, GambleRoll = .45f;
-        static readonly Color GambleDim = new Color(.62f, .6f, .56f, 1);
+        // ── 정수 뽑기(2026-12-23 사용자 요청): 주사위 버튼을 누르면 바로 금전 100을 내고 정수 1~5개(같은 확률)를 뽑는다. 칸은 열지 않는다.
+        //   버튼 아래에 값(엽전 100), 뽑으면 버튼 위로 +n이 떠오르고 맨 위 정수 칸이 반짝인다.
         float gambleAt = -9;
         int gambleWon;
 
-        void DrawGamblePanel(Rect r)
+        void GambleButton()
         {
-            DockFrame(r, "정수 뽑기");
-            var g = data.gamble;
-            if (g == null || g.prizes == null) return;
-            if (run.gambles > 0) Label(new Rect(r.x, r.y + 4, r.width - 14, 24), $"{run.gambles}회", 12, GambleDim, TextAnchor.MiddleRight);
-            // 결과 칸
-            var box = new Rect(r.x + 12, r.y + DockHead + 2, 100, r.height - DockHead - 14);
-            Fill(box, new Color(.02f, .03f, .06f, .9f), 10);
-            float t = Time.unscaledTime - gambleAt;
-            var gemTone = new Color32(196, 150, 255, 255);
-            if (t < GambleRoll)
-            {
-                // 굴러가는 중: 보석이 흔들리며 숫자가 빠르게 바뀐다
-                int spin = g.prizes[(int)(t * 24) % g.prizes.Length];
-                float shake = Mathf.Sin(t * 70) * 3;
-                EssenceIcon(new Vector2(box.center.x + shake, box.center.y - 14), 14);
-                Label(new Rect(box.x, box.center.y + 8, box.width, 34), $"+{spin}", 26, new Color(gemTone.r / 255f, gemTone.g / 255f, gemTone.b / 255f, .5f), TextAnchor.MiddleCenter, FontStyle.Bold);
-            }
-            else if (gambleWon > 0)
-            {
-                // 멈춤: 보석이 커졌다 돌아오며 빛 고리가 퍼진다(많이 뽑을수록 크게)
-                float k = Mathf.Clamp01((t - GambleRoll) / .35f);
-                float pop = 1 + .45f * Mathf.Sin(k * Mathf.PI) * (gambleWon / 2f);
-                if (k < 1)
-                {
-                    float ring = 14 + k * 40;
-                    Outline(new Rect(box.center.x - ring, box.center.y - 14 - ring, ring * 2, ring * 2), new Color(gemTone.r / 255f, gemTone.g / 255f, gemTone.b / 255f, 1 - k), 2, ring);
-                }
-                EssenceIcon(new Vector2(box.center.x, box.center.y - 14), 14 * pop);
-                Label(new Rect(box.x, box.center.y + 8, box.width, 34), $"+{gambleWon}", (int)(26 * Mathf.Lerp(pop, 1, .5f)), gemTone, TextAnchor.MiddleCenter, FontStyle.Bold);
-            }
-            else
-            {
-                DiceIcon(new Vector2(box.center.x, box.center.y - 8), new Color(Cream.r, Cream.g, Cream.b, .55f));
-                Label(new Rect(box.x, box.yMax - 28, box.width, 22), "?", 18, GambleDim, TextAnchor.MiddleCenter, FontStyle.Bold);
-            }
-            // 확률 줄: 보석 + ×n · 확률
-            int total = 0;
-            foreach (int w in g.weights) total += Mathf.Max(0, w);
-            float x = box.xMax + 12, rowW = r.xMax - 12 - x, y = box.y;
-            for (int i = 0; i < g.prizes.Length && i < g.weights.Length; i++)
-            {
-                var row = new Rect(x, y + i * 22, rowW, 20);
-                EssenceIcon(new Vector2(row.x + 9, row.center.y), 6);
-                Label(new Rect(row.x + 22, row.y, 50, row.height), $"×{g.prizes[i]}", 14, gemTone, TextAnchor.MiddleLeft, FontStyle.Bold);
-                Label(row, $"{Mathf.Floor(100f * g.weights[i] / Mathf.Max(1, total) + .5f)}%", 14, Cream, TextAnchor.MiddleRight);
-            }
-            // 뽑기 버튼: 엽전 + 값(모자라면 빨강), 굴러가는 동안은 누를 수 없다
-            var button = new Rect(x, box.yMax - 46, rowW, 46);
-            bool can = run.CanGamble(data) && t >= GambleRoll;
-            Fill(button, can ? (Hover(button) ? new Color(.36f, .25f, .08f, .98f) : new Color(.28f, .19f, .06f, .96f)) : new Color(.10f, .10f, .12f, .9f), 10);
-            Outline(button, can ? Gold : new Color(Gold.r, Gold.g, Gold.b, .3f), 2, 10);
-            IconAmount(button, 0, g.cost.ToString(), 20, run.gold >= g.cost ? (can ? Gold : GambleDim) : Warn);
-            if (can && Hit(button))
+            var r = DockButton(Dock.Gamble);
+            bool can = run.CanGamble(data);
+            Fill(r, can && Hover(r) ? new Color(.12f, .17f, .24f, .96f) : new Color(.05f, .07f, .11f, .92f), 12);
+            Outline(r, new Color(.92f, .79f, .51f, can ? .45f : .2f), 1.5f, 12);
+            DiceIcon(r.center + new Vector2(0, -8), can ? Cream : new Color(Cream.r, Cream.g, Cream.b, .4f));
+            IconAmount(new Rect(r.x, r.yMax - 15, r.width, 13), 0, data.gamble != null ? data.gamble.cost.ToString() : "", 12, can ? Gold : Warn);
+            if (Hit(r) && can)
             {
                 int pick = run.Gamble(data, Draw);
                 if (pick >= 0)
                 {
-                    gambleWon = g.prizes[pick];
-                    gambleAt = Time.unscaledTime;
-                    rewardFxAt = gambleAt + GambleRoll; rewardFxGold = 0; rewardFxEssence = gambleWon;
+                    gambleWon = data.gamble.prizes[pick];
+                    gambleAt = rewardFxAt = Time.unscaledTime;
+                    rewardFxGold = 0; rewardFxEssence = gambleWon;
                     Save();
                 }
+            }
+            float t = Time.unscaledTime - gambleAt;
+            if (t < 1f)
+            {
+                var keep = GUI.color;
+                GUI.color = new Color(1, 1, 1, Mathf.Clamp01((1 - t) * 2));
+                float rise = 1 - (1 - t) * (1 - t);
+                var label = new Rect(r.x - 10, r.y - 26 - rise * 22, r.width + 20, 26);
+                EssenceIcon(new Vector2(label.center.x - 14, label.center.y), 8);
+                Label(new Rect(label.center.x - 4, label.y, 40, label.height), $"+{gambleWon}", 20, new Color32(196, 150, 255, 255), TextAnchor.MiddleLeft, FontStyle.Bold);
+                GUI.color = keep;
             }
         }
 
