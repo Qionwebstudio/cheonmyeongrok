@@ -116,6 +116,7 @@ namespace Cheonmyeongrok
         public Achievement[] fame;
         public Growth basicGrowth, specialGrowth;
         public UpgradeRule upgrade;
+        public GambleRule gamble;
         public Unit[] animals, divine, seasonal, spirits;
         public EnemyTypes enemies;
         public Quest[] quests;
@@ -126,6 +127,8 @@ namespace Cheonmyeongrok
         // 정수 업그레이드(등급 새끼·성체·왕·영수·신수, 오행 목화토금수 모두 같은 규칙, 2026-12-21 사용자 결정: 형평성):
         //   첫 비용 cost, every번 할 때마다 +step(every 0·1이면 매번) = 1·1·2·2·3·3…, 한 번당 공격·체력 +attack%·+health%(작게 여러 번 올리게)
         [Serializable] public sealed class UpgradeRule { public int cost, step, every, attack, health; }
+        // 정수 뽑기(2026-12-23 사용자 요청): 금전 cost를 내고 prizes[i] 정수를 weights[i] 비율로 뽑는다(0 = 꽝, 테스트값).
+        [Serializable] public sealed class GambleRule { public int cost; public int[] prizes, weights; }
 
         // 진영 0(양)·1(음)의 가운데, 2는 음양 구분선(보스 길)
         public double LaneCenter(int lane) => lane >= 2 ? (laneBottom[0] + laneTop[1]) / 2 : (laneTop[lane] + laneBottom[lane]) / 2;
@@ -233,6 +236,8 @@ namespace Cheonmyeongrok
         public int pets, birthAnimal = -1;
         // 오락가락 업적(2026-12-21): 한 판에 음양 전환한 횟수
         public int flips;
+        // 이번 판 정수 뽑기 횟수(기록용)
+        public int gambles;
         // 명식의 선물 ③: 강해지는 진영(0 양 · 1 음, -1 없음 = 예전 저장·연습 판)
         public int birthLane = -1;
         // 선택 소환권: 받은 권마다 소환할 등급(1 성체 · 2 왕). 정비 때 십이지 중 하나를 골라 쓴다.
@@ -1293,6 +1298,28 @@ namespace Cheonmyeongrok
         // 등급·오행 업그레이드 공통 비용: 이미 level번 했을 때 다음 비용
         public static int EssenceUpgradeCost(int level, DefenseData data) =>
             data.upgrade.cost + data.upgrade.step * (level / Math.Max(1, data.upgrade.every));
+
+        // 정수 뽑기를 할 수 있나: 정비 단계이고 금전이 cost 이상
+        public bool CanGamble(DefenseData data) => Editable && data.gamble != null && data.gamble.cost > 0 && gold >= data.gamble.cost;
+
+        // 정수 뽑기: 금전을 내고 뽑은 정수를 바로 더한다. 뽑은 칸 번호를 돌려준다(못 하면 -1, 0번 칸 = 꽝).
+        public int Gamble(DefenseData data, Func<int, int> draw)
+        {
+            if (!CanGamble(data)) return -1;
+            var g = data.gamble;
+            int total = 0;
+            foreach (int w in g.weights) total += Math.Max(0, w);
+            int roll = draw(Math.Max(1, total)), pick = 0;
+            for (int i = 0; i < g.weights.Length; i++)
+            {
+                roll -= Math.Max(0, g.weights[i]);
+                if (roll < 0) { pick = i; break; }
+            }
+            gold -= g.cost;
+            essence += g.prizes[pick];
+            gambles++;
+            return pick;
+        }
 
         public bool Upgrade(int stage, bool special, DefenseData data)
         {

@@ -522,9 +522,9 @@ namespace Cheonmyeongrok
         // PauseRect는 다른 파일(SanctuaryHome.cs)의 정적 필드라 초기화 순서가 정해지지 않는다: 읽을 때마다 계산한다(static readonly로 두면 PauseRect.x가 0이라 왼쪽으로 밀렸다).
         static Rect TopRect => new Rect(TopButtonsLeft, 11, TopButtonWidth, 34);
 
-        // 명식판 왼쪽 아이콘 버튼(좌우로 나란히, 아래쪽 맞춤): 업그레이드(굵은 위 화살표), 현상금 보스(해골과 엇갈린 뼈).
+        // 명식판 왼쪽 아이콘 버튼(좌우로 나란히, 아래쪽 맞춤): 정수 뽑기(보석 주사위), 업그레이드(굵은 위 화살표), 현상금 보스(해골과 엇갈린 뼈).
         // 누르면 명식판 위로 칸이 열린다(한 번에 하나). 쓸 수 있는 것이 있으면 금색 점.
-        enum Dock { None, Upgrade, Bounty }
+        enum Dock { None, Upgrade, Bounty, Gamble }
         Dock dock;
         const float DockSize = 58, DockGap = 10;
         // 칸 높이(2026-12-15 사용자 요청: 위아래로 길어 전장을 가리지 않게, 왼쪽 아래에 낮고 넓게)
@@ -539,12 +539,19 @@ namespace Cheonmyeongrok
         {
             float x = BoardRect.x - 14 - DockSize;
             if (d == Dock.Upgrade) x -= DockSize + DockGap;
+            if (d == Dock.Gamble) x -= 2 * (DockSize + DockGap);
             return new Rect(x, BoardRect.yMax - DockSize, DockSize, DockSize);
         }
 
         // 열린 칸: 아이콘 바로 위, 화면 왼쪽 끝부터 명식판 왼쪽 끝 앞까지(명식판을 가리지 않는다).
         Rect DockPanel(Dock d)
         {
+            if (d == Dock.Gamble)
+            {
+                // 정수 뽑기 칸은 작게: 뽑기 아이콘 바로 위
+                var gamble = DockButton(Dock.Gamble);
+                return new Rect(Mathf.Max(10, gamble.x - 20), gamble.y - 8 - GambleHeight, GambleWidth, GambleHeight);
+            }
             float w = BoardRect.x - 6 - 10;
             float h = d == Dock.Upgrade ? DockHead + 2 * UpgradeCard + 6 + 10 : DockHead + BountyCard + 28;
             var icon = DockButton(Dock.Bounty);
@@ -568,6 +575,8 @@ namespace Cheonmyeongrok
         void DrawDock()
         {
             bool upgradeReady = run.Editable && (run.essence >= Enumerable.Range(0, 4).Min(i => run.UpgradeCost(i, false, data)) || run.essence >= Enumerable.Range(0, 5).Min(i => run.ElementUpgradeCost(i, data)));
+            var dice = DockIcon(Dock.Gamble, false);
+            DiceIcon(dice.center, dock == Dock.Gamble ? Gold : Cream);
             var up = DockIcon(Dock.Upgrade, upgradeReady);
             UpArrow(up.center, dock == Dock.Upgrade ? Gold : Cream);
             bool canBounty = run.Editable && run.BountyAvailable(data);
@@ -602,7 +611,93 @@ namespace Cheonmyeongrok
             if (dock == Dock.None) return;
             var panel = DockPanel(dock);
             if (dock == Dock.Upgrade) DrawUpgrades(panel);
+            else if (dock == Dock.Gamble) DrawGamblePanel(panel);
             else DrawBountyPanel(panel);
+        }
+
+        // 주사위(정수 뽑기): 진한 테두리의 둥근 네모, 네 귀퉁이 눈, 가운데 눈은 보라 보석
+        static void DiceIcon(Vector2 c, Color face)
+        {
+            var body = new Rect(c.x - 18, c.y - 18, 36, 36);
+            Fill(Grow(body, 3), Ink, 10);
+            Fill(body, face, 8);
+            foreach (var d in new[] { new Vector2(-9, -9), new Vector2(9, -9), new Vector2(-9, 9), new Vector2(9, 9) })
+                Fill(new Rect(c.x + d.x - 3.5f, c.y + d.y - 3.5f, 7, 7), Ink, 3.5f);
+            EssenceIcon(c, 6.5f);
+        }
+
+        // ── 정수 뽑기(2026-12-23 사용자 요청): 금전 100을 내고 정수 1~3개를 뽑는다. 확률·값은 DefenseData.gamble.
+        //   [결과 칸(굴러가다 멈추며 +n이 튐) | 확률 세 줄 + 뽑기 버튼(엽전 100)]
+        const float GambleWidth = 300, GambleHeight = 158, GambleRoll = .45f;
+        static readonly Color GambleDim = new Color(.62f, .6f, .56f, 1);
+        float gambleAt = -9;
+        int gambleWon;
+
+        void DrawGamblePanel(Rect r)
+        {
+            DockFrame(r, "정수 뽑기");
+            var g = data.gamble;
+            if (g == null || g.prizes == null) return;
+            if (run.gambles > 0) Label(new Rect(r.x, r.y + 4, r.width - 14, 24), $"{run.gambles}회", 12, GambleDim, TextAnchor.MiddleRight);
+            // 결과 칸
+            var box = new Rect(r.x + 12, r.y + DockHead + 2, 100, r.height - DockHead - 14);
+            Fill(box, new Color(.02f, .03f, .06f, .9f), 10);
+            float t = Time.unscaledTime - gambleAt;
+            var gemTone = new Color32(196, 150, 255, 255);
+            if (t < GambleRoll)
+            {
+                // 굴러가는 중: 보석이 흔들리며 숫자가 빠르게 바뀐다
+                int spin = g.prizes[(int)(t * 24) % g.prizes.Length];
+                float shake = Mathf.Sin(t * 70) * 3;
+                EssenceIcon(new Vector2(box.center.x + shake, box.center.y - 14), 14);
+                Label(new Rect(box.x, box.center.y + 8, box.width, 34), $"+{spin}", 26, new Color(gemTone.r / 255f, gemTone.g / 255f, gemTone.b / 255f, .5f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+            else if (gambleWon > 0)
+            {
+                // 멈춤: 보석이 커졌다 돌아오며 빛 고리가 퍼진다(많이 뽑을수록 크게)
+                float k = Mathf.Clamp01((t - GambleRoll) / .35f);
+                float pop = 1 + .45f * Mathf.Sin(k * Mathf.PI) * (gambleWon / 2f);
+                if (k < 1)
+                {
+                    float ring = 14 + k * 40;
+                    Outline(new Rect(box.center.x - ring, box.center.y - 14 - ring, ring * 2, ring * 2), new Color(gemTone.r / 255f, gemTone.g / 255f, gemTone.b / 255f, 1 - k), 2, ring);
+                }
+                EssenceIcon(new Vector2(box.center.x, box.center.y - 14), 14 * pop);
+                Label(new Rect(box.x, box.center.y + 8, box.width, 34), $"+{gambleWon}", (int)(26 * Mathf.Lerp(pop, 1, .5f)), gemTone, TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+            else
+            {
+                DiceIcon(new Vector2(box.center.x, box.center.y - 8), new Color(Cream.r, Cream.g, Cream.b, .55f));
+                Label(new Rect(box.x, box.yMax - 28, box.width, 22), "?", 18, GambleDim, TextAnchor.MiddleCenter, FontStyle.Bold);
+            }
+            // 확률 줄: 보석 + ×n · 확률
+            int total = 0;
+            foreach (int w in g.weights) total += Mathf.Max(0, w);
+            float x = box.xMax + 12, rowW = r.xMax - 12 - x, y = box.y;
+            for (int i = 0; i < g.prizes.Length && i < g.weights.Length; i++)
+            {
+                var row = new Rect(x, y + i * 22, rowW, 20);
+                EssenceIcon(new Vector2(row.x + 9, row.center.y), 6);
+                Label(new Rect(row.x + 22, row.y, 50, row.height), $"×{g.prizes[i]}", 14, gemTone, TextAnchor.MiddleLeft, FontStyle.Bold);
+                Label(row, $"{Mathf.Floor(100f * g.weights[i] / Mathf.Max(1, total) + .5f)}%", 14, Cream, TextAnchor.MiddleRight);
+            }
+            // 뽑기 버튼: 엽전 + 값(모자라면 빨강), 굴러가는 동안은 누를 수 없다
+            var button = new Rect(x, box.yMax - 46, rowW, 46);
+            bool can = run.CanGamble(data) && t >= GambleRoll;
+            Fill(button, can ? (Hover(button) ? new Color(.36f, .25f, .08f, .98f) : new Color(.28f, .19f, .06f, .96f)) : new Color(.10f, .10f, .12f, .9f), 10);
+            Outline(button, can ? Gold : new Color(Gold.r, Gold.g, Gold.b, .3f), 2, 10);
+            IconAmount(button, 0, g.cost.ToString(), 20, run.gold >= g.cost ? (can ? Gold : GambleDim) : Warn);
+            if (can && Hit(button))
+            {
+                int pick = run.Gamble(data, Draw);
+                if (pick >= 0)
+                {
+                    gambleWon = g.prizes[pick];
+                    gambleAt = Time.unscaledTime;
+                    rewardFxAt = gambleAt + GambleRoll; rewardFxGold = 0; rewardFxEssence = gambleWon;
+                    Save();
+                }
+            }
         }
 
         // 굵은 위 화살표: 진한 외곽선 위에 밝은 선을 겹쳐 선명하게
@@ -673,7 +768,7 @@ namespace Cheonmyeongrok
             if (BoardRect.Contains(screen) || SideCircle.Contains(screen) || PauseRect.Contains(screen) || SpeedCircle.Contains(screen)) return true;
             if (practicing && run.Editable && !showAchievements && PracticeRect.Contains(screen)) return true;
             if (TopRect.Contains(screen)) return true;
-            if (DockButton(Dock.Upgrade).Contains(screen) || DockButton(Dock.Bounty).Contains(screen)) return true;
+            if (DockButton(Dock.Upgrade).Contains(screen) || DockButton(Dock.Bounty).Contains(screen) || DockButton(Dock.Gamble).Contains(screen)) return true;
             if (OverTickets(screen)) return true;
             return dock != Dock.None && DockPanel(dock).Contains(screen);
         }
