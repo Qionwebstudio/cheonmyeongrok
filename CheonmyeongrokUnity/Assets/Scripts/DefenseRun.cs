@@ -1799,16 +1799,23 @@ namespace Cheonmyeongrok
         {
             bool melee = IsMelee(ally.range);
             double home = data.LaneCenter(ally.lane), spread = (ally.hy - home) * .35;
+            double aim = data.LaneCenter(foe.lane) + foe.dy, want;
             if (foe.lane == Center)
             {
                 double divider = data.LaneCenter(Center), side = ally.lane == 0 ? -1 : 1;
-                return melee ? divider + side * .025 + spread * .2 : ally.hy + (divider + side * .06 - ally.hy) * .7;
+                want = melee ? divider + side * .025 + spread * .2 : ally.hy + (divider + side * .06 - ally.hy) * .7;
             }
-            double aim = data.LaneCenter(foe.lane) + foe.dy;
-            // 2026-12-22 사용자 요청: 적과 겹쳐 체력이 안 보이지 않게 위아래로 퍼져 싸운다.
-            //    근접은 적보다 조금 위나 아래(동물마다 번갈아)에 서고, 원거리는 제 높이를 더 지키며 적 쪽으로 절반만 다가간다.
-            double offset = (ally.owner & 1) == 0 ? -.028 : .028;
-            return melee ? aim + offset + spread * .2 : ally.hy + (aim - ally.hy) * .5;
+            else
+            {
+                // 2026-12-22 사용자 요청: 적과 겹쳐 체력이 안 보이지 않게 위아래로 퍼져 싸운다.
+                //    근접은 적보다 조금 위나 아래(동물마다 번갈아)에 서고, 원거리는 제 높이를 더 지키며 적 쪽으로 절반만 다가간다.
+                double offset = (ally.owner & 1) == 0 ? -.028 : .028;
+                want = melee ? aim + offset + spread * .2 : ally.hy + (aim - ally.hy) * .5;
+            }
+            // 2026-12-26 고침: 서는 높이와 적의 높이 차이는 사거리 타원 안(사거리의 60%)으로 줄인다.
+            //    전장이 세로로 길어져(FieldAspect 0.56 → 0.9) 위아래로 벌어진 채 적 바로 옆에 멈춰 공격하지 못하던 문제(특히 음진 아래쪽).
+            double gap = ally.range * .6 * ViewTilt / FieldAspect;
+            return Clamp(want, aim - gap, aim + gap);
         }
 
         // 세로로 목표 위치까지 걷는다. 가로보다 조금 느리게 움직여 비스듬히 다가간다.

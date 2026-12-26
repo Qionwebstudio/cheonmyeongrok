@@ -515,14 +515,13 @@ namespace Cheonmyeongrok
         }
 
         // ── 화면 배치: 좌우 분리(2026-12-26 사용자 요청) ──
-        // 왼쪽 = 펼친 동화책 한 권(전장만 담는다, 두 쪽에 걸친 삽화), 오른쪽 = 책 밖 책상 위 가죽 판(Tray): 맨 위 명식판, 그 밑 버튼 줄, 그 밑 열리는 칸.
+        // 왼쪽 = 동화책 한 권(전장만 담는다, 책 종이 구멍 속 삽화), 오른쪽 = 책 밖 책상 위 가죽 판(Tray): 맨 위 명식판, 그 밑 버튼 줄, 그 밑 열리는 칸.
         // 전장은 예전처럼 설계 좌표(FieldW×FieldH)로 그린 뒤 FieldScale배로 줄여 책 안 그림 칸(FieldScreen)에 넣는다(전장 안 배치·규칙은 그대로).
         // FieldW는 맨 위 버튼 줄(조합표·도감·사주 | 명성·라이프·정보줄 | 연습·일시정지·업적·통계)이 한 줄에 들어가는 폭.
         const float FieldW = 1060;
         static readonly Rect BookCoverRect = new Rect(6, 6, 874, Height - 12);
         static readonly Rect BookSheet = new Rect(16, 14, 854, Height - 28);
-        static readonly Rect FieldScreen = new Rect(32, 28, 822, Height - 56);
-        static float SpineX => FieldScreen.center.x;
+        static readonly Rect FieldScreen = new Rect(40, 36, 806, Height - 72);   // 종이 여백 약 24(질감이 보이게)
         static float FieldScale => FieldScreen.width / FieldW;
         static float FieldH => FieldScreen.height / FieldScale;
         static Rect FieldArea => new Rect(0, 0, FieldW, FieldH);
@@ -545,16 +544,18 @@ namespace Cheonmyeongrok
         }
 
         // ── 책상 · 동화책 · 가죽 판(2026-12-26): 그림(Art/ui/storybook/desk, 1422×800 비율)이 있으면 그것을 깔고,
-        //    없으면 코드로 책상 나뭇결 · 왼쪽 동화책(가죽 표지 · 겹친 종이 · 책등 그늘) · 오른쪽 가죽 판(금실 바느질 · 놋쇠 귀)을 그린다. ──
+        //    없으면 코드로 책상 나뭇결 · 왼쪽 동화책(가죽 표지 · 손 종이 질감 · 출렁이는 먹선 테두리) · 오른쪽 가죽 판(금실 바느질 · 놋쇠 귀)을 그린다. ──
         static readonly Color BookDesk = new Color32(36, 23, 15, 255), BookCover = new Color32(116, 56, 34, 255), BookCoverEdge = new Color32(58, 26, 14, 255);
         static readonly Color PagePaper = new Color32(247, 235, 207, 255), PageStack = new Color32(222, 200, 158, 255), PageInk = new Color32(92, 60, 34, 255);
         static readonly Color TrayLeather = new Color32(78, 40, 26, 255), Brass = new Color32(201, 158, 82, 255);
 
+        bool deskArt;   // 책상 그림(Art/ui/storybook/desk)이 있으면 코드 그림(종이 질감·테두리)은 그리지 않는다
+
         void DrawBook()
         {
             var full = new Rect(0, 0, Width, Height);
-            if (Paint(full, "ui/storybook/desk", ScaleMode.StretchToFill)) return;
-            if (Event.current.type != EventType.Repaint) return;
+            deskArt = Paint(full, "ui/storybook/desk", ScaleMode.StretchToFill);
+            if (deskArt || Event.current.type != EventType.Repaint) return;
             // 책상: 짙은 나무 + 옅은 가로 나뭇결
             Block(full, BookDesk);
             for (int i = 0; i < 26; i++)
@@ -563,31 +564,98 @@ namespace Cheonmyeongrok
                 Block(new Rect(0, y, Width, 1.5f), new Color(0, 0, 0, .10f + .05f * (i % 3)));
                 Block(new Rect(0, y + 9, Width, 1), new Color(1, .8f, .55f, .025f));
             }
-            // 동화책: 바닥 그림자 → 가죽 표지 → 아래·양옆으로 겹친 종이 → 펼친 두 쪽(한 장 삽화)
+            // 동화책: 바닥 그림자 → 가죽 표지 → 아래·양옆으로 비죽비죽 겹친 종이(맨 위 종이는 전장 위에 DrawFieldFrame이 덮는다)
             Fill(new Rect(BookCoverRect.x + 4, BookCoverRect.y + 6, BookCoverRect.width, BookCoverRect.height), new Color(0, 0, 0, .35f), 24);
             Fill(BookCoverRect, BookCoverEdge, 24);
             Fill(Grow(BookCoverRect, -3), BookCover, 22);
+            var sheet = PaperSheet();
+            var keep = GUI.color;
             for (int k = 3; k >= 1; k--)
-                Fill(new Rect(BookSheet.x - k * 1.4f, BookSheet.y + k * 1.8f, BookSheet.width + k * 2.8f, BookSheet.height), Color.Lerp(PageStack, PagePaper, .15f * (3 - k)), 14);
-            Fill(BookSheet, PagePaper, 14);
-            for (int i = 0; i < 6; i++)
             {
-                float a = .05f * (1 - i / 6f);
-                Block(new Rect(BookSheet.x + i * 3, BookSheet.y + 10, 3, BookSheet.height - 20), new Color(.45f, .3f, .15f, a));
-                Block(new Rect(BookSheet.xMax - (i + 1) * 3, BookSheet.y + 10, 3, BookSheet.height - 20), new Color(.45f, .3f, .15f, a));
+                GUI.color = Color.Lerp(new Color(.80f, .70f, .55f), new Color(.92f, .85f, .72f), (3 - k) / 3f);
+                GUI.DrawTexture(new Rect(BookSheet.x + (k % 2 == 0 ? -1 : 1) * k * 1.3f, BookSheet.y + k * 2.2f, BookSheet.width, BookSheet.height), sheet);
             }
-            // 가운데 책등(종이 여백에 보이는 부분, 삽화 위 그늘은 DrawFieldFrame)
-            for (int i = 0; i < 14; i++)
-            {
-                float t = 1 - i / 14f, a = .3f * t * t;
-                Block(new Rect(SpineX - (i + 1) * 2, BookSheet.y, 2, BookSheet.height), new Color(.25f, .14f, .06f, a));
-                Block(new Rect(SpineX + i * 2, BookSheet.y, 2, BookSheet.height), new Color(.25f, .14f, .06f, a));
-            }
-            // 책갈피 끈: 책등 아래로 붉은 끈이 살짝 삐져나온다
-            Block(new Rect(SpineX + 14, BookSheet.yMax - 4, 9, 10), new Color32(160, 38, 34, 255));
-            Fill(new Rect(SpineX + 12, BookSheet.yMax + 3, 13, 4), new Color32(120, 26, 24, 255), 2);
+            GUI.color = keep;
+            // 책갈피 끈: 책 아래로 붉은 끈이 살짝 삐져나온다
+            float rx = BookSheet.x + BookSheet.width * .72f;
+            Block(new Rect(rx, BookSheet.yMax - 2, 9, 10), new Color32(160, 38, 34, 255));
+            Fill(new Rect(rx - 2, BookSheet.yMax + 5, 13, 4), new Color32(120, 26, 24, 255), 2);
 
             DrawTray();
+        }
+
+        // ── 책 종이(2026-12-26 사용자 요청: 일부러 고르지 않은 손 종이 질감 + 직선이 아닌 삐뚤빼뚤한 곡선 테두리) ──
+        //   처음 한 번 코드로 텍스처를 만든다(BookSheet 크기 1px = 설계 좌표 1). 바깥 가장자리는 들쭉날쭉한 종이 끝,
+        //   가운데는 전장이 보이는 구멍(FieldScreen보다 0~8 안쪽, 가장자리가 출렁임)이고 그 둘레에 굵기가 들쑥날쑥한 먹선 두 줄,
+        //   구멍 안쪽 가장자리에 옅은 그늘. 종이 결: 얼룩진 바탕색 · 누런 반점 · 가로 섬유결 · 잔 입자 · 가장자리로 갈수록 누렇게.
+        static Texture2D paperSheet;
+
+        static float RoundBox(float px, float py, Rect r, float radius)
+        {
+            float qx = Mathf.Abs(px - r.center.x) - (r.width / 2 - radius), qy = Mathf.Abs(py - r.center.y) - (r.height / 2 - radius);
+            float ox = Mathf.Max(qx, 0), oy = Mathf.Max(qy, 0);
+            return Mathf.Sqrt(ox * ox + oy * oy) + Mathf.Min(Mathf.Max(qx, qy), 0) - radius;
+        }
+
+        static Texture2D PaperSheet()
+        {
+            if (paperSheet != null) return paperSheet;
+            int w = Mathf.RoundToInt(BookSheet.width), h = Mathf.RoundToInt(BookSheet.height);
+            var pixels = new Color32[w * h];
+            var outer = new Rect(5, 5, w - 10, h - 10);
+            var hole = new Rect(FieldScreen.x - BookSheet.x + 4, FieldScreen.y - BookSheet.y + 4, FieldScreen.width - 8, FieldScreen.height - 8);
+            Color paper = PagePaper, dim = new Color32(226, 206, 166, 255), fox = new Color32(186, 142, 92, 255), aged = new Color32(205, 172, 120, 255), ink = PageInk;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    float px = x + .5f, py = y + .5f;
+                    // 바깥 종이 끝: 큰 물결 + 잔 톱니
+                    float edge = RoundBox(px, py, outer, 16) + (Mathf.PerlinNoise(px * .012f, py * .012f) - .5f) * 9 + (Mathf.PerlinNoise(px * .09f + 30, py * .09f + 30) - .5f) * 3;
+                    float paperAlpha = Mathf.Clamp01(.5f - edge);
+                    // 전장 구멍: 느린 물결(±3.5) + 아주 잔 떨림
+                    float rim = RoundBox(px, py, hole, 12) + (Mathf.PerlinNoise(px * .009f + 50, py * .009f + 50) - .5f) * 8 + (Mathf.PerlinNoise(px * .05f + 90, py * .05f + 90) - .5f) * 1.4f;
+                    Color c;
+                    float a;
+                    if (rim < -.5f)
+                    {
+                        // 구멍 안: 투명, 가장자리 8px만 옅은 그늘
+                        float s = Mathf.Clamp01(1 + rim / 8);
+                        c = new Color(.2f, .12f, .05f);
+                        a = .2f * s * s;
+                    }
+                    else
+                    {
+                        // 종이 결
+                        float tone = Mathf.PerlinNoise(px * .008f, py * .008f) * .65f + Mathf.PerlinNoise(px * .03f + 11, py * .03f + 11) * .35f;
+                        c = Color.Lerp(paper, dim, Mathf.Clamp01((tone - .3f) * 1.4f));
+                        float spot = Mathf.PerlinNoise(px * .045f + 200, py * .045f + 200);
+                        if (spot > .66f) c = Color.Lerp(c, fox, Mathf.Clamp01((spot - .66f) * 1.5f));
+                        float fiber = Mathf.PerlinNoise(px * .35f + 7, py * .025f + 3);
+                        c = Color.Lerp(c, dim, Mathf.Clamp01((fiber - .58f) * 1.6f));
+                        uint hsh = (uint)(x * 73856093) ^ (uint)(y * 19349663);
+                        hsh ^= hsh >> 13; hsh *= 0x5bd1e995; hsh ^= hsh >> 15;
+                        if ((hsh >> 8 & 1023) < 6) c = Color.Lerp(c, fox, .5f);   // 잔 티끌
+                        float grain = ((hsh & 255) / 255f - .5f) * .05f;
+                        c = new Color(c.r + grain, c.g + grain, c.b + grain);
+                        // 가장자리로 갈수록 누렇게
+                        float near = Mathf.Clamp01(1 + edge / 28);
+                        c = Color.Lerp(c, aged, near * near * .55f);
+                        // 구멍 둘레 먹선: 굵기 2.5~5로 들쑥날쑥, 붓이 마른 듯 군데군데 옅게
+                        float width = 2.5f + 2.5f * Mathf.PerlinNoise(px * .02f + 400, py * .02f + 400);
+                        float dry = .7f + .3f * Mathf.PerlinNoise(px * .12f + 500, py * .12f + 500);
+                        float line = Mathf.Clamp01(width + .5f - rim);
+                        // 바깥 가는 선(구멍에서 9~10.5px, 따로 출렁임)
+                        float rim2 = RoundBox(px, py, hole, 12) - 9.5f + (Mathf.PerlinNoise(px * .011f + 700, py * .011f + 700) - .5f) * 6;
+                        float line2 = Mathf.Clamp01(1.1f - Mathf.Abs(rim2)) * .45f;
+                        c = Color.Lerp(c, ink, Mathf.Max(line * dry, line2));
+                        a = paperAlpha * Mathf.Clamp01(rim + 1);   // 구멍 가장자리 매끈하게
+                    }
+                    pixels[(h - 1 - y) * w + x] = new Color32((byte)(Mathf.Clamp01(c.r) * 255), (byte)(Mathf.Clamp01(c.g) * 255), (byte)(Mathf.Clamp01(c.b) * 255), (byte)(Mathf.Clamp01(a) * 255));
+                }
+            paperSheet = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            paperSheet.SetPixels32(pixels);
+            paperSheet.Apply(false, true);
+            return paperSheet;
         }
 
         // 오른쪽 가죽 판: 그림자 → 짙은 테 → 가죽 → 금실 바느질(점선) → 네 귀 놋쇠 장식.
@@ -621,35 +689,12 @@ namespace Cheonmyeongrok
             }
         }
 
-        // 전장 삽화 테두리: 그림 가장자리 안쪽 그늘 + 짙은 갈색 테 + 바깥 가는 테와 네 귀 장식(동화책 삽화 칸)
-        // + 두 쪽에 걸친 삽화라 가운데 책등 자리를 아주 옅게 접힌 그늘로 덮는다(동물·적이 잘 보이게 옅게).
+        // 전장 위에 맨 위 책 종이를 덮는다: 종이 구멍의 출렁이는 가장자리와 먹선이 전장의 곧은 끝을 가려 손으로 그린 삽화 칸처럼 보인다.
+        // (2026-12-26 사용자 요청: 전장 가운데 책등 세로줄은 없앰)
         void DrawFieldFrame()
         {
-            if (Event.current.type != EventType.Repaint) return;
-            var f = FieldScreen;
-            for (int i = 0; i < 10; i++)
-            {
-                float t = 1 - i / 10f, a = .10f * t * t;
-                Block(new Rect(SpineX - (i + 1) * 2, f.y, 2, f.height), new Color(.25f, .14f, .06f, a));
-                Block(new Rect(SpineX + i * 2, f.y, 2, f.height), new Color(.25f, .14f, .06f, a * .7f));
-            }
-            Block(new Rect(SpineX - .5f, f.y, 1, f.height), new Color(PageInk.r, PageInk.g, PageInk.b, .18f));
-            for (int i = 0; i < 5; i++)
-            {
-                var c = new Color(.2f, .12f, .05f, .16f * (1 - i / 5f));
-                Block(new Rect(f.x, f.y + i * 2, f.width, 2), c);
-                Block(new Rect(f.x, f.yMax - (i + 1) * 2, f.width, 2), c);
-                Block(new Rect(f.x + i * 2, f.y, 2, f.height), c);
-                Block(new Rect(f.xMax - (i + 1) * 2, f.y, 2, f.height), c);
-            }
-            Outline(Grow(f, 2), PageInk, 3.5f, 6);
-            var outer = Grow(f, 9);
-            Outline(outer, new Color(PageInk.r, PageInk.g, PageInk.b, .45f), 1.5f, 10);
-            foreach (var p in new[] { new Vector2(outer.x, outer.y), new Vector2(outer.xMax, outer.y), new Vector2(outer.x, outer.yMax), new Vector2(outer.xMax, outer.yMax) })
-            {
-                Fill(new Rect(p.x - 7, p.y - 7, 14, 14), PageInk, 7);
-                Fill(new Rect(p.x - 3.5f, p.y - 3.5f, 7, 7), Gold, 3.5f);
-            }
+            if (deskArt || Event.current.type != EventType.Repaint) return;
+            GUI.DrawTexture(BookSheet, PaperSheet());
         }
         // 명식판: 폭 500(디자인 1130×508을 축소) → 가죽 판 맨 위 가운데(2026-12-26 사용자 요청: 명식판은 위에).
         const float BoardScreenWidth = 500,   // 2026-12-21 사용자 요청: 460은 너무 작아 조금 키움

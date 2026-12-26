@@ -62,3 +62,4 @@
 - `2026-12-23_선택명식판확대/` 추가 · Codex imagegen·System.Drawing · 태극 반원 중심과 점 중심 일치, 두 점 y=218로 정밀 합성. 확대 검토와 좌표 기록 보관 · 게임 미적용
 
 - `2026-12-26_선택명식칸게임적용/` · Codex · 선택 원본·이전 배치·기존 검증 자료 보관, 명식 칸·알약·배지 연결 · 최종본 `CheonmyeongrokUnity/Assets/Resources/Art/ui/myeongsik-reference/`
+- `2026-12-26_동화책종이테두리/` · Claude · 전장 둘레 책 종이(손 종이 질감·찢긴 끝·출렁이는 먹선) 코드 텍스처를 파이썬으로 재현한 확인용 미리보기(전장 자리는 초록) · 게임은 코드로 그림(`Sanctuary.PaperSheet`)
