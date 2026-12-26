@@ -2825,36 +2825,18 @@ namespace Cheonmyeongrok
         static readonly string[] BoardElements = { "wood", "fire", "earth", "metal", "water" };
         static readonly string[] BoardAnimals = { "rat", "ox", "tiger", "rabbit", "dragon", "snake", "horse", "goat", "monkey", "rooster", "dog", "pig" };
         static Rect BoardSlot(float[] slot) => new Rect(slot[0], slot[1], slot[2], slot[3]);
-        // 기둥 사이에 좌우 여백(12씩)을 둔다. 2026-12-21 사용자 요청: 이전 명식판처럼 천간·지지 칸이 거의 붙게(틈 TileGap),
-        // 칸을 위아래로 늘리고 기둥 리롤 버튼은 지지 칸 바로 밑(ColumnGap). 칸 높이 비율은 이전 명식판(천간 145 : 지지 155).
-        // 2026-12-21 사용자 요청: 기둥 이름표(연주·월주·일주·시주)를 지우고 음양 알약을 그 자리(BoardPillTop)로 올린 뒤, 칸이 알약 바로 아래부터 시작해 위로 커진다.
-        // 알약은 좌우를 85%로 줄인다(가운데 유지).
-        const float TileGap = 10, ColumnGap = 6, BoardPaperBottom = 735, BoardPillTop = 92, PillToTile = 11, PillWidth = .85f;
-        static Rect BoardControlPillRect(BoardPillar p)
-        {
-            Rect r = BoardSlot(p.pill);
-            float w = r.width * PillWidth;
-            return new Rect(r.center.x - w / 2, BoardPillTop, w, r.height);
-        }
-        static Rect BoardControlTileRect(BoardPillar p, bool stem)
-        {
-            Rect top = BoardSlot(p.top), button = BoardSlot(p.button);
-            float start = BoardPillTop + BoardSlot(p.pill).height + PillToTile;
-            float total = BoardPaperBottom - button.height - ColumnGap - start - TileGap;
-            float stemHeight = Mathf.Round(total * 145 / 300);
-            return new Rect(top.x + 12, stem ? start : start + stemHeight + TileGap, top.width - 24, stem ? stemHeight : total - stemHeight);
-        }
-        // 선택한 원본의 좌표를 같은 배율로 옮긴다. 배경판·리롤·소환은 기존 좌표를 유지한다.
+        // 명식판 그림은 화면에서 가로로 약 1.12배 늘어난다(BoardReferenceScale = 세로 배율 / 가로 배율).
+        // 2026-12-26 사용자 요청: 칸은 시안 사진과 같은 자리·크기로 명식판을 채운다(예전에는 칸 가로를 줄여 칸 사이가 비고 칸이 작아 보였다).
+        // 알약·딱지는 시안과 같은 비율이 되게 제 가운데를 기준으로 가로만 줄인다.
         static float BoardReferenceScale => (BoardScreenHeight / BoardHeight) / (BoardScreenWidth / BoardWidth);
-        static Rect BoardReferenceRect(float[] slot)
+        static Rect BoardAspectRect(float[] slot)
         {
             Rect r = BoardSlot(slot);
-            float scale = BoardReferenceScale;
-            const float center = 745;
-            return new Rect(center + (r.x - center) * scale, r.y, r.width * scale, r.height);
+            float w = r.width * BoardReferenceScale;
+            return new Rect(r.center.x - w / 2, r.y, w, r.height);
         }
-        static Rect BoardPillRect(BoardPillar p) => BoardReferenceRect(p.pill);
-        static Rect BoardTileRect(BoardPillar p, bool stem) => BoardReferenceRect(stem ? p.top : p.bottom);
+        static Rect BoardPillRect(BoardPillar p) => BoardAspectRect(p.pill);
+        static Rect BoardTileRect(BoardPillar p, bool stem) => BoardSlot(stem ? p.top : p.bottom);
         bool ReferenceArt(Rect r, string file) => Paint(r, "ui/myeongsik-reference/" + System.IO.Path.GetFileNameWithoutExtension(file), ScaleMode.StretchToFill);
         static Rect BoardScreenSlot(float[] slot)
         {
@@ -2879,19 +2861,26 @@ namespace Cheonmyeongrok
         }
         static readonly Color BoardLetter = new Color32(255, 242, 214, 255);
         static readonly Color BoardLetterEdge = new Color32(34, 25, 24, 255);
-        // 원본의 밝은 속성별 글자색과 얇은 윤곽. 판의 비균등 배율을 보정해 글자도 찌그러지지 않는다.
+        static readonly Vector2[] BoardEdgeDirs = {
+            new Vector2(1, 0), new Vector2(.71f, .71f), new Vector2(0, 1), new Vector2(-.71f, .71f),
+            new Vector2(-1, 0), new Vector2(-.71f, -.71f), new Vector2(0, -1), new Vector2(.71f, -.71f)
+        };
+        // 2026-12-26 사용자 요청: 시안 사진의 글씨처럼 굵은 획(가로로 두 번 겹쳐 그림) + 두꺼운 짙은 테(8방향) + 아래로 살짝 진 그림자.
+        // 판의 비균등 배율을 보정해 글자도 찌그러지지 않는다.
         void BoardLabel(Rect rect, string value, int size, Color? ink = null)
         {
-            float d = 1.2f;
+            float edge = Mathf.Max(2.2f, size * .05f), bold = size * .022f;
             Matrix4x4 matrix = GUI.matrix;
             float scale = BoardReferenceScale;
             GUI.matrix = matrix * Matrix4x4.Scale(new Vector3(scale, 1, 1));
             rect.x /= scale; rect.width /= scale;
-            Label(new Rect(rect.x - d, rect.y, rect.width, rect.height), value, size, BoardLetterEdge, TextAnchor.MiddleCenter);
-            Label(new Rect(rect.x + d, rect.y, rect.width, rect.height), value, size, BoardLetterEdge, TextAnchor.MiddleCenter);
-            Label(new Rect(rect.x, rect.y - d, rect.width, rect.height), value, size, BoardLetterEdge, TextAnchor.MiddleCenter);
-            Label(new Rect(rect.x, rect.y + d, rect.width, rect.height), value, size, BoardLetterEdge, TextAnchor.MiddleCenter);
-            Label(rect, value, size, ink ?? BoardLetter, TextAnchor.MiddleCenter);
+            var shadow = new Color(BoardLetterEdge.r, BoardLetterEdge.g, BoardLetterEdge.b, .5f);
+            Label(new Rect(rect.x, rect.y + edge * 1.9f, rect.width, rect.height), value, size, shadow, TextAnchor.MiddleCenter);
+            foreach (var d in BoardEdgeDirs)
+                Label(new Rect(rect.x + d.x * (edge + bold), rect.y + d.y * edge, rect.width, rect.height), value, size, BoardLetterEdge, TextAnchor.MiddleCenter);
+            Color fill = ink ?? BoardLetter;
+            Label(new Rect(rect.x - bold, rect.y, rect.width, rect.height), value, size, fill, TextAnchor.MiddleCenter);
+            Label(new Rect(rect.x + bold, rect.y, rect.width, rect.height), value, size, fill, TextAnchor.MiddleCenter);
             GUI.matrix = matrix;
         }
         bool BoardControl(Rect r, string file, string icon, float[] iconSlot)
@@ -2931,11 +2920,12 @@ namespace Cheonmyeongrok
                 // 원본의 갈색·남색 알약 질감을 그대로 사용하고 실제 음양에 따라 글자와 태극을 배치한다.
                 ReferenceArt(pill, yang ? files.pillYang : files.pillYin);
                 if (GUI.enabled && Hover(pill)) Outline(pill, Gold, 4, pill.height / 2);
-                float half = pill.width / 2;
-                Rect word = new Rect(pill.x + (yang ? half * .2f : half), pill.y, half * .8f, pill.height);
-                BoardLabel(word, yang ? "양" : "음", 38);
-                float mark = pill.height * .72f;
-                Vector2 markCenter = new Vector2(pill.x + (yang ? half * 1.4f : half * .6f), pill.center.y);
+                // 시안처럼 글자와 태극을 알약 가운데 쪽에 붙여 한 묶음("양 ☯" · "☯ 음")으로 둔다.
+                float half = pill.width / 2, word = pill.width * .36f;
+                Rect wordRect = new Rect(pill.center.x + (yang ? -.32f : .32f) * half - word / 2, pill.y - 1, word, pill.height);
+                BoardLabel(wordRect, yang ? "양" : "음", 40);
+                float mark = pill.height * .74f;
+                Vector2 markCenter = new Vector2(pill.center.x + (yang ? .36f : -.36f) * half, pill.center.y);
                 BoardArt(new Rect(markCenter.x - mark / 2, markCenter.y - mark / 2, mark, mark), "icon-taegeuk.png", true);
                 if (Hit(pill))
                 {
@@ -2959,14 +2949,14 @@ namespace Cheonmyeongrok
                 // 원본처럼 공명은 두 칸 사이, 등급은 지지 칸 아래에 동시에 표시한다.
                 if (lit)
                 {
-                    Rect tag = BoardReferenceRect(p.resonance);
+                    Rect tag = BoardAspectRect(p.resonance);
                     ReferenceArt(tag, files.resonance);
                     BoardLabel(tag, "✦ 공명", 32, new Color32(255, 215, 119, 255));
                 }
                 if (same >= 2)
                 {
                     int tier = Mathf.Min(3, same - 1);
-                    Rect tag = BoardReferenceRect(p.tier);
+                    Rect tag = BoardAspectRect(p.tier);
                     Color tone = tier == 1 ? (Color)new Color32(180, 235, 83, 255) : TierColor(branch, tier);
                     Color tint = GUI.color;
                     GUI.color = tint * tone;
@@ -2974,20 +2964,20 @@ namespace Cheonmyeongrok
                     GUI.color = tint;
                     BoardLabel(tag, $"×{same} {TierNames[tier]}", 32, tone);
                 }
-                Rect controlBottom = BoardControlTileRect(p, false);
+                // 기둥 리롤 버튼은 시안 자리(지지 칸 아래), 기둥 가운데에 맞춘다.
                 Rect columnButton = BoardSlot(p.button);
-                columnButton.x = controlBottom.center.x - columnButton.width / 2;
-                columnButton.y = controlBottom.yMax + ColumnGap;
+                columnButton.x = bottom.center.x - columnButton.width / 2;
                 if (BoardControl(columnButton, files.button, "icon-column.png", p.columnIcon)) Reroll(i, Part.All);
                 GUI.enabled = on;
             }
             var first = layout.pillars[0];
             Rect allButton = BoardSlot(layout.right.all);
-            // 오른쪽 위 이름표("전체")는 없애고 전체 리롤 버튼만 오른쪽 위, 음양 알약 줄 위 끝에 맞춘다(2026-12-21 사용자 요청).
-            allButton.y = BoardControlPillRect(first).y;
+            // 오른쪽 위 이름표("전체")는 없애고 전체 리롤 버튼만 음양 알약 줄 높이에 둔다(2026-12-21 사용자 요청).
+            // 천간·지지 행 리롤은 각 행 칸의 가운데 높이.
+            allButton.center = new Vector2(allButton.center.x, BoardPillRect(first).center.y);
             Rect stemButton = BoardSlot(layout.right.stems), branchButton = BoardSlot(layout.right.branches);
-            stemButton.center = new Vector2(allButton.center.x, BoardControlTileRect(first, true).center.y);
-            branchButton.center = new Vector2(allButton.center.x, BoardControlTileRect(first, false).center.y);
+            stemButton.center = new Vector2(allButton.center.x, BoardTileRect(first, true).center.y);
+            branchButton.center = new Vector2(allButton.center.x, BoardTileRect(first, false).center.y);
             GUI.enabled = on && afford;
             if (BoardControl(allButton, files.rightButton, "icon-reroll.png", layout.iconSlots.reroll)) Reroll(-1, Part.All);
             if (BoardControl(stemButton, files.rightButton, "icon-swap.png", layout.iconSlots.swapTop)) Reroll(-1, Part.Stem);
