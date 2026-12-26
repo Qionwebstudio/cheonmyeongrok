@@ -199,7 +199,7 @@ namespace Cheonmyeongrok
             if (font == null || Event.current.type != EventType.Layout || Mathf.Abs(scale - warmedScale) < .001f) return;
             warmedScale = scale;
             float board = scale * BoardScreenWidth / Mathf.Max(1, BoardWidth) * BoardReferenceScale;
-            foreach (int size in new[] { 112, 44, 40, 38, 34, 32 })
+            foreach (int size in new[] { 94, 40, 38, 34, 32, 30 })
                 font.RequestCharactersInTexture(WarmBoardGlyphs, Mathf.Max(1, Mathf.RoundToInt(size * board)), FontStyle.Normal);
             for (int size = 10; size <= 22; size++)
                 font.RequestCharactersInTexture(WarmDigits, Mathf.Max(1, Mathf.RoundToInt(size * scale)), FontStyle.Normal);
@@ -2838,7 +2838,8 @@ namespace Cheonmyeongrok
         // 2026-12-26 사용자 요청: 기둥 이름표를 지워 빈 위쪽으로 알약을 올리고(BoardPillTop), 칸은 알약 바로 밑부터
         // 등급 딱지·기둥 리롤 바로 위까지 위아래로 늘린다(가로 자리·폭은 시안 그대로, 천간:지지 높이 비율도 시안 178:188).
         // 공명 딱지는 두 칸 사이 가운데, 등급 딱지는 지지 칸 아래 끝에 TierOverlap만 걸치고, 기둥 리롤은 ButtonTop.
-        const float BoardPillTop = 92, PillToTile = 6, TileGap = 20, TierOverlap = 5, BadgeToButton = 4, ButtonTop = 668;
+        // 2026-12-26 사용자 요청: 위가 빡빡해 알약·칸을 조금 내리고, 지지 칸 ~ 기둥 리롤 사이를 줄임(등급 딱지를 칸 아래 끝에 더 걸침).
+        const float BoardPillTop = 104, PillToTile = 6, TileGap = 20, TierOverlap = 14, BadgeToButton = 2, ButtonTop = 670;
         static Rect BoardPillRect(BoardPillar p)
         {
             Rect r = BoardAspectRect(p.pill);
@@ -3446,16 +3447,16 @@ namespace Cheonmyeongrok
             var p = Layout.pillars[column];
             Rect original = BoardSlot(stemRow ? p.top : p.bottom);
             Color ink = ReferenceInk[element];
-            BoardLabel(TileSlot(r, original, stemRow ? p.elementTopText : p.elementBottomText), "木火土金水"[element].ToString(), 34, ink);
+            BoardLabel(TileSlot(r, original, stemRow ? p.elementTopText : p.elementBottomText), "木火土金水"[element].ToString(), 30, ink);
             if (stemRow)
             {
-                BoardLabel(TileSlot(r, original, p.stemText), Stems[index].ToString(), 112, ink);
-                BoardLabel(TileSlot(r, original, p.stemNameText), StemNames[index].ToString(), 44, ink);
+                BoardLabel(TileSlot(r, original, p.stemText), Stems[index].ToString(), 94, ink);
+                BoardLabel(TileSlot(r, original, p.stemNameText), StemNames[index].ToString(), 40, ink);
                 return;
             }
-            BoardLabel(TileSlot(r, original, p.branchText), Branches[index].ToString(), 112, ink);
-            BoardLabel(TileSlot(r, original, p.nameText), $"{BranchNames[index]} · {AnimalNames[index]}", 38, ink);
-            // 칸이 위아래로 커진 만큼 글자(112)와 동물 그림도 약 12% 키운다(2026-12-26).
+            BoardLabel(TileSlot(r, original, p.branchText), Branches[index].ToString(), 94, ink);
+            BoardLabel(TileSlot(r, original, p.nameText), $"{BranchNames[index]} · {AnimalNames[index]}", 34, ink);
+            // 칸 글자는 테두리에 닿지 않게 한자 94·이름 40/34·오행 30(2026-12-26 사용자 요청: 112는 답답함), 동물 그림은 약 12% 키운다.
             Rect animal = TileSlot(r, original, p.animal);
             BoardArt(new Rect(animal.center.x - animal.width * .56f, animal.y, animal.width * 1.12f, animal.height), "animal-" + BoardAnimals[index] + ".png", true);
         }
