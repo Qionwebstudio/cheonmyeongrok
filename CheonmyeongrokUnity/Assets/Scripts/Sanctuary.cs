@@ -223,7 +223,7 @@ namespace Cheonmyeongrok
             bool enabled = GUI.enabled;
             bool ended = run.phase == Phase.Won || run.phase == Phase.Lost;
             GUI.enabled = enabled && !codex && !sajuGuide && !confirmReset && !paused && !ended;
-            // 2026-12-26 좌우 분리: 왼쪽 동화책 한 권에 전장 삽화, 오른쪽 책상 위 가죽 판에 맨 위 명식판과 그 밑 버튼 줄(정수 뽑기·업그레이드·임무·부적·소환).
+            // 2026-12-26 좌우 분리: 왼쪽 동화책 한 권에 전장 삽화, 오른쪽 책상 위 가죽 판에 맨 위 명식판, 그 밑 명령 줄(리롤 비용·소환), 그 밑 장부(강화·임무·부적·뽑기).
             DrawBook();
             BeginField();
             DrawField(FieldArea);
@@ -237,8 +237,8 @@ namespace Cheonmyeongrok
             if (fight) GUI.enabled = false;
             DrawBoard(new Rect(BoardRect.x, BoardRect.y, BoardRect.width, 0));
             GUI.enabled = live;
-            if (!fight) { DrawDock(); DrawTickets(); }
             DrawBoardSide();
+            DrawLedger(live, fight);
             DrawAchievementToast();
             GUI.enabled = enabled && !paused && !ended;
             BeginField();
@@ -590,7 +590,7 @@ namespace Cheonmyeongrok
             DrawTray();
         }
 
-        // 오른쪽 가죽 판: 그림자 → 짙은 테 → 가죽 → 금실 바느질(점선) → 네 귀 놋쇠 장식. 아래 빈 곳에 옅은 십이지 원 무늬.
+        // 오른쪽 가죽 판: 그림자 → 짙은 테 → 가죽 → 금실 바느질(점선) → 네 귀 놋쇠 장식.
         void DrawTray()
         {
             var t = Tray;
@@ -618,22 +618,6 @@ namespace Cheonmyeongrok
                 Fill(new Rect(c.x - 10, c.y - 10, 20, 20), BookCoverEdge, 10);
                 Fill(new Rect(c.x - 8, c.y - 8, 16, 16), Brass, 8);
                 Fill(new Rect(c.x - 4, c.y - 5, 6, 5), new Color(1, .95f, .8f, .45f), 3);
-            }
-            // 열린 칸이 없을 때 보이는 아래쪽 빈 곳: 옅은 십이지 원 무늬
-            float top = PanelTop + 8, bottom = t.yMax - 22;
-            if (bottom - top > 120)
-            {
-                float d = Mathf.Min(t.width - 120, bottom - top), cxw = t.center.x, cyw = (top + bottom) / 2;
-                var ring = new Rect(cxw - d / 2, cyw - d / 2, d, d);
-                Color faint = new Color(Brass.r, Brass.g, Brass.b, .16f);
-                Outline(ring, faint, 2, d / 2);
-                Outline(Grow(ring, -d * .2f), faint, 1.5f, d * .3f);
-                for (int i = 0; i < 12; i++)
-                {
-                    float angle = i / 12f * Mathf.PI * 2;
-                    var p = new Vector2(cxw + Mathf.Sin(angle) * d * .4f, cyw - Mathf.Cos(angle) * d * .4f);
-                    Label(new Rect(p.x - 20, p.y - 20, 40, 40), Branches[i].ToString(), 24, faint, TextAnchor.MiddleCenter);
-                }
             }
         }
 
@@ -671,48 +655,122 @@ namespace Cheonmyeongrok
         const float BoardScreenWidth = 500,   // 2026-12-21 사용자 요청: 460은 너무 작아 조금 키움
             BoardScreenHeight = BoardScreenWidth * 508 / 1130;
         static Rect BoardRect => new Rect(Tray.center.x - BoardScreenWidth / 2, Tray.y + 18, BoardScreenWidth, BoardScreenHeight);
-        // 명식판 바로 밑 버튼 줄(정수 뽑기·업그레이드·임무·부적 · 소환)의 위 끝
-        const float ActionRowGap = 14;
-        static float ActionRowTop => BoardRect.yMax + ActionRowGap;
-        // 오른쪽 위: 새 원정(도감은 왼쪽 위 아이콘, 디자인 전환 버튼은 없앴다)
-        // 2026-12-17 사용자 요청: 가운데 정보줄(라이프·재화·총 라운드)과 겹치지 않게 작게 줄여, 정보줄 오른쪽 끝 ~ 일시정지 버튼 사이 가운데에 둔다.
-        //   [0] 새 원정(오른쪽) · [1] 연습(왼쪽)
-        // 2026-12-26 좌우 분리: 처치 칸(이번 라운드 적 수)을 지워 정보줄 폭 544 → 350(금전·정수·총 라운드).
-        const float HudGateWidth = 128, HudGateGap = 10, HudBarWidth = 350, TopButtonWidth = 84, TopButtonGap = 8;
-        // 맨 위 줄은 왼쪽부터 조합표·도감·사주 이야기(44씩) → 명성 → 라이프·정보줄, 오른쪽 끝부터 통계·시너지·업적·일시정지·연습.
-        const float HudLeft = 10 + 3 * 44 + 2 * 8 + 8 + 72 + 8;   // 라이프 칸 왼쪽 끝(72 = 명성 버튼 폭)
-        const float HudCenter = HudLeft + (HudGateWidth + HudGateGap + HudBarWidth) / 2;
-        // 2026-12-18 사용자 요청: "새 원정"은 일시정지 안 "새로 시작하기"로 옮겨 버튼은 "연습" 하나(일시정지 바로 왼쪽).
-        static Rect TopRect => new Rect(FieldW - 218 - TopButtonGap - TopButtonWidth, 11, TopButtonWidth, 34);
 
-        // 명식판 왼쪽 아이콘 버튼(좌우로 나란히, 아래쪽 맞춤): 정수 뽑기(보석 주사위), 업그레이드(굵은 위 화살표), 현상금 보스(해골과 엇갈린 뼈).
-        // 누르면 명식판 위로 칸이 열린다(한 번에 하나). 쓸 수 있는 것이 있으면 금색 점.
-        enum Dock { None, Upgrade, Bounty, Gamble }
-        Dock dock;
-        const float DockSize = 58, DockGap = 10;
-        // 칸 높이(2026-12-15 사용자 요청: 위아래로 길어 전장을 가리지 않게, 왼쪽 아래에 낮고 넓게)
-        //   임무(현상금): 제목 + 보스 카드 한 줄 + 아래 안내 / 업그레이드: 제목(오른쪽에 1회 효과) + [소울 아이콘·양 | 카드 5장] + [정수 아이콘·양 | 카드 5장]
-        const float DockHead = 28, BountyCard = 102, UpgradeSide = 46, UpgradeCard = 57;   // 2026-12-17 사용자 요청: 업그레이드 칸도 임무 칸과 같은 높이(158)
-        // 현상금 보스를 지금 도전할 수 없을 때 아이콘 바로 위에 잠깐(2초) 뜨는 안내
-        string dockToast = "";
-        float dockToastAt = -9;
-        const float ToastTime = 2f;
+        // ── 오른쪽 가죽 판(2026-12-26 사용자 요청: 예전 UI를 따르지 말고 아예 다르게) ──
+        //   명식판 밑 = 명령 줄: 왼쪽 리롤 비용 칸, 오른쪽 넓은 붉은 옻칠 '소환' 버튼(전투 중에는 배속 ×1~×5 다섯 칸).
+        //   그 밑 = 장부: 위에 책갈피 탭 넷(강화·임무·부적·뽑기), 탭을 누르면 그 쪽이 펼쳐진다. 늘 한 쪽이 펼쳐져 있어 여닫는 칸이 없다.
+        static Rect CommandRow => new Rect(BoardRect.x, BoardRect.yMax + 12, BoardRect.width, 64);
+        const float SummonWidth = 300;
+        static Rect SummonRect => new Rect(CommandRow.xMax - SummonWidth, CommandRow.y, SummonWidth, CommandRow.height);
+        static Rect RerollTagRect => new Rect(CommandRow.x, CommandRow.y + 6, CommandRow.width - SummonWidth - 12, CommandRow.height - 12);
+        enum Ledger { Upgrade, Bounty, Ticket, Gamble }
+        Ledger ledger = Ledger.Upgrade;
+        static readonly string[] LedgerNames = { "강화", "임무", "부적", "뽑기" };
+        const float LedgerTab = 44, LedgerTabGap = 6;
+        static Rect LedgerTabs => new Rect(BoardRect.x, CommandRow.yMax + 14, BoardRect.width, LedgerTab);
+        static Rect LedgerPage => new Rect(BoardRect.x, LedgerTabs.yMax - 2, BoardRect.width, Tray.yMax - 14 - (LedgerTabs.yMax - 2));
+        static readonly Color LedgerInk = new Color32(38, 24, 16, 250), Lacquer = new Color32(168, 44, 32, 255);
 
-        // 2026-12-26 좌우 분리: 명식판 바로 밑 줄 왼쪽부터 정수 뽑기 · 업그레이드 · 임무(그 오른쪽에 부적), 소환 버튼과 가운데 높이를 맞춘다.
-        static Rect DockButton(Dock d)
+        // 아이콘을 c 둘레로 s배 키워(줄여) 그린다.
+        static void ScaledIcon(Vector2 c, float s, System.Action draw)
         {
-            float x = BoardRect.x + 6;
-            if (d == Dock.Upgrade) x += DockSize + DockGap;
-            if (d == Dock.Bounty) x += 2 * (DockSize + DockGap);
-            return new Rect(x, SideCircle.center.y - DockSize / 2, DockSize, DockSize);
+            var keep = GUI.matrix;
+            GUIUtility.ScaleAroundPivot(new Vector2(s, s), c);
+            draw();
+            GUI.matrix = keep;
         }
 
-        // 열린 칸: 버튼 줄(과 소환 버튼 밑 리롤 비용표) 바로 밑부터 아래로, 명식판 폭 그대로.
-        static float PanelTop => SideCircle.yMax + 42;
-        Rect DockPanel(Dock d)
+        // 붉은 옻칠 버튼 바탕(소환·뽑기): 짙은 테 → 옻칠(위쪽 밝은 띠) → 금테. 쓸 수 없으면 바랜 갈색. pulse면 바깥 고리가 숨 쉰다.
+        void LacquerFace(Rect r, bool can, bool pulse)
         {
-            float h = d == Dock.Upgrade ? DockHead + 2 * UpgradeCard + 6 + 10 : DockHead + BountyCard + 28;
-            return new Rect(BoardRect.x, PanelTop, BoardRect.width, h);
+            bool over = can && Hover(r);
+            if (pulse)
+            {
+                float p = .5f + .5f * Mathf.Sin(Time.unscaledTime * 4);
+                Outline(Grow(r, 5), new Color(1, .85f, .5f, .25f + .45f * p), 2.5f, 18);
+            }
+            Fill(new Rect(r.x + 2, r.y + 4, r.width, r.height), new Color(0, 0, 0, .35f), 14);
+            Fill(r, BookCoverEdge, 14);
+            Color face = can ? (over ? Color.Lerp(Lacquer, Color.white, .12f) : Lacquer) : new Color32(92, 72, 58, 255);
+            Fill(Grow(r, -3), face, 12);
+            Fill(new Rect(r.x + 8, r.y + 6, r.width - 16, r.height * .32f), new Color(1, 1, 1, can ? .12f : .05f), 8);
+            Outline(Grow(r, -3), new Color(Gold.r, Gold.g, Gold.b, can ? (over ? 1 : .8f) : .25f), 1.5f, 12);
+        }
+
+        // 장부 쪽 안 작은 제목 + 옅은 금줄
+        void LedgerHeading(Rect r, string title)
+        {
+            Label(new Rect(r.x + 2, r.y, 60, r.height), title, 13, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Block(new Rect(r.x + 42, r.center.y, r.width - 42, 1), new Color(Gold.r, Gold.g, Gold.b, .25f));
+        }
+
+        // 장부: 펼친 쪽 아래에 깔고, 안 고른 탭은 쪽 뒤에(아래가 가려짐), 고른 탭은 쪽과 한 몸으로 이어 그린다.
+        // 탭은 전투 중에도 넘겨 볼 수 있고, 쪽 안 버튼은 정비 때만 눌린다.
+        void DrawLedger(bool live, bool fight)
+        {
+            var tabs = LedgerTabs;
+            var page = LedgerPage;
+            float w = (tabs.width - LedgerTabGap * 3) / 4;
+            bool editable = run.Editable && !run.FortunePending;
+            bool[] alert =
+            {
+                editable && (run.essence >= Enumerable.Range(0, 4).Min(i => run.UpgradeCost(i, false, data)) || run.essence >= Enumerable.Range(0, 5).Min(i => run.ElementUpgradeCost(i, data))),
+                editable && run.BountyAvailable(data),
+                editable && Enumerable.Range(0, 4).Any(t => run.TicketCount(t) > 0),
+                false,
+            };
+            GUI.enabled = live;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                if (pass == 1)
+                {
+                    Fill(new Rect(page.x + 3, page.y + 5, page.width, page.height), new Color(0, 0, 0, .3f), 12);
+                    Fill(page, BookCoverEdge, 12);
+                    Fill(Grow(page, -2), LedgerInk, 11);
+                    Outline(Grow(page, -7), new Color(Brass.r, Brass.g, Brass.b, .3f), 1, 8);
+                }
+                for (int i = 0; i < 4; i++)
+                {
+                    bool on = ledger == (Ledger)i;
+                    if (on != (pass == 1)) continue;
+                    var tab = new Rect(tabs.x + i * (w + LedgerTabGap), tabs.y, w, tabs.height);
+                    bool over = !on && Hover(tab);
+                    if (on)
+                    {
+                        Fill(new Rect(tab.x, tab.y, tab.width, tab.height + 10), BookCoverEdge, 10);
+                        Fill(new Rect(tab.x + 2, tab.y + 2, tab.width - 4, tab.height + 10), LedgerInk, 9);
+                        Block(new Rect(tab.x + 10, tab.y + 3, tab.width - 20, 2), new Color(Gold.r, Gold.g, Gold.b, .8f));
+                    }
+                    else
+                    {
+                        var back = new Rect(tab.x, tab.y + 5, tab.width, tab.height);
+                        Fill(back, BookCoverEdge, 10);
+                        Fill(Grow(back, -2), over ? Color.Lerp(TrayLeather, Color.white, .1f) : Color.Lerp(TrayLeather, Color.black, .25f), 9);
+                    }
+                    float cy = tab.y + (on ? 0 : 5) + tab.height / 2 - 1;
+                    var icon = new Vector2(tab.x + 26, cy);
+                    Color tone = on ? Gold : new Color(Cream.r, Cream.g, Cream.b, over ? .9f : .6f);
+                    if (i == 0) ScaledIcon(icon, .55f, () => UpArrow(icon, tone));
+                    else if (i == 1) ScaledIcon(icon, .55f, () => SkullAndBones(icon, tone));
+                    else if (i == 2) TalismanGlyph(new Rect(icon.x - 9, icon.y - 13, 18, 26), Gold, on ? 1 : .6f);
+                    else ScaledIcon(icon, .6f, () => DiceIcon(icon, tone));
+                    Label(new Rect(tab.x + 44, cy - 14, tab.width - 48, 28), LedgerNames[i], 17, tone, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    if (alert[i]) Fill(new Rect(tab.xMax - 14, tab.y + (on ? 6 : 11), 8, 8), Gold, 4);
+                    if (Hit(tab) && !on)
+                    {
+                        ledger = (Ledger)i;
+                        // 부적 쪽을 펼치면 가진 부적이 있는 가장 낮은 등급부터
+                        if (ledger == Ledger.Ticket) { ticketTier = 0; for (int t = 0; t < 4; t++) if (run.TicketCount(t) > 0) { ticketTier = t; break; } }
+                    }
+                }
+            }
+            GUI.enabled = live && !fight && editable;
+            var inner = Grow(page, -14);
+            if (ledger == Ledger.Upgrade) DrawUpgrades(inner);
+            else if (ledger == Ledger.Bounty) DrawBountyPage(inner);
+            else if (ledger == Ledger.Ticket) DrawTicketPage(inner);
+            else DrawGamblePage(inner);
+            GUI.enabled = live;
         }
 
         // 아이콘(0 금전·2 소울·3 정수) + 숫자를 칸 가운데에
@@ -729,47 +787,6 @@ namespace Cheonmyeongrok
             Label(new Rect(x0 + iw + gap, r.y, tw + 6, r.height), value, size, color, TextAnchor.MiddleLeft, FontStyle.Bold);
         }
 
-        void DrawDock()
-        {
-            bool upgradeReady = run.Editable && (run.essence >= Enumerable.Range(0, 4).Min(i => run.UpgradeCost(i, false, data)) || run.essence >= Enumerable.Range(0, 5).Min(i => run.ElementUpgradeCost(i, data)));
-            GambleButton();
-            var up = DockIcon(Dock.Upgrade, upgradeReady);
-            UpArrow(up.center, dock == Dock.Upgrade ? Gold : Cream);
-            bool canBounty = run.Editable && run.BountyAvailable(data);
-            var skull = DockIcon(Dock.Bounty, canBounty);
-            var chosenBosses = run.Challenges();
-            SkullAndBones(skull.center, chosenBosses.Count > 0 || dock == Dock.Bounty ? Gold : Cream);
-            // 고른 보스 번호들(중복 도전이면 여럿)
-            if (chosenBosses.Count > 0) Label(new Rect(skull.x, skull.yMax - 18, skull.width - 5, 16), string.Join("·", chosenBosses), 12, Gold, TextAnchor.MiddleRight, FontStyle.Bold);
-            // 정비 단계면 도전할 보스가 아직 없어도 칸을 연다(2026-12-21 사용자 요청: 카드마다 "4R부터"처럼 보임). 전투 중에만 이유를 1초 알림으로.
-            if (dock == Dock.Bounty && !run.Editable)
-            {
-                int next = int.MaxValue;
-                for (int boss = 1; boss <= run.bountyReady.Length; boss++) if (run.BountyUnlocked(boss, data)) next = Mathf.Min(next, run.BountyReady(boss, data));
-                dockToast = run.bounty == Bounty.Active ? "현상금 보스 처치 → 금전·정수"
-                    : run.bounty == Bounty.Waiting ? "라운드 적을 모두 잡으면 나옵니다"
-                    : !run.Editable ? "명식·정비 단계에서 도전할 수 있습니다"
-                    : next == int.MaxValue ? $"업적 {run.BountyUnlockNeed(1, data)}개 달성 → 현상금 보스 1"
-                    : $"{next}라운드부터 도전할 수 있습니다";
-                dockToastAt = Time.unscaledTime;
-                dock = Dock.None;
-            }
-            float shown = Time.unscaledTime - dockToastAt;
-            if (shown < ToastTime)
-            {
-                float alpha = Mathf.Clamp01((ToastTime - shown) / .2f);
-                var bar = new Rect(skull.center.x - 130, skull.yMax + 8, 260, 28);
-                Fill(bar, new Color(.04f, .06f, .09f, .92f * alpha), 14);
-                Outline(bar, new Color(.92f, .79f, .51f, .5f * alpha), 1.5f, 14);
-                Label(bar, dockToast, 13, new Color(Gold.r, Gold.g, Gold.b, alpha), TextAnchor.MiddleCenter, FontStyle.Bold);
-            }
-
-            if (dock == Dock.None) return;
-            var panel = DockPanel(dock);
-            if (dock == Dock.Upgrade) DrawUpgrades(panel);
-            else DrawBountyPanel(panel);
-        }
-
         // 주사위(정수 뽑기): 진한 테두리의 둥근 네모, 네 귀퉁이 눈, 가운데 눈은 보라 보석
         static void DiceIcon(Vector2 c, Color face)
         {
@@ -781,69 +798,96 @@ namespace Cheonmyeongrok
             EssenceIcon(c, 6.5f);
         }
 
-        // ── 정수 뽑기(2026-12-23 사용자 요청): 주사위 버튼을 처음 누르면 위에 설명 말풍선이 뜨고, 그때 한 번 더 누르면 금전 100을 내고
-        //   정수 1~5개(같은 확률)를 뽑는다. 말풍선이 떠 있는 동안은 누를 때마다 뽑고, 4초 동안 안 누르거나 다른 곳을 누르면 닫힌다.
-        //   버튼 아래에 값(엽전 100), 뽑으면 버튼 위로 +n이 떠오르고 맨 위 정수 칸이 반짝인다.
-        float gambleAt = -9, gambleArmAt = -9;
+        // ── 정수 뽑기 쪽(2026-12-23 사용자 요청, 2026-12-26 장부 쪽으로): 금전 100을 내고 정수 1~5개(같은 확률)를 뽑는다.
+        //   쪽에 설명(엽전 → 보석, 다섯 칸과 확률)이 늘 보이므로 '뽑기' 버튼은 한 번 누르면 바로 뽑는다(예전 두 번 누르기 대신).
+        //   뽑으면 버튼 위로 +n이 떠오르고 맨 위 정수 칸이 반짝인다. ──
+        float gambleAt = -9;
         int gambleWon;
-        const float GambleArmTime = 4f;
 
-        void GambleButton()
+        void DrawGamblePage(Rect r)
         {
-            var r = DockButton(Dock.Gamble);
-            bool can = run.CanGamble(data);
-            Fill(r, can && Hover(r) ? new Color(.12f, .17f, .24f, .96f) : new Color(.05f, .07f, .11f, .92f), 12);
-            Outline(r, new Color(.92f, .79f, .51f, can ? .45f : .2f), 1.5f, 12);
-            DiceIcon(r.center + new Vector2(0, -8), can ? Cream : new Color(Cream.r, Cream.g, Cream.b, .4f));
-            IconAmount(new Rect(r.x, r.yMax - 15, r.width, 13), 0, data.gamble != null ? data.gamble.cost.ToString() : "", 12, can ? Gold : Warn);
-            bool armed = Time.unscaledTime - gambleArmAt < GambleArmTime;
-            // 다른 곳을 누르면 말풍선을 닫는다
-            if (armed && Event.current.type == EventType.MouseDown && !r.Contains(Event.current.mousePosition)) { gambleArmAt = -9; armed = false; }
-            if (armed) GambleTip(r, can);
-            bool clicked = Hit(r);   // Hit은 한 번만 부른다(두 번째 부름은 이미 쓴 클릭이라 false)
-            if (clicked && !armed) gambleArmAt = Time.unscaledTime;
-            else if (clicked && can)
+            var g = data.gamble;
+            if (g == null || g.prizes == null || g.prizes.Length == 0) return;
+            bool can = run.CanGamble(data) && GUI.enabled;
+            // 큰 주사위 메달
+            var c = new Vector2(r.center.x, r.y + 62);
+            Fill(new Rect(c.x - 54, c.y - 54, 108, 108), BookCoverEdge, 54);
+            Fill(new Rect(c.x - 50, c.y - 50, 100, 100), new Color32(66, 40, 27, 255), 50);
+            Outline(new Rect(c.x - 50, c.y - 50, 100, 100), new Color(Brass.r, Brass.g, Brass.b, .7f), 2, 50);
+            ScaledIcon(c, 1.6f, () => DiceIcon(c, Cream));
+            // 엽전 100 → 보석 1~5
+            float ly = r.y + 136;
+            text.fontSize = 18; text.fontStyle = FontStyle.Bold;
+            string cost = g.cost.ToString(), range = $"{g.prizes[0]}~{g.prizes[g.prizes.Length - 1]}";
+            float cw = text.CalcSize(new GUIContent(cost)).x, rw = text.CalcSize(new GUIContent(range)).x;
+            float total = 22 + cw + 36 + 22 + rw, x = r.center.x - total / 2;
+            GoldIcon(new Vector2(x + 9, ly + 13), 9);
+            Label(new Rect(x + 22, ly, cw + 6, 26), cost, 18, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(x + 22 + cw, ly, 36, 26), "→", 18, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+            EssenceIcon(new Vector2(x + 22 + cw + 36 + 9, ly + 13), 8);
+            Label(new Rect(x + 22 + cw + 36 + 22, ly, rw + 6, 26), range, 18, new Color32(196, 150, 255, 255), TextAnchor.MiddleLeft, FontStyle.Bold);
+            // 다섯 칸: 정수 n · 확률
+            int n = g.prizes.Length, sum = 0;
+            for (int i = 0; i < n; i++) sum += g.weights != null && i < g.weights.Length ? g.weights[i] : 1;
+            const float gap = 8;
+            float bw = (r.width - gap * (n - 1)) / n, by = r.y + 174;
+            for (int i = 0; i < n; i++)
             {
-                gambleArmAt = Time.unscaledTime;
+                var box = new Rect(r.x + i * (bw + gap), by, bw, 58);
+                bool last = Time.unscaledTime - gambleAt < 1.2f && g.prizes[i] == gambleWon;
+                Fill(box, last ? new Color(.45f, .3f, .62f, .55f) : new Color(1, 1, 1, .05f), 8);
+                Outline(box, last ? new Color32(196, 150, 255, 255) : new Color(1, 1, 1, .12f), last ? 2 : 1, 8);
+                IconAmount(new Rect(box.x, box.y + 4, box.width, 28), 3, g.prizes[i].ToString(), 20, Paper);
+                int weight = g.weights != null && i < g.weights.Length ? g.weights[i] : 1;
+                Label(new Rect(box.x, box.y + 33, box.width, 20), $"{Mathf.FloorToInt(weight * 100f / sum + .5f)}%", 13, Muted, TextAnchor.MiddleCenter);
+            }
+            // 뽑기 버튼
+            var button = new Rect(r.center.x - 130, r.y + 256, 260, 60);
+            LacquerFace(button, can, false);
+            text.fontSize = 22; text.fontStyle = FontStyle.Bold;
+            float tw = text.CalcSize(new GUIContent("뽑기")).x, pw = text.CalcSize(new GUIContent(cost)).x;
+            float bx = button.center.x - (tw + 18 + 20 + pw) / 2;
+            Label(new Rect(bx, button.y, tw + 6, button.height), "뽑기", 22, can ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+            GoldIcon(new Vector2(bx + tw + 18 + 8, button.center.y), 8);
+            Label(new Rect(bx + tw + 18 + 20, button.y, pw + 6, button.height), cost, 20, can ? Gold : Warn, TextAnchor.MiddleLeft, FontStyle.Bold);
+            bool on = GUI.enabled;
+            GUI.enabled = on && can;
+            if (Hit(button))
+            {
                 int pick = run.Gamble(data, Draw);
                 if (pick >= 0)
                 {
-                    gambleWon = data.gamble.prizes[pick];
+                    gambleWon = g.prizes[pick];
                     gambleAt = rewardFxAt = Time.unscaledTime;
                     rewardFxGold = 0; rewardFxEssence = gambleWon;
                     Save();
                 }
             }
+            GUI.enabled = on;
+            Label(new Rect(r.x, r.yMax - 22, r.width, 20), $"뽑은 횟수 {run.gambles}", 12, Muted, TextAnchor.MiddleCenter);
             float t = Time.unscaledTime - gambleAt;
             if (t < 1f)
             {
                 var keep = GUI.color;
                 GUI.color = new Color(1, 1, 1, Mathf.Clamp01((1 - t) * 2));
                 float rise = 1 - (1 - t) * (1 - t);
-                var label = new Rect(r.x - 10, r.center.y - 13 - rise * 30, r.width + 20, 26);
-                EssenceIcon(new Vector2(label.center.x - 14, label.center.y), 8);
-                Label(new Rect(label.center.x - 4, label.y, 40, label.height), $"+{gambleWon}", 20, new Color32(196, 150, 255, 255), TextAnchor.MiddleLeft, FontStyle.Bold);
+                var label = new Rect(button.center.x - 40, button.y - 30 - rise * 36, 80, 30);
+                EssenceIcon(new Vector2(label.center.x - 16, label.center.y), 10);
+                Label(new Rect(label.center.x - 4, label.y, 60, label.height), $"+{gambleWon}", 24, new Color32(196, 150, 255, 255), TextAnchor.MiddleLeft, FontStyle.Bold);
                 GUI.color = keep;
             }
         }
 
-        // 정수 뽑기 설명 말풍선: 버튼 바로 밑(2026-12-26 명식판이 위로 가서). 제목 / 엽전 100 → 보석 1~5 / 한 번 더 누르면 뽑기(금전이 모자라면 빨간 안내)
-        void GambleTip(Rect button, bool can)
-        {
-            var g = data.gamble;
-            if (g == null || g.prizes == null || g.prizes.Length == 0) return;
-            var tip = new Rect(Mathf.Max(button.x - 20, RightPage.x + 4), button.yMax + 8, 196, 86);
-            Fill(tip, new Color(.04f, .06f, .09f, .96f), 10);
-            Outline(tip, Gold, 1.5f, 10);
-            Label(new Rect(tip.x + 12, tip.y + 6, tip.width - 24, 22), "정수 뽑기", 15, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-            float cy = tip.y + 42;
-            GoldIcon(new Vector2(tip.x + 22, cy), 8);
-            Label(new Rect(tip.x + 34, cy - 11, 50, 22), g.cost.ToString(), 15, Cream, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(tip.x + 72, cy - 11, 24, 22), "→", 15, Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-            EssenceIcon(new Vector2(tip.x + 108, cy), 7);
-            Label(new Rect(tip.x + 120, cy - 11, 70, 22), $"{g.prizes[0]}~{g.prizes[g.prizes.Length - 1]}", 15, new Color32(196, 150, 255, 255), TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(tip.x + 12, tip.yMax - 26, tip.width - 24, 20), can ? "한 번 더 누르면 뽑기" : "금전 부족", 13, can ? Cream : Warn, TextAnchor.MiddleLeft);
-        }
+        // 오른쪽 위: 새 원정(도감은 왼쪽 위 아이콘, 디자인 전환 버튼은 없앴다)
+        // 2026-12-17 사용자 요청: 가운데 정보줄(라이프·재화·총 라운드)과 겹치지 않게 작게 줄여, 정보줄 오른쪽 끝 ~ 일시정지 버튼 사이 가운데에 둔다.
+        //   [0] 새 원정(오른쪽) · [1] 연습(왼쪽)
+        // 2026-12-26 좌우 분리: 처치 칸(이번 라운드 적 수)을 지워 정보줄 폭 544 → 350(금전·정수·총 라운드).
+        const float HudGateWidth = 128, HudGateGap = 10, HudBarWidth = 350, TopButtonWidth = 84, TopButtonGap = 8;
+        // 맨 위 줄은 왼쪽부터 조합표·도감·사주 이야기(44씩) → 명성 → 라이프·정보줄, 오른쪽 끝부터 통계·시너지·업적·일시정지·연습.
+        const float HudLeft = 10 + 3 * 44 + 2 * 8 + 8 + 72 + 8;   // 라이프 칸 왼쪽 끝(72 = 명성 버튼 폭)
+        const float HudCenter = HudLeft + (HudGateWidth + HudGateGap + HudBarWidth) / 2;
+        // 2026-12-18 사용자 요청: "새 원정"은 일시정지 안 "새로 시작하기"로 옮겨 버튼은 "연습" 하나(일시정지 바로 왼쪽).
+        static Rect TopRect => new Rect(FieldW - 218 - TopButtonGap - TopButtonWidth, 11, TopButtonWidth, 34);
 
         // 굵은 위 화살표: 진한 외곽선 위에 밝은 선을 겹쳐 선명하게
         static void UpArrow(Vector2 c, Color color)
@@ -895,18 +939,6 @@ namespace Cheonmyeongrok
             Block(new Rect(c.x + 1.5f, c.y + 3, 1.5f, 5), ink);
         }
 
-        // 아이콘 버튼 바탕. 열려 있으면 금색 테두리.
-        Rect DockIcon(Dock d, bool alert)
-        {
-            var r = DockButton(d);
-            bool open = dock == d;
-            Fill(r, open || Hover(r) ? new Color(.12f, .17f, .24f, .96f) : new Color(.05f, .07f, .11f, .92f), 12);
-            Outline(r, open ? Gold : new Color(.92f, .79f, .51f, .45f), open ? 2 : 1.5f, 12);
-            if (alert) Fill(new Rect(r.xMax - 13, r.y + 5, 8, 8), Gold, 4);
-            if (Hit(r)) dock = open ? Dock.None : d;
-            return r;
-        }
-
         // 명식판·버튼·열린 칸·위쪽 버튼 위에서는 전장의 동물을 집지 않는다.
         // 2026-12-26 좌우 분리: 좌표는 전장 좌표. 명식판·버튼·열린 칸은 모두 오른쪽 쪽(전장 밖)이라 전장 밖이면 위로 친다.
         bool OverInterface(Vector2 screen)
@@ -955,79 +987,70 @@ namespace Cheonmyeongrok
         string noticeShown = "";
         float noticeAt;
 
-        void DockFrame(Rect r, string title)
+        // ── 임무 쪽(현상금 보스 1–6, 2026-12-26 장부 쪽으로 다시 짬): 3×2 카드. 카드 = 보스 번호 · 상태 / 가운데 해골(높은 보스일수록 크게)
+        //    / 보상: 금전(엽전) 또는 부적 · 정수(보라 보석) / 놓치면 잃는 라이프. 준비된 보스는 눌러서 도전(다시 누르면 취소).
+        //    아래 한 줄: 고른 보스들의 보상 합·잃는 라이프 합(없으면 안내). 경험치는 주지 않는다. ──
+        void DrawBountyPage(Rect r)
         {
-            Fill(r, new Color(.05f, .07f, .10f, .95f), 10);
-            Outline(r, new Color(.92f, .79f, .51f, .45f), 1.5f, 10);
-            Label(new Rect(r.x + 14, r.y + 4, r.width - 28, 24), title, 14, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
-        }
-
-        void DrawBountyPanel(Rect r)
-        {
-            // 보스 1–6을 카드 한 줄로(2026-12-15 사용자 요청: 왼쪽 아래에 낮고 넓게). 준비된 보스는 눌러서 도전(다시 누르면 취소), 쿨타임 중이면 다시 도전할 수 있는 라운드.
-            // 카드 = 보스 번호 · 상태 / 보상: 금전(엽전, 모든 보스) · 정수(보라 보석, 보스 4–6) · 선택 소환권(보스 4–6, 아래 안내 줄) / 놓치면 잃는 라이프. 경험치는 주지 않는다.
-            DockFrame(r, "임무");   // 2026-12-17 사용자 요청: 현상금 보스 처치 = 명성의 '임무'임을 알게
             int count = run.bountyReady.Length;
-            const float gap = 5;
-            float x = r.x + 10, w = (r.width - 20 - gap * (count - 1)) / count, y = r.y + DockHead;
+            const float gap = 8, infoH = 24;
+            int cols = 3, rows = (count + cols - 1) / cols;
+            float w = (r.width - gap * (cols - 1)) / cols, h = (r.height - infoH - 6 - gap * (rows - 1)) / rows;
             bool on = GUI.enabled;
             for (int boss = 1; boss <= count; boss++)
             {
-                var cell = new Rect(x + (boss - 1) * (w + gap), y, w, BountyCard);
+                var cell = new Rect(r.x + (boss - 1) % cols * (w + gap), r.y + (boss - 1) / cols * (h + gap), w, h);
                 bool ready = run.Editable && run.BountyAvailable(boss, data);
                 bool chosen = run.Challenged(boss);
                 bool locked = !run.BountyUnlocked(boss, data);
                 bool lit = ready || chosen;
-                GUI.enabled = on && run.Editable && lit;
-                Fill(cell, chosen ? new Color(.35f, .26f, .10f, .96f) : CellFill(Hover(cell)), 7);
-                Outline(cell, chosen ? Gold : ready ? new Color(.92f, .79f, .51f, .6f) : new Color(1, 1, 1, .12f), chosen ? 2 : 1, 7);
-                // 상태: 아직 열리지 않은 보스 = "n라운드부터 가능", 잡았거나 도전한 뒤 쿨타임 = "n라운드 남음"(2026-12-21 사용자 요청).
-                //   업적이 모자라 잠긴 보스(지금은 쓰지 않음): "업적 달성 수/필요 수"
+                GUI.enabled = on && lit;
+                Fill(cell, chosen ? new Color(.35f, .26f, .10f, .96f) : CellFill(Hover(cell)), 9);
+                Outline(cell, chosen ? Gold : ready ? new Color(.92f, .79f, .51f, .6f) : new Color(1, 1, 1, .12f), chosen ? 2 : 1, 9);
+                // 상태: 아직 열리지 않은 보스 = "n라운드부터 가능", 잡았거나 도전한 뒤 쿨타임 = "n라운드 남음"(빨강, 2026-12-21 사용자 요청).
                 int opens = BountyOpen(boss, data), readyAt = run.BountyReady(boss, data);
                 bool unopened = !lit && !locked && run.wave < opens && readyAt <= opens;
                 bool cooling = !lit && !locked && !unopened && readyAt > run.wave;
                 string state = chosen ? "도전" : ready ? "가능"
                     : locked ? $"업적 {run.AchievedCount(data)}/{run.BountyUnlockNeed(boss, data)}"
-                    : unopened ? $"{opens}라운드부터 가능"
+                    : unopened ? $"{opens}라운드부터"
                     : cooling ? $"{readyAt - run.wave}라운드 남음"
                     : "정비 때 도전";
-                Label(new Rect(cell.x, cell.y + 3, cell.width, 18), $"보스 {boss}", 12, lit ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-                // 쿨타임 글자("n라운드 남음")는 칸이 꺼져 있어도 잘 보이게 빨간색으로 켠다(2026-12-21 사용자 요청).
                 GUI.enabled = on;
-                Label(new Rect(cell.x, cell.y + 20, cell.width, 15), state, FitSize(state, 11, cell.width - 4, FontStyle.Bold),
+                Label(new Rect(cell.x, cell.y + 6, cell.width, 20), $"보스 {boss}", 15, lit ? Cream : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                Label(new Rect(cell.x, cell.y + 26, cell.width, 16), state, FitSize(state, 12, cell.width - 6, FontStyle.Bold),
                     chosen ? Gold : ready ? new Color32(142, 224, 122, 255) : cooling ? new Color32(240, 92, 84, 255) : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
-                GUI.enabled = on && run.Editable && lit;
-                Block(new Rect(cell.x + 6, cell.y + 38, cell.width - 12, 1), new Color(1, 1, 1, .12f));
-                // 보상: 금전 · 정수(없으면 –)
+                GUI.enabled = on && lit;
+                // 가운데 해골: 보스 번호가 클수록 크게
+                float skullY = cell.y + 44 + (cell.height - 44 - 56) / 2;
+                MiniSkull(new Vector2(cell.center.x, skullY), 18 + boss * 3, lit ? new Color(.95f, .9f, .82f, .9f) : new Color(.8f, .76f, .7f, .3f));
+                Block(new Rect(cell.x + 8, cell.yMax - 56, cell.width - 16, 1), new Color(1, 1, 1, .12f));
+                // 보상: 왼쪽 금전(없으면 부적 등급×장 수) · 오른쪽 정수
                 Color amount = chosen ? Gold : lit ? Paper : Muted;
-                // 금전이 없는 보스(4–6, 2026-12-21)는 그 자리에 부적(등급 이름 × 장 수)
-                int coins = BountyGold(boss, data);
-                if (coins > 0) IconAmount(new Rect(cell.x, cell.y + 41, cell.width, 18), 0, coins.ToString(), 12, amount);
+                var left = new Rect(cell.x, cell.yMax - 52, cell.width / 2, 22);
+                var right = new Rect(cell.center.x, cell.yMax - 52, cell.width / 2, 22);
+                int coins = BountyGold(boss, data), gems = BountyEssence(boss, data);
+                if (coins > 0) IconAmount(left, 0, coins.ToString(), 14, amount);
                 else if (BountyTicketCount(boss, data) > 0)
-                    Label(new Rect(cell.x, cell.y + 41, cell.width, 18), $"{TierNames[BountyTicket(boss, data) - 1]}×{BountyTicketCount(boss, data)}", 12, amount, TextAnchor.MiddleCenter, FontStyle.Bold);
-                else Label(new Rect(cell.x, cell.y + 41, cell.width, 18), "–", 12, new Color(1, 1, 1, .25f), TextAnchor.MiddleCenter);
-                int gems = BountyEssence(boss, data);
-                if (gems > 0) IconAmount(new Rect(cell.x, cell.y + 61, cell.width, 18), 3, gems.ToString(), 12, amount);
-                else Label(new Rect(cell.x, cell.y + 61, cell.width, 18), "–", 12, new Color(1, 1, 1, .25f), TextAnchor.MiddleCenter);
-                // 놓치면 잃는 라이프(2026-12-21부터 마지막 보스도 바로 실패가 아니라 penalty만큼)
-                Label(new Rect(cell.x, cell.y + 82, cell.width, 16), $"♥−{data.bounty.penalty[boss - 1]}", 11, lit ? Warn : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    Label(left, $"{TierNames[BountyTicket(boss, data) - 1]}×{BountyTicketCount(boss, data)}", 13, amount, TextAnchor.MiddleCenter, FontStyle.Bold);
+                else Label(left, "–", 13, new Color(1, 1, 1, .25f), TextAnchor.MiddleCenter);
+                if (gems > 0) IconAmount(right, 3, gems.ToString(), 14, amount);
+                else Label(right, "–", 13, new Color(1, 1, 1, .25f), TextAnchor.MiddleCenter);
+                Label(new Rect(cell.x, cell.yMax - 28, cell.width, 22), $"놓치면 ♥−{data.bounty.penalty[boss - 1]}", 12, lit ? Warn : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 if (unopened)
                 {
-                    // 아직 열리지 않은 보스(2026-12-21 사용자 요청): 보상은 그대로 보이고, 그 위에 옅게 칸 전체 X와 가운데 해골을 얹는다(너무 노골적이지 않게).
-                    Fill(cell, new Color(0, 0, 0, .22f), 7);
+                    // 아직 열리지 않은 보스: 보상은 그대로 보이고 그 위에 옅은 덮개와 칸 전체 X(2026-12-21 사용자 요청)
+                    Fill(cell, new Color(0, 0, 0, .22f), 9);
                     Color red = new Color(.85f, .30f, .27f, .32f);
-                    Segment(new Vector2(cell.x + 8, cell.y + 8), new Vector2(cell.xMax - 8, cell.yMax - 8), 2, red);
-                    Segment(new Vector2(cell.x + 8, cell.yMax - 8), new Vector2(cell.xMax - 8, cell.y + 8), 2, red);
-                    MiniSkull(new Vector2(cell.center.x, cell.center.y + 6), 22, new Color(.80f, .76f, .70f, .45f));
-                    // 열리는 라운드 글자는 덮개 위에 다시 써서 잘 보이게
+                    Segment(new Vector2(cell.x + 10, cell.y + 10), new Vector2(cell.xMax - 10, cell.yMax - 10), 2, red);
+                    Segment(new Vector2(cell.x + 10, cell.yMax - 10), new Vector2(cell.xMax - 10, cell.y + 10), 2, red);
                     GUI.enabled = on;
-                    Label(new Rect(cell.x, cell.y + 20, cell.width, 15), state, FitSize(state, 11, cell.width - 4, FontStyle.Bold), Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
-                    GUI.enabled = on && run.Editable && lit;
+                    Label(new Rect(cell.x, cell.y + 26, cell.width, 16), state, FitSize(state, 12, cell.width - 6, FontStyle.Bold), Cream, TextAnchor.MiddleCenter, FontStyle.Bold);
+                    GUI.enabled = on && lit;
                 }
                 if (Hit(cell)) { run.SetChallenge(!chosen, boss, data); Save(); }
             }
             GUI.enabled = on;
-            // 고른 보스들(없으면 안내): 보상 합과 놓쳤을 때 성문 피해 합. 여럿 고르면 라운드 적을 다 잡은 뒤 한꺼번에 나온다.
             var picks = run.Challenges();
             string info = picks.Count > 0
                 ? $"보스 {string.Join("·", picks)}" + (picks.Sum(p => BountyGold(p, data)) > 0 ? $" · 금전 +{picks.Sum(p => BountyGold(p, data))}" : "") + (picks.Sum(p => BountyEssence(p, data)) > 0 ? $" · 정수 +{picks.Sum(p => BountyEssence(p, data))}" : "") + (picks.Any(p => BountyTicketCount(p, data) > 0) ? " · " + string.Join("·", picks.Where(p => BountyTicketCount(p, data) > 0).Select(p => $"{TierNames[BountyTicket(p, data) - 1]} 부적 {BountyTicketCount(p, data)}")) : "") + $" · 놓치면 ♥−{picks.Sum(p => data.bounty.penalty[p - 1])}" + (picks.Count > 1 ? " · 동시 출현" : "")
@@ -1035,7 +1058,7 @@ namespace Cheonmyeongrok
                 : run.bounty == Bounty.Waiting ? "라운드 적 정리 뒤 출현"
                 : !run.Editable ? "명식·정비 때 도전"
                 : "도전할 보스 선택 · 놓치면 ♥ 감소";
-            Label(new Rect(x + 2, y + BountyCard + 3, r.width - 24, 20), info, 12, picks.Count > 0 ? Gold : Muted, TextAnchor.MiddleLeft);
+            Label(new Rect(r.x, r.yMax - infoH, r.width, infoH), info, FitSize(info, 12, r.width, FontStyle.Normal), picks.Count > 0 ? Gold : Muted, TextAnchor.MiddleCenter);
         }
 
         // ── 조합 시너지(2026-12-15 사용자 결정): 전투 통계 버튼 바로 왼쪽 아이콘(오행 다섯 점)으로 여닫는다. 전투 통계 창과는 한 번에 하나만 열린다.
@@ -1886,8 +1909,7 @@ namespace Cheonmyeongrok
 
         void CloseAllPanels()
         {
-            showCombos = showAchievements = showFame = showStats = showSynergy = ticketOpen = false;
-            dock = Dock.None;
+            showCombos = showAchievements = showFame = showStats = showSynergy = false;
         }
 
         // 명식·정비 단계: 동물을 끌어 진영 안 빈 곳에 놓으면 옮기고, 합칠 수 있는 동물 위에 놓으면 끈 쪽이 제물이 된다.
@@ -3195,66 +3217,47 @@ namespace Cheonmyeongrok
             Label(seal, "✓ 소환 완료", 40, new Color(Gold.r, Gold.g, Gold.b, k), TextAnchor.MiddleCenter, FontStyle.Bold);
         }
 
-        // ── 명식판 오른쪽 동그란 버튼: 명식 단계에는 '소환', 전투 중에는 배속(일시정지는 오른쪽 위 ㅣㅣ 버튼) ──
-        // 2026-12-26 좌우 분리: 소환 버튼은 명식판 바로 밑 줄 오른쪽 끝, 리롤 비용표는 그 바로 밑. 전투 중 배속 버튼도 같은 자리.
-        const float SummonSize = 88;
-        static Rect SideCircle => new Rect(BoardRect.xMax - 8 - SummonSize, ActionRowTop, SummonSize, SummonSize);
-        static Rect SpeedCircle => new Rect(SideCircle.center.x - 34, SideCircle.center.y - 34, 68, 68);
-
+        // ── 명령 줄(명식판 바로 밑, 2026-12-26 다시 짬): 정비 때 = 왼쪽 리롤 비용 칸 + 오른쪽 넓은 옻칠 버튼(처음 '돌리기 ◎n' → 누르면 '소환'),
+        //    전투 중 = '배속' + ×1~×5 다섯 칸(누른 배속으로 바로). 일시정지는 전장 오른쪽 위 ㅣㅣ 버튼. ──
         void DrawBoardSide()
         {
+            var row = CommandRow;
             if (run.Editable)
             {
-                var r = SideCircle;
-                // 빈손 소환 폭발 직후에는 버튼이 잠깐 덜덜 떨린다.
-                r.position += BombJitter();
-                // 리롤 비용 표: 버튼 바로 위, 돌리기 뒤에만(그때부터 무료 리롤이 주어진다). 무료가 남으면 "무료 n회", 다 쓰면 다음 리롤 정수(모자라면 빨강).
-                int freeLeft = run.FreeRollsLeft(data), cost = run.RollCost(data);
-                // 비용표는 소환 버튼 바로 밑(2026-12-26 명식판이 위로 가서).
-                var tag = new Rect(SideCircle.center.x - 46, SideCircle.yMax + 6, 92, 28);
+                // 리롤 비용 칸: 돌리기 뒤에만 값(그때부터 무료 리롤이 주어진다). 무료가 남으면 "무료 n", 다 쓰면 다음 리롤 정수(모자라면 빨강).
+                var tag = RerollTagRect;
+                Fill(tag, new Color(0, 0, 0, .28f), 12);
+                Outline(tag, new Color(Brass.r, Brass.g, Brass.b, .35f), 1, 12);
+                Label(new Rect(tag.x, tag.y + 5, tag.width, 16), "리롤 비용", 12, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                var value = new Rect(tag.x, tag.y + 21, tag.width, tag.height - 24);
                 if (run.spun)
                 {
+                    int freeLeft = run.FreeRollsLeft(data), cost = run.RollCost(data);
                     bool paid = freeLeft == 0, poor = paid && run.essence < cost;
-                    // 2026-12-24 사용자 요청: 소환 버튼에서 살짝 위로 띄우고, 앞에 "리롤 비용"을 붙이고 값(무료 n · 보석 n)은 색을 달리한다.
-                    const int Size = 13;
-                    string head = "리롤 비용", value = paid ? cost.ToString() : $"무료 {freeLeft}";
-                    text.fontSize = Size; text.fontStyle = FontStyle.Bold;
-                    float hw = text.CalcSize(new GUIContent(head)).x, vw = text.CalcSize(new GUIContent(value)).x, gem = paid ? 16 : 0;
-                    float need = hw + 6 + gem + vw + 20;
-                    tag = new Rect(Mathf.Min(tag.center.x - Mathf.Max(tag.width, need) / 2, RightPage.xMax - 6 - Mathf.Max(tag.width, need)), tag.y, Mathf.Max(tag.width, need), tag.height);
-                    BoardArt(tag, Layout.files.free);
-                    float left = tag.center.x - (hw + 6 + gem + vw) / 2;
-                    Label(new Rect(left, tag.y, hw + 4, tag.height), head, Size, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
-                    left += hw + 6;
-                    if (paid) { EssenceIcon(new Vector2(left + 6, tag.center.y), 6); left += gem; }
                     Color tone = !paid ? new Color32(142, 224, 122, 255) : poor ? Warn : new Color32(206, 160, 255, 255);
-                    Label(new Rect(left, tag.y, vw + 6, tag.height), value, Size, tone, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    if (paid) IconAmount(value, 3, cost.ToString(), 20, tone);
+                    else Label(value, $"무료 {freeLeft}", 20, tone, TextAnchor.MiddleCenter, FontStyle.Bold);
                 }
-                // 버튼(2026-12-18 사용자 결정): 처음에는 '돌리기' + 금전 비용 → 누르면 명식판 전체가 새로 나오고 '소환'(금전 표시 없음)으로 바뀐다.
-                // 소환하면 명식은 그대로 두고 다시 '돌리기'(오른 비용)로 돌아간다. 금전이 모자라면 어둡게, 비용은 빨강.
+                else Label(value, "–", 20, new Color(1, 1, 1, .3f), TextAnchor.MiddleCenter, FontStyle.Bold);
+
+                // 옻칠 버튼(2026-12-18 사용자 결정): 처음에는 '돌리기' + 금전 비용 → 누르면 명식판 전체가 새로 나오고 '소환'으로 바뀐다.
+                // 소환하면 명식은 그대로 두고 다시 '돌리기'(오른 비용)로 돌아간다. 금전이 모자라면 바랜 색, 비용은 빨강. 빈손 소환 직후에는 덜덜 떨린다.
+                var r = SummonRect;
+                r.position += BombJitter();
                 bool spin = !run.spun;
                 bool can = spin ? run.CanSpin(data) : run.CanSummon(data), on = GUI.enabled;
                 int price = run.SummonCost(data);
-                bool over = Hover(r) && can;
-                Fill(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), new Color(.92f, .79f, .51f, !can ? .06f : over ? .35f : .18f), r.width / 2 + 4);
-                if (!spin && can)
-                {
-                    // 소환 차례: 바깥 고리가 천천히 숨 쉬어 누를 차례임을 알린다.
-                    float pulse = .5f + .5f * Mathf.Sin(Time.unscaledTime * 4);
-                    Outline(new Rect(r.x - 7, r.y - 7, r.width + 14, r.height + 14), new Color(1, .85f, .5f, .25f + .45f * pulse), 2.5f, r.width / 2 + 7);
-                }
-                BoardArt(r, can ? Layout.files.summon : Layout.files.summonOff);
-                if (over) Outline(r, Gold, 2, r.width / 2);
-                Color ink = can ? new Color32(42, 33, 20, 255) : new Color32(40, 36, 30, 255);
+                LacquerFace(r, can && on, !spin && can);
                 if (spin)
                 {
-                    Label(new Rect(r.x, r.center.y - 28, r.width, 26), "돌리기", 18, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
-                    text.fontSize = 16; text.fontStyle = FontStyle.Normal;
-                    float pw = text.CalcSize(new GUIContent(price.ToString())).x, px = r.center.x - (14 + 4 + pw) / 2;
-                    GoldIcon(new Vector2(px + 7, r.center.y + 13), 7);
-                    Label(new Rect(px + 18, r.center.y + 1, pw + 6, 24), price.ToString(), 16, can ? new Color32(110, 70, 20, 255) : (Color32)Warn, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    text.fontSize = 24; text.fontStyle = FontStyle.Bold;
+                    float tw = text.CalcSize(new GUIContent("돌리기")).x, pw = text.CalcSize(new GUIContent(price.ToString())).x;
+                    float x = r.center.x - (tw + 18 + 20 + pw) / 2;
+                    Label(new Rect(x, r.y, tw + 6, r.height), "돌리기", 24, can ? Paper : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
+                    GoldIcon(new Vector2(x + tw + 18 + 8, r.center.y), 9);
+                    Label(new Rect(x + tw + 18 + 20, r.y, pw + 6, r.height), price.ToString(), 21, can ? Gold : Warn, TextAnchor.MiddleLeft, FontStyle.Bold);
                 }
-                else Label(r, "소환", 22, ink, TextAnchor.MiddleCenter, FontStyle.Bold);
+                else Label(r, "소환", 30, can ? Paper : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
                 GUI.enabled = on && can;
                 bool pressed = Hit(r);
                 GUI.enabled = on;
@@ -3275,22 +3278,24 @@ namespace Cheonmyeongrok
                     if (run.nextId == firstId) bombAt = now;
                     Save();
                 }
-                DrawSummonBomb(SideCircle);
+                DrawSummonBomb(SummonRect);
             }
             else if (run.phase == Phase.Fight)
             {
-                if (RoundButton(SpeedCircle, $"×{speed}", "배속")) speed = speed % MaxSpeed + 1;
+                Label(new Rect(row.x, row.y, 64, row.height), "배속", 16, Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+                const float gap = 6;
+                float x0 = row.x + 68, w = (row.xMax - x0 - gap * (MaxSpeed - 1)) / MaxSpeed;
+                for (int s = 1; s <= MaxSpeed; s++)
+                {
+                    var b = new Rect(x0 + (s - 1) * (w + gap), row.y + 4, w, row.height - 8);
+                    bool on = speed == s, over = !on && Hover(b);
+                    Fill(b, BookCoverEdge, 12);
+                    Fill(Grow(b, -2), on ? Lacquer : over ? Color.Lerp(TrayLeather, Color.white, .1f) : Color.Lerp(TrayLeather, Color.black, .2f), 10);
+                    Outline(Grow(b, -2), on ? Gold : new Color(Brass.r, Brass.g, Brass.b, .3f), on ? 1.5f : 1, 10);
+                    Label(b, $"×{s}", 20, on ? Paper : new Color(Cream.r, Cream.g, Cream.b, .7f), TextAnchor.MiddleCenter, FontStyle.Bold);
+                    if (Hit(b)) speed = s;
+                }
             }
-        }
-
-        bool RoundButton(Rect r, string glyph, string caption)
-        {
-            bool over = Hover(r);
-            Fill(r, over ? new Color(.12f, .17f, .24f, .96f) : new Color(.05f, .07f, .11f, .92f), r.width / 2);
-            Outline(r, over ? Gold : new Color(.92f, .79f, .51f, .5f), 1.5f, r.width / 2);
-            Label(new Rect(r.x, r.y + 8, r.width, 26), glyph, 18, Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
-            Label(new Rect(r.x, r.y + 33, r.width, 18), caption, 11, Muted, TextAnchor.MiddleCenter);
-            return Hit(r);
         }
 
         // ── 라운드 시작: 몬스터가 들어오는 길 앞(전장 오른쪽, 음양 구분선 높이)에 원 안의 해골.
@@ -3444,66 +3449,55 @@ namespace Cheonmyeongrok
             return new Vector2(Mathf.Sin(t * 75) * power, Mathf.Cos(t * 55) * power * .4f);
         }
 
-        // ── 업그레이드 칸(2026-12-15 사용자 요청으로 한눈에 보이게 다시 정리): 왼쪽 아래 낮고 넓은 칸.
-        //    [등급 줄] 보석 + 가진 정수 → 카드 5장: 새끼·성체·왕·영수·신수(2026-12-21 소울 대신 정수)
-        //    [정수 줄] 보석 + 가진 정수 · 1회 효과 → 카드 5장: 木목·火화·土토·金금·水수
-        //    카드 = 이름 · 강화 단계(+n) / 지금 효과(공·체 +n%) / 아래 비용 알약(살 수 있으면 밝게, 모자라면 빨강). ──
+        // ── 강화 쪽(2026-12-26 장부 쪽으로 다시 짬): 위에 가진 정수 · 1회 효과, 그 밑 [등급] 카드 5장(새끼·성체·왕·영수·신수), [오행] 카드 5장(木火土金水).
+        //    카드 = 이름 / 등급색 줄 / 가운데 옅은 큰 글자(등급 Ⅰ~Ⅳ·神, 오행 한자) 위에 강화 단계 +n과 지금 효과 / 아래 비용 알약(모자라면 빨강). ──
         void DrawUpgrades(Rect r)
         {
-            DockFrame(r, "업그레이드");
-            // 1회 효과는 제목 줄 오른쪽에 한 번만
-            Label(new Rect(r.x + 120, r.y + 4, r.width - 132, DockHead - 6), $"1회 공격·체력 +{data.upgrade.attack}%", 11, Muted, TextAnchor.MiddleRight);
-            const float gap = 6;
-            float x = r.x + 10, cards = x + UpgradeSide + gap, w = (r.xMax - 10 - cards - gap * 4) / 5, y = r.y + DockHead;
-            // 2026-12-21: 소울을 없애 두 줄 모두 정수로 산다.
-            UpgradeWallet(new Rect(x, y, UpgradeSide, UpgradeCard), 3, run.essence);
-            for (int stage = 0; stage < 4; stage++) UpgradeCell(new Rect(cards + stage * (w + gap), y, w, UpgradeCard), stage, false);
-            UpgradeCell(new Rect(cards + 4 * (w + gap), y, w, UpgradeCard), 0, true);
-            y += UpgradeCard + 6;
-            UpgradeWallet(new Rect(x, y, UpgradeSide, UpgradeCard), 3, run.essence);
-            for (int element = 0; element < 5; element++) ElementCell(new Rect(cards + element * (w + gap), y, w, UpgradeCard), element);
+            EssenceIcon(new Vector2(r.x + 10, r.y + 13), 8);
+            Label(new Rect(r.x + 24, r.y, 120, 26), run.essence.ToString(), 18, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);
+            Label(new Rect(r.x + 140, r.y, r.width - 140, 26), $"1회 공격·체력 +{data.upgrade.attack}%", 12, Muted, TextAnchor.MiddleRight);
+            const float gap = 8, head = 22;
+            float w = (r.width - gap * 4) / 5, y = r.y + 36;
+            float h = Mathf.Min(134, (r.yMax - y - 2 * head - 18) / 2);
+            LedgerHeading(new Rect(r.x, y, r.width, head), "등급");
+            y += head + 2;
+            for (int stage = 0; stage < 4; stage++) UpgradeCell(new Rect(r.x + stage * (w + gap), y, w, h), stage, false);
+            UpgradeCell(new Rect(r.x + 4 * (w + gap), y, w, h), 0, true);
+            y += h + 12;
+            LedgerHeading(new Rect(r.x, y, r.width, head), "오행");
+            y += head + 2;
+            for (int element = 0; element < 5; element++) ElementCell(new Rect(r.x + element * (w + gap), y, w, h), element);
         }
 
-        // 줄 머리(카드 왼쪽 칸): 재화 아이콘 + 아래 가진 양
-        void UpgradeWallet(Rect r, int icon, int have)
+        // 카드 공통 틀. 누르면 true.
+        bool UpgradeCardBox(Rect cell, Color tone, string name, string glyph, int done, int percent, int icon, int cost, bool afford)
         {
-            Fill(r, new Color(1, 1, 1, .04f), 7);
-            var c = new Vector2(r.center.x, r.y + 19);
-            if (icon == 2) SoulIcon(c, 9); else EssenceIcon(c, 9);
-            Label(new Rect(r.x, r.y + 33, r.width, 18), have.ToString(), FitSize(have.ToString(), 14, r.width - 4, FontStyle.Bold), Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
-        }
-
-        // 카드 공통 틀(2026-12-15 사용자 요청으로 그림은 뺌): 바탕·테두리, 위에 이름(왼쪽)·강화 단계 +n(오른쪽)과 등급색 줄,
-        // 가운데 지금 효과, 아래 비용 알약. 누르면 true.
-        bool UpgradeCardBox(Rect cell, Color tone, string name, int done, int percent, int icon, int cost, bool afford)
-        {
-            bool on = GUI.enabled, ready = run.Editable && afford, lit = ready || done > 0;
-            GUI.enabled = on && ready;
+            bool on = GUI.enabled, ready = on && run.Editable && afford, lit = ready || done > 0;
+            GUI.enabled = ready;
             bool over = ready && Hover(cell);
-            Fill(cell, over ? new Color(tone.r * .25f + .06f, tone.g * .25f + .07f, tone.b * .25f + .09f, .97f) : CellFill(false), 7);
-            Outline(cell, ready ? new Color(tone.r, tone.g, tone.b, over ? 1 : .75f) : new Color(1, 1, 1, .12f), ready ? 1.5f : 1, 7);
-            // 위: 이름 · +n, 그 아래 등급색 줄
-            Label(new Rect(cell.x + 7, cell.y + 3, cell.width - 36, 16), name, FitSize(name, 12, cell.width - 36, FontStyle.Bold), lit ? tone : Muted, TextAnchor.MiddleLeft, FontStyle.Bold);
-            Label(new Rect(cell.xMax - 32, cell.y + 3, 26, 16), done > 0 ? $"+{done}" : "–", 12, done > 0 ? Paper : new Color(1, 1, 1, .3f), TextAnchor.MiddleRight, FontStyle.Bold);
-            Block(new Rect(cell.x + 7, cell.y + 20, cell.width - 14, 2), new Color(tone.r, tone.g, tone.b, lit ? .55f : .15f));
-            // 가운데: 지금 효과
-            Label(new Rect(cell.x, cell.y + 22, cell.width, 14), $"공·체 +{percent}%", 10, done > 0 ? Cream : Muted, TextAnchor.MiddleCenter);
-            // 아래: 비용 알약(살 수 있으면 등급색 바탕, 모자라면 빨간 숫자)
-            var pill = new Rect(cell.x + 5, cell.yMax - 19, cell.width - 10, 16);
-            Fill(pill, ready ? new Color(tone.r * .45f, tone.g * .45f, tone.b * .45f, .9f) : new Color(0, 0, 0, .35f), 9);
-            IconAmount(pill, icon, cost.ToString(), 12, ready ? Color.white : run.Editable ? Warn : Muted);
+            Fill(cell, over ? new Color(tone.r * .25f + .06f, tone.g * .25f + .07f, tone.b * .25f + .09f, .97f) : CellFill(false), 9);
+            Outline(cell, ready ? new Color(tone.r, tone.g, tone.b, over ? 1 : .75f) : new Color(1, 1, 1, .12f), ready ? 1.5f : 1, 9);
+            Label(new Rect(cell.x + 4, cell.y + 6, cell.width - 8, 20), name, FitSize(name, 15, cell.width - 8, FontStyle.Bold), lit ? tone : Muted, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Block(new Rect(cell.x + 10, cell.y + 28, cell.width - 20, 2), new Color(tone.r, tone.g, tone.b, lit ? .55f : .15f));
+            var mid = new Rect(cell.x, cell.y + 32, cell.width, cell.height - 32 - 30);
+            Label(mid, glyph, Mathf.RoundToInt(Mathf.Min(mid.height, cell.width) * .7f), new Color(tone.r, tone.g, tone.b, lit ? .22f : .1f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(mid.x, mid.center.y - 22, mid.width, 28), done > 0 ? $"+{done}" : "–", 24, done > 0 ? Paper : new Color(1, 1, 1, .3f), TextAnchor.MiddleCenter, FontStyle.Bold);
+            Label(new Rect(mid.x, mid.center.y + 6, mid.width, 18), $"공·체 +{percent}%", 12, done > 0 ? Cream : Muted, TextAnchor.MiddleCenter);
+            var pill = new Rect(cell.x + 6, cell.yMax - 26, cell.width - 12, 20);
+            Fill(pill, ready ? new Color(tone.r * .45f, tone.g * .45f, tone.b * .45f, .9f) : new Color(0, 0, 0, .35f), 10);
+            IconAmount(pill, icon, cost.ToString(), 13, ready ? Color.white : run.Editable && on ? Warn : Muted);
             bool hit = Hit(cell);
             GUI.enabled = on;
             return hit;
         }
 
-        // 정수 오행 업그레이드 카드(이름은 한자 + 한글)
+        // 정수 오행 업그레이드 카드
         void ElementCell(Rect cell, int element)
         {
             int cost = run.ElementUpgradeCost(element, data), done = run.elementUpgrades[element];
             Color tone = Color.Lerp(Tones[element], Color.white, .25f);
             string name = "목화토금수"[element].ToString();
-            if (UpgradeCardBox(cell, tone, $"{"木火土金水"[element]} {name}", done, done * data.upgrade.attack, 3, cost, run.essence >= cost)
+            if (UpgradeCardBox(cell, tone, name, "木火土金水"[element].ToString(), done, done * data.upgrade.attack, 3, cost, run.essence >= cost)
                 && run.UpgradeElement(element, data))
             {
                 Save();
@@ -3519,7 +3513,7 @@ namespace Cheonmyeongrok
             int done = (special ? run.specialUpgrades : run.upgrades)[stage];
             string name = special ? "신수" : TierNames[stage];
             Color tone = special ? SpecialTierColors[DivineTier] : BasicTierColors[stage];
-            if (UpgradeCardBox(cell, tone, name, done, done * data.upgrade.attack, 3, cost, run.essence >= cost) && run.Upgrade(stage, special, data))
+            if (UpgradeCardBox(cell, tone, name, special ? "神" : "ⅠⅡⅢⅣ"[stage].ToString(), done, done * data.upgrade.attack, 3, cost, run.essence >= cost) && run.Upgrade(stage, special, data))
             {
                 Save();
                 done++;
