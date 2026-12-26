@@ -223,7 +223,7 @@ namespace Cheonmyeongrok
             bool enabled = GUI.enabled;
             bool ended = run.phase == Phase.Won || run.phase == Phase.Lost;
             GUI.enabled = enabled && !codex && !sajuGuide && !confirmReset && !paused && !ended;
-            // 2026-12-26 좌우 분리: 펼친 동화책. 왼쪽 쪽에 전장 삽화, 오른쪽 쪽에 명식판과 그 위 버튼 줄(정수 뽑기·업그레이드·임무·부적·소환).
+            // 2026-12-26 좌우 분리: 왼쪽 동화책 한 권에 전장 삽화, 오른쪽 책상 위 가죽 판에 맨 위 명식판과 그 밑 버튼 줄(정수 뽑기·업그레이드·임무·부적·소환).
             DrawBook();
             BeginField();
             DrawField(FieldArea);
@@ -515,16 +515,20 @@ namespace Cheonmyeongrok
         }
 
         // ── 화면 배치: 좌우 분리(2026-12-26 사용자 요청) ──
-        // 화면 전체를 펼친 동화책으로 그린다. 왼쪽 쪽 = 전장 삽화(FieldScreen), 오른쪽 쪽 = 명식판·소환·정수 뽑기·업그레이드·임무·부적.
-        // 전장은 예전처럼 설계 좌표(FieldW×FieldH)로 그린 뒤 FieldScale배로 줄여 왼쪽 쪽 그림 칸에 넣는다(전장 안 배치·규칙은 그대로).
+        // 왼쪽 = 펼친 동화책 한 권(전장만 담는다, 두 쪽에 걸친 삽화), 오른쪽 = 책 밖 책상 위 가죽 판(Tray): 맨 위 명식판, 그 밑 버튼 줄, 그 밑 열리는 칸.
+        // 전장은 예전처럼 설계 좌표(FieldW×FieldH)로 그린 뒤 FieldScale배로 줄여 책 안 그림 칸(FieldScreen)에 넣는다(전장 안 배치·규칙은 그대로).
         // FieldW는 맨 위 버튼 줄(조합표·도감·사주 | 명성·라이프·정보줄 | 연습·일시정지·업적·통계)이 한 줄에 들어가는 폭.
-        const float SpineX = 882, FieldW = 1060;
-        static readonly Rect FieldScreen = new Rect(30, 26, SpineX - 30 - 16, Height - 52);
+        const float FieldW = 1060;
+        static readonly Rect BookCoverRect = new Rect(6, 6, 874, Height - 12);
+        static readonly Rect BookSheet = new Rect(16, 14, 854, Height - 28);
+        static readonly Rect FieldScreen = new Rect(32, 28, 822, Height - 56);
+        static float SpineX => FieldScreen.center.x;
         static float FieldScale => FieldScreen.width / FieldW;
         static float FieldH => FieldScreen.height / FieldScale;
         static Rect FieldArea => new Rect(0, 0, FieldW, FieldH);
-        // 오른쪽 쪽(책등 오른쪽 ~ 책 오른쪽 끝)
-        static Rect RightPage => new Rect(SpineX + 8, 22, Width - 14 - SpineX - 8, Height - 44);
+        // 오른쪽 가죽 판과 그 안쪽(버튼·칸이 놓이는 곳)
+        static Rect Tray => new Rect(BookCoverRect.xMax + 10, 8, Width - 8 - BookCoverRect.xMax - 10, Height - 16);
+        static Rect RightPage => Grow(Tray, -12);
         Matrix4x4 fieldOuter;
         int fieldDepth;
         // 전장 좌표로 그리기 시작·끝(드래그·누르기 좌표도 GUI.matrix를 따라 전장 좌표가 된다)
@@ -540,54 +544,88 @@ namespace Cheonmyeongrok
             GUI.matrix = fieldOuter;
         }
 
-        // ── 펼친 동화책(2026-12-26 좌우 분리): 그림(Art/ui/storybook/book, 1422×800 비율)이 있으면 그것을 깔고,
-        //    없으면 코드로 책상 · 가죽 표지 · 겹친 종이 두 쪽 · 가운데 책등 그늘 · 오른쪽 쪽의 옅은 십이지 원 무늬를 그린다. ──
+        // ── 책상 · 동화책 · 가죽 판(2026-12-26): 그림(Art/ui/storybook/desk, 1422×800 비율)이 있으면 그것을 깔고,
+        //    없으면 코드로 책상 나뭇결 · 왼쪽 동화책(가죽 표지 · 겹친 종이 · 책등 그늘) · 오른쪽 가죽 판(금실 바느질 · 놋쇠 귀)을 그린다. ──
         static readonly Color BookDesk = new Color32(36, 23, 15, 255), BookCover = new Color32(116, 56, 34, 255), BookCoverEdge = new Color32(58, 26, 14, 255);
         static readonly Color PagePaper = new Color32(247, 235, 207, 255), PageStack = new Color32(222, 200, 158, 255), PageInk = new Color32(92, 60, 34, 255);
-        static Rect LeftSheet => new Rect(14, 12, SpineX - 14, Height - 24);
-        static Rect RightSheet => new Rect(SpineX, 12, Width - 14 - SpineX, Height - 24);
+        static readonly Color TrayLeather = new Color32(78, 40, 26, 255), Brass = new Color32(201, 158, 82, 255);
 
         void DrawBook()
         {
             var full = new Rect(0, 0, Width, Height);
-            if (Paint(full, "ui/storybook/book", ScaleMode.StretchToFill)) return;
+            if (Paint(full, "ui/storybook/desk", ScaleMode.StretchToFill)) return;
             if (Event.current.type != EventType.Repaint) return;
+            // 책상: 짙은 나무 + 옅은 가로 나뭇결
             Block(full, BookDesk);
-            var cover = new Rect(4, 4, Width - 8, Height - 8);
-            Fill(cover, BookCoverEdge, 24);
-            Fill(Grow(cover, -3), BookCover, 22);
-            // 쪽마다 바깥·아래로 종이 세 장이 겹쳐 보이게(두께)
-            for (int side = 0; side < 2; side++)
+            for (int i = 0; i < 26; i++)
             {
-                var sheet = side == 0 ? LeftSheet : RightSheet;
-                float outward = side == 0 ? -1 : 1;
-                for (int k = 3; k >= 1; k--)
-                    Fill(new Rect(sheet.x + outward * k * 1.6f, sheet.y + k * 1.8f, sheet.width, sheet.height), Color.Lerp(PageStack, PagePaper, .15f * (3 - k)), 14);
-                Fill(sheet, PagePaper, 14);
-                // 바깥 가장자리는 아주 옅게 어둡게(오래된 종이 결)
-                for (int i = 0; i < 6; i++)
-                {
-                    float a = .05f * (1 - i / 6f);
-                    float x = side == 0 ? sheet.x + i * 3 : sheet.xMax - (i + 1) * 3;
-                    Block(new Rect(x, sheet.y + 10, 3, sheet.height - 20), new Color(.45f, .3f, .15f, a));
-                }
+                float y = i * 31 + (i * 7 % 11);
+                Block(new Rect(0, y, Width, 1.5f), new Color(0, 0, 0, .10f + .05f * (i % 3)));
+                Block(new Rect(0, y + 9, Width, 1), new Color(1, .8f, .55f, .025f));
             }
-            // 가운데 책등: 양쪽으로 짙어지는 그늘 + 가는 접힌 선
-            for (int i = 0; i < 16; i++)
+            // 동화책: 바닥 그림자 → 가죽 표지 → 아래·양옆으로 겹친 종이 → 펼친 두 쪽(한 장 삽화)
+            Fill(new Rect(BookCoverRect.x + 4, BookCoverRect.y + 6, BookCoverRect.width, BookCoverRect.height), new Color(0, 0, 0, .35f), 24);
+            Fill(BookCoverRect, BookCoverEdge, 24);
+            Fill(Grow(BookCoverRect, -3), BookCover, 22);
+            for (int k = 3; k >= 1; k--)
+                Fill(new Rect(BookSheet.x - k * 1.4f, BookSheet.y + k * 1.8f, BookSheet.width + k * 2.8f, BookSheet.height), Color.Lerp(PageStack, PagePaper, .15f * (3 - k)), 14);
+            Fill(BookSheet, PagePaper, 14);
+            for (int i = 0; i < 6; i++)
             {
-                float t = 1 - i / 16f, a = .32f * t * t;
-                Block(new Rect(SpineX - (i + 1) * 2, 12, 2, Height - 24), new Color(.25f, .14f, .06f, a));
-                Block(new Rect(SpineX + i * 2, 12, 2, Height - 24), new Color(.25f, .14f, .06f, a));
+                float a = .05f * (1 - i / 6f);
+                Block(new Rect(BookSheet.x + i * 3, BookSheet.y + 10, 3, BookSheet.height - 20), new Color(.45f, .3f, .15f, a));
+                Block(new Rect(BookSheet.xMax - (i + 1) * 3, BookSheet.y + 10, 3, BookSheet.height - 20), new Color(.45f, .3f, .15f, a));
             }
-            Block(new Rect(SpineX - 1, 12, 2, Height - 24), new Color(PageInk.r, PageInk.g, PageInk.b, .55f));
-            // 오른쪽 쪽 빈 곳(열린 칸이 없을 때 보이는 위쪽)에 옅은 십이지 원 무늬
-            var right = RightPage;
-            float top = right.y + 20, bottom = PanelBottom - 10;
+            // 가운데 책등(종이 여백에 보이는 부분, 삽화 위 그늘은 DrawFieldFrame)
+            for (int i = 0; i < 14; i++)
+            {
+                float t = 1 - i / 14f, a = .3f * t * t;
+                Block(new Rect(SpineX - (i + 1) * 2, BookSheet.y, 2, BookSheet.height), new Color(.25f, .14f, .06f, a));
+                Block(new Rect(SpineX + i * 2, BookSheet.y, 2, BookSheet.height), new Color(.25f, .14f, .06f, a));
+            }
+            // 책갈피 끈: 책등 아래로 붉은 끈이 살짝 삐져나온다
+            Block(new Rect(SpineX + 14, BookSheet.yMax - 4, 9, 10), new Color32(160, 38, 34, 255));
+            Fill(new Rect(SpineX + 12, BookSheet.yMax + 3, 13, 4), new Color32(120, 26, 24, 255), 2);
+
+            DrawTray();
+        }
+
+        // 오른쪽 가죽 판: 그림자 → 짙은 테 → 가죽 → 금실 바느질(점선) → 네 귀 놋쇠 장식. 아래 빈 곳에 옅은 십이지 원 무늬.
+        void DrawTray()
+        {
+            var t = Tray;
+            Fill(new Rect(t.x + 4, t.y + 6, t.width, t.height), new Color(0, 0, 0, .35f), 22);
+            Fill(t, BookCoverEdge, 22);
+            Fill(Grow(t, -3), TrayLeather, 20);
+            // 가죽 결: 가장자리 쪽이 조금 더 짙게
+            for (int i = 0; i < 6; i++) Outline(Grow(t, -4 - i * 2), new Color(0, 0, 0, .06f * (1 - i / 6f)), 2, 19 - i);
+            // 금실 바느질
+            var stitch = Grow(t, -9);
+            Color thread = new Color(Brass.r, Brass.g, Brass.b, .55f);
+            for (float x = stitch.x + 18; x < stitch.xMax - 18; x += 14)
+            {
+                Block(new Rect(x, stitch.y, 8, 1.5f), thread);
+                Block(new Rect(x, stitch.yMax - 1.5f, 8, 1.5f), thread);
+            }
+            for (float y = stitch.y + 18; y < stitch.yMax - 18; y += 14)
+            {
+                Block(new Rect(stitch.x, y, 1.5f, 8), thread);
+                Block(new Rect(stitch.xMax - 1.5f, y, 1.5f, 8), thread);
+            }
+            foreach (var p in new[] { new Vector2(t.x, t.y), new Vector2(t.xMax, t.y), new Vector2(t.x, t.yMax), new Vector2(t.xMax, t.yMax) })
+            {
+                var c = new Vector2(Mathf.Lerp(p.x, t.center.x, 16 / (t.width / 2)), Mathf.Lerp(p.y, t.center.y, 16 / (t.height / 2)));
+                Fill(new Rect(c.x - 10, c.y - 10, 20, 20), BookCoverEdge, 10);
+                Fill(new Rect(c.x - 8, c.y - 8, 16, 16), Brass, 8);
+                Fill(new Rect(c.x - 4, c.y - 5, 6, 5), new Color(1, .95f, .8f, .45f), 3);
+            }
+            // 열린 칸이 없을 때 보이는 아래쪽 빈 곳: 옅은 십이지 원 무늬
+            float top = PanelTop + 8, bottom = t.yMax - 22;
             if (bottom - top > 120)
             {
-                float d = Mathf.Min(right.width - 120, bottom - top), cxw = right.center.x, cyw = (top + bottom) / 2;
+                float d = Mathf.Min(t.width - 120, bottom - top), cxw = t.center.x, cyw = (top + bottom) / 2;
                 var ring = new Rect(cxw - d / 2, cyw - d / 2, d, d);
-                Color faint = new Color(PageInk.r, PageInk.g, PageInk.b, .12f);
+                Color faint = new Color(Brass.r, Brass.g, Brass.b, .16f);
                 Outline(ring, faint, 2, d / 2);
                 Outline(Grow(ring, -d * .2f), faint, 1.5f, d * .3f);
                 for (int i = 0; i < 12; i++)
@@ -600,10 +638,18 @@ namespace Cheonmyeongrok
         }
 
         // 전장 삽화 테두리: 그림 가장자리 안쪽 그늘 + 짙은 갈색 테 + 바깥 가는 테와 네 귀 장식(동화책 삽화 칸)
+        // + 두 쪽에 걸친 삽화라 가운데 책등 자리를 아주 옅게 접힌 그늘로 덮는다(동물·적이 잘 보이게 옅게).
         void DrawFieldFrame()
         {
             if (Event.current.type != EventType.Repaint) return;
             var f = FieldScreen;
+            for (int i = 0; i < 10; i++)
+            {
+                float t = 1 - i / 10f, a = .10f * t * t;
+                Block(new Rect(SpineX - (i + 1) * 2, f.y, 2, f.height), new Color(.25f, .14f, .06f, a));
+                Block(new Rect(SpineX + i * 2, f.y, 2, f.height), new Color(.25f, .14f, .06f, a * .7f));
+            }
+            Block(new Rect(SpineX - .5f, f.y, 1, f.height), new Color(PageInk.r, PageInk.g, PageInk.b, .18f));
             for (int i = 0; i < 5; i++)
             {
                 var c = new Color(.2f, .12f, .05f, .16f * (1 - i / 5f));
@@ -621,14 +667,13 @@ namespace Cheonmyeongrok
                 Fill(new Rect(p.x - 3.5f, p.y - 3.5f, 7, 7), Gold, 3.5f);
             }
         }
-        // 명식판: 폭 500(디자인 1130×508을 축소) → 오른쪽 쪽 가운데 아래. 바로 위 줄에 정수 뽑기·업그레이드·임무·부적(왼쪽)과 소환 버튼(오른쪽).
+        // 명식판: 폭 500(디자인 1130×508을 축소) → 가죽 판 맨 위 가운데(2026-12-26 사용자 요청: 명식판은 위에).
         const float BoardScreenWidth = 500,   // 2026-12-21 사용자 요청: 460은 너무 작아 조금 키움
             BoardScreenHeight = BoardScreenWidth * 508 / 1130;
-        static Rect BoardRect => new Rect(RightPage.center.x - BoardScreenWidth / 2, RightPage.yMax - 8 - BoardScreenHeight,
-            BoardScreenWidth, BoardScreenHeight);
-        // 명식판 바로 위 버튼 줄(정수 뽑기·업그레이드·임무·부적 · 소환)의 아래 끝
-        const float ActionRowGap = 12;
-        static float ActionRowBottom => BoardRect.y - ActionRowGap;
+        static Rect BoardRect => new Rect(Tray.center.x - BoardScreenWidth / 2, Tray.y + 18, BoardScreenWidth, BoardScreenHeight);
+        // 명식판 바로 밑 버튼 줄(정수 뽑기·업그레이드·임무·부적 · 소환)의 위 끝
+        const float ActionRowGap = 14;
+        static float ActionRowTop => BoardRect.yMax + ActionRowGap;
         // 오른쪽 위: 새 원정(도감은 왼쪽 위 아이콘, 디자인 전환 버튼은 없앴다)
         // 2026-12-17 사용자 요청: 가운데 정보줄(라이프·재화·총 라운드)과 겹치지 않게 작게 줄여, 정보줄 오른쪽 끝 ~ 일시정지 버튼 사이 가운데에 둔다.
         //   [0] 새 원정(오른쪽) · [1] 연습(왼쪽)
@@ -653,21 +698,21 @@ namespace Cheonmyeongrok
         float dockToastAt = -9;
         const float ToastTime = 2f;
 
-        // 2026-12-26 좌우 분리: 명식판 바로 위 줄 왼쪽부터 정수 뽑기 · 업그레이드 · 임무(그 오른쪽에 부적).
+        // 2026-12-26 좌우 분리: 명식판 바로 밑 줄 왼쪽부터 정수 뽑기 · 업그레이드 · 임무(그 오른쪽에 부적), 소환 버튼과 가운데 높이를 맞춘다.
         static Rect DockButton(Dock d)
         {
             float x = BoardRect.x + 6;
             if (d == Dock.Upgrade) x += DockSize + DockGap;
             if (d == Dock.Bounty) x += 2 * (DockSize + DockGap);
-            return new Rect(x, ActionRowBottom - DockSize, DockSize, DockSize);
+            return new Rect(x, SideCircle.center.y - DockSize / 2, DockSize, DockSize);
         }
 
-        // 열린 칸: 오른쪽 쪽 위, 명식판 폭 그대로 버튼 줄(과 리롤 비용표) 바로 위까지.
-        static float PanelBottom => SideCircle.y - 44;
+        // 열린 칸: 버튼 줄(과 소환 버튼 밑 리롤 비용표) 바로 밑부터 아래로, 명식판 폭 그대로.
+        static float PanelTop => SideCircle.yMax + 42;
         Rect DockPanel(Dock d)
         {
             float h = d == Dock.Upgrade ? DockHead + 2 * UpgradeCard + 6 + 10 : DockHead + BountyCard + 28;
-            return new Rect(BoardRect.x, PanelBottom - h, BoardRect.width, h);
+            return new Rect(BoardRect.x, PanelTop, BoardRect.width, h);
         }
 
         // 아이콘(0 금전·2 소울·3 정수) + 숫자를 칸 가운데에
@@ -713,7 +758,7 @@ namespace Cheonmyeongrok
             if (shown < ToastTime)
             {
                 float alpha = Mathf.Clamp01((ToastTime - shown) / .2f);
-                var bar = new Rect(skull.center.x - 130, skull.y - 36, 260, 28);
+                var bar = new Rect(skull.center.x - 130, skull.yMax + 8, 260, 28);
                 Fill(bar, new Color(.04f, .06f, .09f, .92f * alpha), 14);
                 Outline(bar, new Color(.92f, .79f, .51f, .5f * alpha), 1.5f, 14);
                 Label(bar, dockToast, 13, new Color(Gold.r, Gold.g, Gold.b, alpha), TextAnchor.MiddleCenter, FontStyle.Bold);
@@ -782,12 +827,12 @@ namespace Cheonmyeongrok
             }
         }
 
-        // 정수 뽑기 설명 말풍선: 버튼 바로 위. 제목 / 엽전 100 → 보석 1~5 / 한 번 더 누르면 뽑기(금전이 모자라면 빨간 안내)
+        // 정수 뽑기 설명 말풍선: 버튼 바로 밑(2026-12-26 명식판이 위로 가서). 제목 / 엽전 100 → 보석 1~5 / 한 번 더 누르면 뽑기(금전이 모자라면 빨간 안내)
         void GambleTip(Rect button, bool can)
         {
             var g = data.gamble;
             if (g == null || g.prizes == null || g.prizes.Length == 0) return;
-            var tip = new Rect(Mathf.Max(button.x - 20, RightPage.x + 4), button.y - 8 - 86, 196, 86);
+            var tip = new Rect(Mathf.Max(button.x - 20, RightPage.x + 4), button.yMax + 8, 196, 86);
             Fill(tip, new Color(.04f, .06f, .09f, .96f), 10);
             Outline(tip, Gold, 1.5f, 10);
             Label(new Rect(tip.x + 12, tip.y + 6, tip.width - 24, 22), "정수 뽑기", 15, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -899,7 +944,8 @@ namespace Cheonmyeongrok
             text.fontSize = 13;
             text.fontStyle = FontStyle.Normal;
             float width = Mathf.Min(FieldScreen.width - 40, text.CalcSize(new GUIContent(message)).x + 28);
-            var bar = new Rect(FieldScreen.center.x - width / 2, FieldScreen.yMax - 40, width, 28);
+            // 2026-12-26: 전장 아래 끝은 음진 동물 자리가 되어 라운드 띠 바로 밑(전장 위쪽 가운데)에 띄운다.
+            var bar = new Rect(FieldScreen.x + HudCenter * FieldScale - width / 2, FieldScreen.y + 120 * FieldScale, width, 28);
             Fill(bar, new Color(.02f, .03f, .05f, .82f * alpha), 14);
             Color tone = warn ? Warn : Gold;
             Label(bar, message, 13, new Color(tone.r, tone.g, tone.b, alpha), TextAnchor.MiddleCenter);
@@ -3150,9 +3196,9 @@ namespace Cheonmyeongrok
         }
 
         // ── 명식판 오른쪽 동그란 버튼: 명식 단계에는 '소환', 전투 중에는 배속(일시정지는 오른쪽 위 ㅣㅣ 버튼) ──
-        // 2026-12-26 좌우 분리: 소환 버튼은 명식판 바로 위 줄 오른쪽 끝, 리롤 비용표는 그 바로 위. 전투 중 배속 버튼도 같은 자리.
+        // 2026-12-26 좌우 분리: 소환 버튼은 명식판 바로 밑 줄 오른쪽 끝, 리롤 비용표는 그 바로 밑. 전투 중 배속 버튼도 같은 자리.
         const float SummonSize = 88;
-        static Rect SideCircle => new Rect(BoardRect.xMax - 8 - SummonSize, ActionRowBottom - SummonSize, SummonSize, SummonSize);
+        static Rect SideCircle => new Rect(BoardRect.xMax - 8 - SummonSize, ActionRowTop, SummonSize, SummonSize);
         static Rect SpeedCircle => new Rect(SideCircle.center.x - 34, SideCircle.center.y - 34, 68, 68);
 
         void DrawBoardSide()
@@ -3164,8 +3210,8 @@ namespace Cheonmyeongrok
                 r.position += BombJitter();
                 // 리롤 비용 표: 버튼 바로 위, 돌리기 뒤에만(그때부터 무료 리롤이 주어진다). 무료가 남으면 "무료 n회", 다 쓰면 다음 리롤 정수(모자라면 빨강).
                 int freeLeft = run.FreeRollsLeft(data), cost = run.RollCost(data);
-                // 비용표는 소환 버튼 바로 위(2026-12-26 좌우 분리).
-                var tag = new Rect(SideCircle.center.x - 46, SideCircle.y - 6 - 28, 92, 28);
+                // 비용표는 소환 버튼 바로 밑(2026-12-26 명식판이 위로 가서).
+                var tag = new Rect(SideCircle.center.x - 46, SideCircle.yMax + 6, 92, 28);
                 if (run.spun)
                 {
                     bool paid = freeLeft == 0, poor = paid && run.essence < cost;

@@ -2265,9 +2265,9 @@ namespace Cheonmyeongrok
             // 자리(2026-12-17 사용자 요청): 정비 때는 소환 버튼 오른쪽(밑에는 소환 부적 버튼이 늘 있다), 전투 중에는 배속 버튼 오른쪽.
             //    맨 아래 칸이 그 자리이고 나머지는 위로 쌓인다. 아래 칸이 사라지면 위 칸들이 부드럽게 내려온다.
             const float w = 240, h = 64, gap = 6;
-            // 2026-12-26 좌우 분리: 오른쪽 쪽, 리롤 비용표 바로 위에서 위로 쌓는다.
+            // 2026-12-26 좌우 분리: 오른쪽 가죽 판 아래 끝에서 위로 쌓는다.
             float x = BoardRect.xMax - w;
-            float baseY = SideCircle.y - 44 - h;
+            float baseY = Tray.yMax - 18 - h;
             var keep = GUI.color;
             for (int i = 0; i < toasts.Count; i++)
             {
@@ -2369,7 +2369,7 @@ namespace Cheonmyeongrok
         int ticketTier;        // 열린 칸에서 고른 탭(등급)
         const float TicketButton = 54, TicketCounts = 48;
         bool TicketShown => run != null && run.Editable && !run.FortunePending;
-        static Rect TicketPanel => new Rect(BoardRect.center.x - 206, PanelBottom - 214, 412, 214);
+        static Rect TicketPanel => new Rect(BoardRect.center.x - 206, PanelTop, 412, 214);
         static string TicketName(int tier) => $"{TierNames[tier]} 부적";
 
         // 탭으로 보이는 등급: 새끼·성체·왕은 늘, 영수 부적은 가졌을 때만
@@ -2381,7 +2381,7 @@ namespace Cheonmyeongrok
             get
             {
                 float w = TicketButton + 4 + TicketCounts;
-                return new Rect(DockButton(Dock.Bounty).xMax + DockGap, ActionRowBottom - DockSize + (DockSize - TicketButton) / 2, w, TicketButton);   // 2026-12-26: 임무 버튼 오른쪽
+                return new Rect(DockButton(Dock.Bounty).xMax + DockGap, SideCircle.center.y - TicketButton / 2, w, TicketButton);   // 2026-12-26: 임무 버튼 오른쪽
             }
         }
 

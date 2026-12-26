@@ -1171,6 +1171,8 @@ namespace Cheonmyeongrok
             // 성문 체력 시절 저장: 남은 체력 100 → 라이프 10으로 줄인다(살아 있으면 최소 1).
             if (lifeVersion == 0) { if (gate > 0) gate = Math.Max(1, Math.Min(data.gateHp, (int)Math.Ceiling(gate / 10.0))); lifeVersion = 1; }
             if (laneVersion == 0) { laneBought = Math.Max(laneBought, Math.Max(0, 8 - data.laneLimit)); laneVersion = 1; }
+            // 진영 범위가 바뀌어도(2026-12-26 전장 아래 빈 곳까지 넓힘) 저장된 동물이 진영 밖에 서지 않게 맞춘다.
+            if (beasts != null) foreach (var b in beasts) if (b.lane == 0 || b.lane == 1) b.y = Clamp(b.y, data.laneTop[b.lane], data.laneBottom[b.lane]);
             achieved ??= new List<string>();
             rewarded ??= new List<string>();
             // 예전 저장: achieved에 섞여 있던 명성 단계를 fameReached로 옮긴다(업적 수에서 빠진다).
@@ -1782,7 +1784,8 @@ namespace Cheonmyeongrok
         // ── 사거리 원(2026-12-22 사용자 요청): 사거리는 전장 폭 기준 반지름이다. 세로 거리는 설계 화면 비율(800/1422)로 가로 단위로 바꿔 잰다.
         //    근접은 사거리 MeleeRange 미만(근접 약 0.05, 원거리 0.1~0.2). ──
         //    쿼터뷰라 사거리 원은 45도 위에서 본 타원(세로 = 가로 × ViewTilt)이다. 판정도 같은 타원으로 한다.
-        public const double FieldAspect = 800.0 / 1422, MeleeRange = .09, ViewTilt = .45;
+        // 전장 세로/가로(2026-12-26 좌우 분리: 전장 설계 좌표 1060 × 약 950)
+        public const double FieldAspect = .9, MeleeRange = .09, ViewTilt = .45;
         public static bool IsMelee(double range) => range < MeleeRange;
         static double Reach(Ally ally, Enemy foe, DefenseData data)
         {
