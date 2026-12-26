@@ -191,15 +191,15 @@ namespace Cheonmyeongrok
         //   그 순간 이미 그려 둔 글자가 엉뚱한 칸을 가리켜 다른 글자로 보일 수 있다. 화면 배율이 바뀔 때 명식판·정보줄 글자를
         //   실제 그릴 크기로 한꺼번에 넣어, 판을 다시 만드는 일이 화면을 그리는 도중에 일어나지 않게 한다.
         float warmedScale;
-        const string WarmBoardGlyphs = "木火土金水甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥갑을병정무기경신임계자축인묘진사오미유술해";
+        const string WarmBoardGlyphs = "木火土金水甲乙丙丁戊己庚辛壬癸子丑寅卯辰巳午未申酉戌亥갑을병정무기경신임계자축인묘진사오미유술해쥐소호랑이토끼용뱀말양원숭닭개돼지음공명성체왕영수×234✦ ·";
         const string WarmDigits = "0123456789+-/×◆↻ 무료회부터";
         void WarmFont(float scale)
         {
             var font = text != null ? text.font : null;
             if (font == null || Event.current.type != EventType.Layout || Mathf.Abs(scale - warmedScale) < .001f) return;
             warmedScale = scale;
-            float board = scale * BoardScreenWidth / Mathf.Max(1, BoardWidth);
-            foreach (int size in new[] { 116, 47, 36 })
+            float board = scale * BoardScreenWidth / Mathf.Max(1, BoardWidth) * BoardReferenceScale;
+            foreach (int size in new[] { 100, 40, 38, 34, 32 })
                 font.RequestCharactersInTexture(WarmBoardGlyphs, Mathf.Max(1, Mathf.RoundToInt(size * board)), FontStyle.Normal);
             for (int size = 10; size <= 22; size++)
                 font.RequestCharactersInTexture(WarmDigits, Mathf.Max(1, Mathf.RoundToInt(size * scale)), FontStyle.Normal);
@@ -2830,13 +2830,13 @@ namespace Cheonmyeongrok
         // 2026-12-21 사용자 요청: 기둥 이름표(연주·월주·일주·시주)를 지우고 음양 알약을 그 자리(BoardPillTop)로 올린 뒤, 칸이 알약 바로 아래부터 시작해 위로 커진다.
         // 알약은 좌우를 85%로 줄인다(가운데 유지).
         const float TileGap = 10, ColumnGap = 6, BoardPaperBottom = 735, BoardPillTop = 92, PillToTile = 11, PillWidth = .85f;
-        static Rect BoardPillRect(BoardPillar p)
+        static Rect BoardControlPillRect(BoardPillar p)
         {
             Rect r = BoardSlot(p.pill);
             float w = r.width * PillWidth;
             return new Rect(r.center.x - w / 2, BoardPillTop, w, r.height);
         }
-        static Rect BoardTileRect(BoardPillar p, bool stem)
+        static Rect BoardControlTileRect(BoardPillar p, bool stem)
         {
             Rect top = BoardSlot(p.top), button = BoardSlot(p.button);
             float start = BoardPillTop + BoardSlot(p.pill).height + PillToTile;
@@ -2844,6 +2844,18 @@ namespace Cheonmyeongrok
             float stemHeight = Mathf.Round(total * 145 / 300);
             return new Rect(top.x + 12, stem ? start : start + stemHeight + TileGap, top.width - 24, stem ? stemHeight : total - stemHeight);
         }
+        // 선택한 원본의 좌표를 같은 배율로 옮긴다. 배경판·리롤·소환은 기존 좌표를 유지한다.
+        static float BoardReferenceScale => (BoardScreenHeight / BoardHeight) / (BoardScreenWidth / BoardWidth);
+        static Rect BoardReferenceRect(float[] slot)
+        {
+            Rect r = BoardSlot(slot);
+            float scale = BoardReferenceScale;
+            const float center = 745;
+            return new Rect(center + (r.x - center) * scale, r.y, r.width * scale, r.height);
+        }
+        static Rect BoardPillRect(BoardPillar p) => BoardReferenceRect(p.pill);
+        static Rect BoardTileRect(BoardPillar p, bool stem) => BoardReferenceRect(stem ? p.top : p.bottom);
+        bool ReferenceArt(Rect r, string file) => Paint(r, "ui/myeongsik-reference/" + System.IO.Path.GetFileNameWithoutExtension(file), ScaleMode.StretchToFill);
         static Rect BoardScreenSlot(float[] slot)
         {
             Rect r = BoardSlot(slot);
@@ -2867,15 +2879,20 @@ namespace Cheonmyeongrok
         }
         static readonly Color BoardLetter = new Color32(255, 242, 214, 255);
         static readonly Color BoardLetterEdge = new Color32(34, 25, 24, 255);
-        // 명식 글씨는 음양·오행과 관계없이 한 색으로 그리고, 밝은 칸에서도 읽히게 1px 안팎의 어두운 윤곽을 준다.
-        void BoardLabel(Rect rect, string value, int size)
+        // 원본의 밝은 속성별 글자색과 얇은 윤곽. 판의 비균등 배율을 보정해 글자도 찌그러지지 않는다.
+        void BoardLabel(Rect rect, string value, int size, Color? ink = null)
         {
-            const float d = 3;
+            float d = 1.2f;
+            Matrix4x4 matrix = GUI.matrix;
+            float scale = BoardReferenceScale;
+            GUI.matrix = matrix * Matrix4x4.Scale(new Vector3(scale, 1, 1));
+            rect.x /= scale; rect.width /= scale;
             Label(new Rect(rect.x - d, rect.y, rect.width, rect.height), value, size, BoardLetterEdge, TextAnchor.MiddleCenter);
             Label(new Rect(rect.x + d, rect.y, rect.width, rect.height), value, size, BoardLetterEdge, TextAnchor.MiddleCenter);
             Label(new Rect(rect.x, rect.y - d, rect.width, rect.height), value, size, BoardLetterEdge, TextAnchor.MiddleCenter);
             Label(new Rect(rect.x, rect.y + d, rect.width, rect.height), value, size, BoardLetterEdge, TextAnchor.MiddleCenter);
-            Label(rect, value, size, BoardLetter, TextAnchor.MiddleCenter);
+            Label(rect, value, size, ink ?? BoardLetter, TextAnchor.MiddleCenter);
+            GUI.matrix = matrix;
         }
         bool BoardControl(Rect r, string file, string icon, float[] iconSlot)
         {
@@ -2911,16 +2928,13 @@ namespace Cheonmyeongrok
                 var p = layout.pillars[i];
                 Rect top = BoardTileRect(p, true), bottom = BoardTileRect(p, false), pill = BoardPillRect(p);
                 GUI.enabled = on && prepare;
-                // 음양 전환 알약(2026-12-21 사용자 요청: 새 알약 그림은 그대로, 색만 이전 명식판). 테두리 안쪽(그림에서 위아래 5·좌우 6)을 양은 금빛 갈색, 음은 남색으로 덮는다.
-                // 위치표의 태극 자리는 기둥마다 고정이라 실제 음양과 어긋나 글자를 덮었으므로, 지금 음양에 맞춰 글자 반대편 가운데에 둔다("양 ☯" · "☯ 음").
-                BoardArt(pill, yang ? files.pillYang : files.pillYin);
-                var pillInner = new Rect(pill.x + 6, pill.y + 5, pill.width - 12, pill.height - 10);
-                Fill(pillInner, yang ? new Color32(104, 80, 44, 255) : new Color32(34, 46, 62, 255), pillInner.height / 2);
+                // 원본의 갈색·남색 알약 질감을 그대로 사용하고 실제 음양에 따라 글자와 태극을 배치한다.
+                ReferenceArt(pill, yang ? files.pillYang : files.pillYin);
                 if (GUI.enabled && Hover(pill)) Outline(pill, Gold, 4, pill.height / 2);
                 float half = pill.width / 2;
                 Rect word = new Rect(pill.x + (yang ? half * .2f : half), pill.y, half * .8f, pill.height);
-                BoardLabel(word, yang ? "양" : "음", 34);
-                float mark = pill.height * .78f;
+                BoardLabel(word, yang ? "양" : "음", 38);
+                float mark = pill.height * .72f;
                 Vector2 markCenter = new Vector2(pill.x + (yang ? half * 1.4f : half * .6f), pill.center.y);
                 BoardArt(new Rect(markCenter.x - mark / 2, markCenter.y - mark / 2, mark, mark), "icon-taegeuk.png", true);
                 if (Hit(pill))
@@ -2937,42 +2951,43 @@ namespace Cheonmyeongrok
                 // 공명한 기둥은 두 칸 모두, 마우스를 올린 칸은 그 칸만 테두리가 빛난다(2026-12-21 사용자 요청: 기둥 전체 말고 그 칸만).
                 if (!moving)
                 {
-                    float pad = layout.glowPad;
+                    float pad = layout.glowPad, padX = pad * BoardReferenceScale;
                     bool hoverTop = GUI.enabled && Hover(Grow(top, -6)), hoverBottom = GUI.enabled && Hover(Grow(bottom, -6));
-                    if (lit || hoverTop) BoardArt(new Rect(top.x - pad, top.y - pad, top.width + 2 * pad, top.height + 2 * pad), files.glow);
-                    if (lit || hoverBottom) BoardArt(new Rect(bottom.x - pad, bottom.y - pad, bottom.width + 2 * pad, bottom.height + 2 * pad), files.glow);
+                    if (lit || hoverTop) ReferenceArt(new Rect(top.x - padX, top.y - pad, top.width + 2 * padX, top.height + 2 * pad), files.glow);
+                    if (lit || hoverBottom) ReferenceArt(new Rect(bottom.x - padX, bottom.y - pad, bottom.width + 2 * padX, bottom.height + 2 * pad), files.glow);
                 }
-                // 공명 딱지는 이전 명식판처럼 천간·지지 칸 사이 정가운데. 같은 동물 공명 2개 이상이면 같은 자리에 소환될 등급(×2 성체)을 보인다
-                // (기둥 리롤 버튼이 지지 칸 바로 밑으로 와서 예전 등급 배지 자리가 없어짐).
-                float seam = (top.yMax + bottom.y) / 2;
+                // 원본처럼 공명은 두 칸 사이, 등급은 지지 칸 아래에 동시에 표시한다.
+                if (lit)
+                {
+                    Rect tag = BoardReferenceRect(p.resonance);
+                    ReferenceArt(tag, files.resonance);
+                    BoardLabel(tag, "✦ 공명", 32, new Color32(255, 215, 119, 255));
+                }
                 if (same >= 2)
                 {
                     int tier = Mathf.Min(3, same - 1);
-                    Rect tag = BoardSlot(p.tier);
-                    tag.center = new Vector2(bottom.center.x, seam);
-                    BoardArt(tag, files.tier);
-                    BoardLabel(tag, $"×{same} {TierNames[tier]}", 29);
+                    Rect tag = BoardReferenceRect(p.tier);
+                    Color tone = tier == 1 ? (Color)new Color32(180, 235, 83, 255) : TierColor(branch, tier);
+                    Color tint = GUI.color;
+                    GUI.color = tint * tone;
+                    ReferenceArt(tag, files.tier);
+                    GUI.color = tint;
+                    BoardLabel(tag, $"×{same} {TierNames[tier]}", 32, tone);
                 }
-                else if (lit)
-                {
-                    Rect tag = BoardSlot(p.resonance);
-                    tag.center = new Vector2(bottom.center.x, seam);
-                    BoardArt(tag, files.resonance);
-                    BoardLabel(tag, "✦ 공명", 29);
-                }
+                Rect controlBottom = BoardControlTileRect(p, false);
                 Rect columnButton = BoardSlot(p.button);
-                columnButton.x = bottom.center.x - columnButton.width / 2;
-                columnButton.y = bottom.yMax + ColumnGap;
+                columnButton.x = controlBottom.center.x - columnButton.width / 2;
+                columnButton.y = controlBottom.yMax + ColumnGap;
                 if (BoardControl(columnButton, files.button, "icon-column.png", p.columnIcon)) Reroll(i, Part.All);
                 GUI.enabled = on;
             }
             var first = layout.pillars[0];
             Rect allButton = BoardSlot(layout.right.all);
             // 오른쪽 위 이름표("전체")는 없애고 전체 리롤 버튼만 오른쪽 위, 음양 알약 줄 위 끝에 맞춘다(2026-12-21 사용자 요청).
-            allButton.y = BoardPillRect(first).y;
+            allButton.y = BoardControlPillRect(first).y;
             Rect stemButton = BoardSlot(layout.right.stems), branchButton = BoardSlot(layout.right.branches);
-            stemButton.center = new Vector2(allButton.center.x, BoardTileRect(first, true).center.y);
-            branchButton.center = new Vector2(allButton.center.x, BoardTileRect(first, false).center.y);
+            stemButton.center = new Vector2(allButton.center.x, BoardControlTileRect(first, true).center.y);
+            branchButton.center = new Vector2(allButton.center.x, BoardControlTileRect(first, false).center.y);
             GUI.enabled = on && afford;
             if (BoardControl(allButton, files.rightButton, "icon-reroll.png", layout.iconSlots.reroll)) Reroll(-1, Part.All);
             if (BoardControl(stemButton, files.rightButton, "icon-swap.png", layout.iconSlots.swapTop)) Reroll(-1, Part.Stem);
@@ -3407,33 +3422,31 @@ namespace Cheonmyeongrok
             float sx = tile.width / original.width, sy = tile.height / original.height;
             return new Rect(tile.x + (slot[0] - original.x) * sx, tile.y + (slot[1] - original.y) * sy, slot[2] * sx, slot[3] * sy);
         }
-        // 명식 칸: 그림·글자색은 Codex가 만든 칸 그대로. 칸이 위아래로 길어져(원래 281×151 → 거의 정사각형) 빈 곳이 많아,
-        //   2026-12-21 사용자 요청으로 글자를 조금씩 키우고 칸 크기에 맞춰 다시 배치한다(위치표 비율로 늘리지 않음).
-        //   천간 칸: 한자 가운데 크게 · 그 아래 이름 · 오른쪽 위 오행. 지지 칸: 왼쪽 한자 · 그 아래 지지 이름(자·축…, 동물은 그림으로) · 오른쪽 동물 그림 · 오른쪽 위 오행.
+        static readonly Color[] ReferenceInk = {
+            new Color32(194, 237, 192, 255), new Color32(246, 185, 182, 255),
+            new Color32(237, 236, 232, 255), new Color32(255, 222, 123, 255), new Color32(178, 222, 250, 255)
+        };
+        // 글자·동물은 원본에서 잰 사각형을 사용한다. 리롤·뒤집기 중에도 같은 비율로 함께 움직인다.
         void TileFace(Rect r, int row, int card, int column)
         {
             bool stemRow = row == 0;
             int index = stemRow ? Stem(card) : Branch(card);
             int element = stemRow ? StemElement(card) : BranchElements[index];
             bool yang = index % 2 == 0;
-            BoardArt(r, "tile-" + BoardElements[element] + (yang ? "-yang.png" : "-yin.png"));
-            float w = r.width, h = r.height;
-            // 오른쪽 위 오행 글자
-            BoardLabel(new Rect(r.xMax - 18 - 46, r.y + 20, 46, 46), "木火土金水"[element].ToString(), 36);
+            ReferenceArt(r, "tile-" + BoardElements[element] + (yang ? "-yang.png" : "-yin.png"));
+            var p = Layout.pillars[column];
+            Rect original = BoardSlot(stemRow ? p.top : p.bottom);
+            Color ink = ReferenceInk[element];
+            BoardLabel(TileSlot(r, original, stemRow ? p.elementTopText : p.elementBottomText), "木火土金水"[element].ToString(), 34, ink);
             if (stemRow)
             {
-                // 천간: 한자·이름 묶음을 칸 정가운데에(2026-12-22 사용자 요청)
-                BoardLabel(new Rect(r.x, r.y + h * .11f, w, h * .58f), Stems[index].ToString(), 116);
-                BoardLabel(new Rect(r.x, r.y + h * .66f, w, h * .26f), StemNames[index].ToString(), 47);
+                BoardLabel(TileSlot(r, original, p.stemText), Stems[index].ToString(), 100, ink);
+                BoardLabel(TileSlot(r, original, p.stemNameText), StemNames[index].ToString(), 40, ink);
                 return;
             }
-            float left = w * .54f;
-            BoardLabel(new Rect(r.x + 22, r.y + h * .10f, left, h * .60f), Branches[index].ToString(), 116);
-            BoardLabel(new Rect(r.x + 22, r.y + h * .64f, left, h * .27f), BranchNames[index].ToString(), 47);
-            // 동물 그림: 오른쪽, 오행 글자 아래부터 칸 아래 끝 가까이까지. 정사각형 원본을 발끝 아래·가로 가운데에 맞춘다(왼쪽 보기 유지).
-            var slot = new Rect(r.x + left + 4, r.y + h * .26f, w - left - 22, h * .64f);
-            float size = Mathf.Min(slot.width, slot.height);
-            BoardArt(new Rect(slot.center.x - size / 2, slot.yMax - size, size, size), "animal-" + BoardAnimals[index] + ".png", true);
+            BoardLabel(TileSlot(r, original, p.branchText), Branches[index].ToString(), 100, ink);
+            BoardLabel(TileSlot(r, original, p.nameText), $"{BranchNames[index]} · {AnimalNames[index]}", 34, ink);
+            BoardArt(TileSlot(r, original, p.animal), "animal-" + BoardAnimals[index] + ".png", true);
         }
         // 투명도 alpha로 칸 내용을 그린다(글자·그림은 GUI.color, 바탕은 Fade).
         void FadedFace(Rect r, int row, int card, float alpha, int column)
