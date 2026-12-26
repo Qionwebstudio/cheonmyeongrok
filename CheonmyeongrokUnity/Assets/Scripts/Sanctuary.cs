@@ -202,7 +202,11 @@ namespace Cheonmyeongrok
             foreach (int size in new[] { 94, 40, 38, 34, 32, 30 })
                 font.RequestCharactersInTexture(WarmBoardGlyphs, Mathf.Max(1, Mathf.RoundToInt(size * board)), FontStyle.Normal);
             for (int size = 10; size <= 22; size++)
+            {
                 font.RequestCharactersInTexture(WarmDigits, Mathf.Max(1, Mathf.RoundToInt(size * scale)), FontStyle.Normal);
+                // 전장(정보줄 포함)은 FieldScale배로 줄여 그린다(2026-12-26 좌우 분리)
+                font.RequestCharactersInTexture(WarmDigits, Mathf.Max(1, Mathf.RoundToInt(size * scale * FieldScale)), FontStyle.Normal);
+            }
         }
 
         void DrawGame()
@@ -219,27 +223,31 @@ namespace Cheonmyeongrok
             bool enabled = GUI.enabled;
             bool ended = run.phase == Phase.Won || run.phase == Phase.Lost;
             GUI.enabled = enabled && !codex && !sajuGuide && !confirmReset && !paused && !ended;
-            // 전장이 화면 전체를 쓰고, 명식판은 화면 가운데 아래에 겹쳐 놓는다.
-            // 업그레이드·현상금·영물 합성·오행 편성은 명식판 옆 버튼으로 열고 닫는다.
-            DrawField(new Rect(0, 0, Width, Height));
-            DrawIntroCaption(new Rect(0, 0, Width, Height));
+            // 2026-12-26 좌우 분리: 펼친 동화책. 왼쪽 쪽에 전장 삽화, 오른쪽 쪽에 명식판과 그 위 버튼 줄(정수 뽑기·업그레이드·임무·부적·소환).
+            DrawBook();
+            BeginField();
+            DrawField(FieldArea);
+            DrawIntroCaption(FieldArea);
+            EndField();
+            DrawFieldFrame();
             if (intro) { GUI.enabled = enabled; return; }
             DrawNotice();
-            // 전투 중에는 배속 버튼만 남기고 명식판과 아래 버튼(업그레이드·임무·부적)을 모두 숨긴다(2026-12-18 사용자 요청).
-            if (run.phase == Phase.Fight) DrawBoardSide();
-            else
-            {
-                DrawBoard(new Rect(BoardRect.x, BoardRect.y, BoardRect.width, 0));
-                DrawDock();
-                DrawTickets();
-            }
+            // 전장을 가리지 않으므로 전투 중에도 명식판을 그대로 보이되 누를 수 없고, 아래 버튼(업그레이드·임무·부적)은 숨긴다.
+            bool fight = run.phase == Phase.Fight, live = GUI.enabled;
+            if (fight) GUI.enabled = false;
+            DrawBoard(new Rect(BoardRect.x, BoardRect.y, BoardRect.width, 0));
+            GUI.enabled = live;
+            if (!fight) { DrawDock(); DrawTickets(); }
+            DrawBoardSide();
             DrawAchievementToast();
             GUI.enabled = enabled && !paused && !ended;
+            BeginField();
             if (TopButton(TopRect, practicing ? "원정으로" : "연습")) TogglePractice();
             // 일시정지(ㅣㅣ): 누르면 가운데 창(계속하기·나가기). 대운을 고르는 동안에는 숨긴다.
             if (!run.FortunePending && PauseButton(PauseRect)) { paused = true; confirmQuit = confirmRestart = false; codex = sajuGuide = false; confirmReset = false; }
             // 연습 칸은 정비 때만(전투 중에는 몬스터가 오는 오른쪽을 가리지 않게 숨긴다)
             if (practicing && run.Editable && !run.FortunePending && !showAchievements) DrawPractice();
+            EndField();
             GUI.enabled = enabled;
             if (codex) DrawCodex();
             if (sajuGuide) DrawSajuGuide();
@@ -253,7 +261,7 @@ namespace Cheonmyeongrok
 
         // ── 연습 칸(연습 모드에서만): 등급을 고르고 동물 그림을 누르면 바로 필드에 놓인다. 신수·재화·라운드·필드 비우기. ──
         // 시너지 현황(통계 버튼 아래)이 보이면 그 왼쪽으로 비켜 선다.
-        Rect PracticeRect => new Rect(Width - 10 - 368 - (trackerShown ? TrackerWidth + 8 : 0), 56, 368, 312);
+        Rect PracticeRect => new Rect(FieldW - 10 - 368 - (trackerShown ? TrackerWidth + 8 : 0), 56, 368, 312);
 
         void DrawPractice()
         {
@@ -506,22 +514,131 @@ namespace Cheonmyeongrok
             }
         }
 
-        // ── 화면 배치(Width×Height 기준, 오른쪽·가운데 요소는 Width에 맞춰 둔다) ──
-        // 명식판: 폭 500(디자인 1130×508을 축소) → 화면 가운데 아래. 오른쪽에 동그란 소환 버튼(전투 중엔 멈춤·배속).
-        // 새 그림도 이전 명식판과 같은 화면 크기·아래 기준선을 사용한다.
+        // ── 화면 배치: 좌우 분리(2026-12-26 사용자 요청) ──
+        // 화면 전체를 펼친 동화책으로 그린다. 왼쪽 쪽 = 전장 삽화(FieldScreen), 오른쪽 쪽 = 명식판·소환·정수 뽑기·업그레이드·임무·부적.
+        // 전장은 예전처럼 설계 좌표(FieldW×FieldH)로 그린 뒤 FieldScale배로 줄여 왼쪽 쪽 그림 칸에 넣는다(전장 안 배치·규칙은 그대로).
+        // FieldW는 맨 위 버튼 줄(조합표·도감·사주 | 명성·라이프·정보줄 | 연습·일시정지·업적·통계)이 한 줄에 들어가는 폭.
+        const float SpineX = 882, FieldW = 1060;
+        static readonly Rect FieldScreen = new Rect(30, 26, SpineX - 30 - 16, Height - 52);
+        static float FieldScale => FieldScreen.width / FieldW;
+        static float FieldH => FieldScreen.height / FieldScale;
+        static Rect FieldArea => new Rect(0, 0, FieldW, FieldH);
+        // 오른쪽 쪽(책등 오른쪽 ~ 책 오른쪽 끝)
+        static Rect RightPage => new Rect(SpineX + 8, 22, Width - 14 - SpineX - 8, Height - 44);
+        Matrix4x4 fieldOuter;
+        int fieldDepth;
+        // 전장 좌표로 그리기 시작·끝(드래그·누르기 좌표도 GUI.matrix를 따라 전장 좌표가 된다)
+        void BeginField()
+        {
+            if (fieldDepth++ > 0) return;
+            fieldOuter = GUI.matrix;
+            GUI.matrix = fieldOuter * Matrix4x4.TRS(FieldScreen.position, Quaternion.identity, new Vector3(FieldScale, FieldScale, 1));
+        }
+        void EndField()
+        {
+            if (--fieldDepth > 0) return;
+            GUI.matrix = fieldOuter;
+        }
+
+        // ── 펼친 동화책(2026-12-26 좌우 분리): 그림(Art/ui/storybook/book, 1422×800 비율)이 있으면 그것을 깔고,
+        //    없으면 코드로 책상 · 가죽 표지 · 겹친 종이 두 쪽 · 가운데 책등 그늘 · 오른쪽 쪽의 옅은 십이지 원 무늬를 그린다. ──
+        static readonly Color BookDesk = new Color32(36, 23, 15, 255), BookCover = new Color32(116, 56, 34, 255), BookCoverEdge = new Color32(58, 26, 14, 255);
+        static readonly Color PagePaper = new Color32(247, 235, 207, 255), PageStack = new Color32(222, 200, 158, 255), PageInk = new Color32(92, 60, 34, 255);
+        static Rect LeftSheet => new Rect(14, 12, SpineX - 14, Height - 24);
+        static Rect RightSheet => new Rect(SpineX, 12, Width - 14 - SpineX, Height - 24);
+
+        void DrawBook()
+        {
+            var full = new Rect(0, 0, Width, Height);
+            if (Paint(full, "ui/storybook/book", ScaleMode.StretchToFill)) return;
+            if (Event.current.type != EventType.Repaint) return;
+            Block(full, BookDesk);
+            var cover = new Rect(4, 4, Width - 8, Height - 8);
+            Fill(cover, BookCoverEdge, 24);
+            Fill(Grow(cover, -3), BookCover, 22);
+            // 쪽마다 바깥·아래로 종이 세 장이 겹쳐 보이게(두께)
+            for (int side = 0; side < 2; side++)
+            {
+                var sheet = side == 0 ? LeftSheet : RightSheet;
+                float outward = side == 0 ? -1 : 1;
+                for (int k = 3; k >= 1; k--)
+                    Fill(new Rect(sheet.x + outward * k * 1.6f, sheet.y + k * 1.8f, sheet.width, sheet.height), Color.Lerp(PageStack, PagePaper, .15f * (3 - k)), 14);
+                Fill(sheet, PagePaper, 14);
+                // 바깥 가장자리는 아주 옅게 어둡게(오래된 종이 결)
+                for (int i = 0; i < 6; i++)
+                {
+                    float a = .05f * (1 - i / 6f);
+                    float x = side == 0 ? sheet.x + i * 3 : sheet.xMax - (i + 1) * 3;
+                    Block(new Rect(x, sheet.y + 10, 3, sheet.height - 20), new Color(.45f, .3f, .15f, a));
+                }
+            }
+            // 가운데 책등: 양쪽으로 짙어지는 그늘 + 가는 접힌 선
+            for (int i = 0; i < 16; i++)
+            {
+                float t = 1 - i / 16f, a = .32f * t * t;
+                Block(new Rect(SpineX - (i + 1) * 2, 12, 2, Height - 24), new Color(.25f, .14f, .06f, a));
+                Block(new Rect(SpineX + i * 2, 12, 2, Height - 24), new Color(.25f, .14f, .06f, a));
+            }
+            Block(new Rect(SpineX - 1, 12, 2, Height - 24), new Color(PageInk.r, PageInk.g, PageInk.b, .55f));
+            // 오른쪽 쪽 빈 곳(열린 칸이 없을 때 보이는 위쪽)에 옅은 십이지 원 무늬
+            var right = RightPage;
+            float top = right.y + 20, bottom = PanelBottom - 10;
+            if (bottom - top > 120)
+            {
+                float d = Mathf.Min(right.width - 120, bottom - top), cxw = right.center.x, cyw = (top + bottom) / 2;
+                var ring = new Rect(cxw - d / 2, cyw - d / 2, d, d);
+                Color faint = new Color(PageInk.r, PageInk.g, PageInk.b, .12f);
+                Outline(ring, faint, 2, d / 2);
+                Outline(Grow(ring, -d * .2f), faint, 1.5f, d * .3f);
+                for (int i = 0; i < 12; i++)
+                {
+                    float angle = i / 12f * Mathf.PI * 2;
+                    var p = new Vector2(cxw + Mathf.Sin(angle) * d * .4f, cyw - Mathf.Cos(angle) * d * .4f);
+                    Label(new Rect(p.x - 20, p.y - 20, 40, 40), Branches[i].ToString(), 24, faint, TextAnchor.MiddleCenter);
+                }
+            }
+        }
+
+        // 전장 삽화 테두리: 그림 가장자리 안쪽 그늘 + 짙은 갈색 테 + 바깥 가는 테와 네 귀 장식(동화책 삽화 칸)
+        void DrawFieldFrame()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var f = FieldScreen;
+            for (int i = 0; i < 5; i++)
+            {
+                var c = new Color(.2f, .12f, .05f, .16f * (1 - i / 5f));
+                Block(new Rect(f.x, f.y + i * 2, f.width, 2), c);
+                Block(new Rect(f.x, f.yMax - (i + 1) * 2, f.width, 2), c);
+                Block(new Rect(f.x + i * 2, f.y, 2, f.height), c);
+                Block(new Rect(f.xMax - (i + 1) * 2, f.y, 2, f.height), c);
+            }
+            Outline(Grow(f, 2), PageInk, 3.5f, 6);
+            var outer = Grow(f, 9);
+            Outline(outer, new Color(PageInk.r, PageInk.g, PageInk.b, .45f), 1.5f, 10);
+            foreach (var p in new[] { new Vector2(outer.x, outer.y), new Vector2(outer.xMax, outer.y), new Vector2(outer.x, outer.yMax), new Vector2(outer.xMax, outer.yMax) })
+            {
+                Fill(new Rect(p.x - 7, p.y - 7, 14, 14), PageInk, 7);
+                Fill(new Rect(p.x - 3.5f, p.y - 3.5f, 7, 7), Gold, 3.5f);
+            }
+        }
+        // 명식판: 폭 500(디자인 1130×508을 축소) → 오른쪽 쪽 가운데 아래. 바로 위 줄에 정수 뽑기·업그레이드·임무·부적(왼쪽)과 소환 버튼(오른쪽).
         const float BoardScreenWidth = 500,   // 2026-12-21 사용자 요청: 460은 너무 작아 조금 키움
             BoardScreenHeight = BoardScreenWidth * 508 / 1130;
-        static Rect BoardRect => new Rect((Width - BoardScreenWidth) / 2, Height - 8 - BoardScreenHeight,
+        static Rect BoardRect => new Rect(RightPage.center.x - BoardScreenWidth / 2, RightPage.yMax - 8 - BoardScreenHeight,
             BoardScreenWidth, BoardScreenHeight);
+        // 명식판 바로 위 버튼 줄(정수 뽑기·업그레이드·임무·부적 · 소환)의 아래 끝
+        const float ActionRowGap = 12;
+        static float ActionRowBottom => BoardRect.y - ActionRowGap;
         // 오른쪽 위: 새 원정(도감은 왼쪽 위 아이콘, 디자인 전환 버튼은 없앴다)
         // 2026-12-17 사용자 요청: 가운데 정보줄(라이프·재화·총 라운드)과 겹치지 않게 작게 줄여, 정보줄 오른쪽 끝 ~ 일시정지 버튼 사이 가운데에 둔다.
         //   [0] 새 원정(오른쪽) · [1] 연습(왼쪽)
-        const float HudGateWidth = 128, HudGateGap = 10, HudBarWidth = 544, TopButtonWidth = 84, TopButtonGap = 8;
-        // 2026-12-18 사용자 요청: "새 원정"은 일시정지 안 "새로 시작하기"로 옮겨 버튼은 "연습" 하나(정보줄 오른쪽 끝 ~ 일시정지 버튼 사이 가운데).
-        static float TopButtonsLeft => Width / 2 + (HudGateWidth + HudGateGap + HudBarWidth) / 2
-            + (PauseRect.x - (Width / 2 + (HudGateWidth + HudGateGap + HudBarWidth) / 2) - TopButtonWidth) / 2;
-        // PauseRect는 다른 파일(SanctuaryHome.cs)의 정적 필드라 초기화 순서가 정해지지 않는다: 읽을 때마다 계산한다(static readonly로 두면 PauseRect.x가 0이라 왼쪽으로 밀렸다).
-        static Rect TopRect => new Rect(TopButtonsLeft, 11, TopButtonWidth, 34);
+        // 2026-12-26 좌우 분리: 처치 칸(이번 라운드 적 수)을 지워 정보줄 폭 544 → 350(금전·정수·총 라운드).
+        const float HudGateWidth = 128, HudGateGap = 10, HudBarWidth = 350, TopButtonWidth = 84, TopButtonGap = 8;
+        // 맨 위 줄은 왼쪽부터 조합표·도감·사주 이야기(44씩) → 명성 → 라이프·정보줄, 오른쪽 끝부터 통계·시너지·업적·일시정지·연습.
+        const float HudLeft = 10 + 3 * 44 + 2 * 8 + 8 + 72 + 8;   // 라이프 칸 왼쪽 끝(72 = 명성 버튼 폭)
+        const float HudCenter = HudLeft + (HudGateWidth + HudGateGap + HudBarWidth) / 2;
+        // 2026-12-18 사용자 요청: "새 원정"은 일시정지 안 "새로 시작하기"로 옮겨 버튼은 "연습" 하나(일시정지 바로 왼쪽).
+        static Rect TopRect => new Rect(FieldW - 218 - TopButtonGap - TopButtonWidth, 11, TopButtonWidth, 34);
 
         // 명식판 왼쪽 아이콘 버튼(좌우로 나란히, 아래쪽 맞춤): 정수 뽑기(보석 주사위), 업그레이드(굵은 위 화살표), 현상금 보스(해골과 엇갈린 뼈).
         // 누르면 명식판 위로 칸이 열린다(한 번에 하나). 쓸 수 있는 것이 있으면 금색 점.
@@ -536,21 +653,21 @@ namespace Cheonmyeongrok
         float dockToastAt = -9;
         const float ToastTime = 2f;
 
+        // 2026-12-26 좌우 분리: 명식판 바로 위 줄 왼쪽부터 정수 뽑기 · 업그레이드 · 임무(그 오른쪽에 부적).
         static Rect DockButton(Dock d)
         {
-            float x = BoardRect.x - 14 - DockSize;
-            if (d == Dock.Upgrade) x -= DockSize + DockGap;
-            if (d == Dock.Gamble) x -= 2 * (DockSize + DockGap);
-            return new Rect(x, BoardRect.yMax - DockSize, DockSize, DockSize);
+            float x = BoardRect.x + 6;
+            if (d == Dock.Upgrade) x += DockSize + DockGap;
+            if (d == Dock.Bounty) x += 2 * (DockSize + DockGap);
+            return new Rect(x, ActionRowBottom - DockSize, DockSize, DockSize);
         }
 
-        // 열린 칸: 아이콘 바로 위, 화면 왼쪽 끝부터 명식판 왼쪽 끝 앞까지(명식판을 가리지 않는다).
+        // 열린 칸: 오른쪽 쪽 위, 명식판 폭 그대로 버튼 줄(과 리롤 비용표) 바로 위까지.
+        static float PanelBottom => SideCircle.y - 44;
         Rect DockPanel(Dock d)
         {
-            float w = BoardRect.x - 6 - 10;
             float h = d == Dock.Upgrade ? DockHead + 2 * UpgradeCard + 6 + 10 : DockHead + BountyCard + 28;
-            var icon = DockButton(Dock.Bounty);
-            return new Rect(BoardRect.x - 6 - w, icon.y - 8 - h, w, h);
+            return new Rect(BoardRect.x, PanelBottom - h, BoardRect.width, h);
         }
 
         // 아이콘(0 금전·2 소울·3 정수) + 숫자를 칸 가운데에
@@ -670,7 +787,7 @@ namespace Cheonmyeongrok
         {
             var g = data.gamble;
             if (g == null || g.prizes == null || g.prizes.Length == 0) return;
-            var tip = new Rect(button.x - 20, button.y - 8 - 86, 196, 86);
+            var tip = new Rect(Mathf.Max(button.x - 20, RightPage.x + 4), button.y - 8 - 86, 196, 86);
             Fill(tip, new Color(.04f, .06f, .09f, .96f), 10);
             Outline(tip, Gold, 1.5f, 10);
             Label(new Rect(tip.x + 12, tip.y + 6, tip.width - 24, 22), "정수 뽑기", 15, Gold, TextAnchor.MiddleLeft, FontStyle.Bold);
@@ -746,14 +863,12 @@ namespace Cheonmyeongrok
         }
 
         // 명식판·버튼·열린 칸·위쪽 버튼 위에서는 전장의 동물을 집지 않는다.
+        // 2026-12-26 좌우 분리: 좌표는 전장 좌표. 명식판·버튼·열린 칸은 모두 오른쪽 쪽(전장 밖)이라 전장 밖이면 위로 친다.
         bool OverInterface(Vector2 screen)
         {
-            if (BoardRect.Contains(screen) || SideCircle.Contains(screen) || PauseRect.Contains(screen) || SpeedCircle.Contains(screen)) return true;
+            if (!FieldArea.Contains(screen) || PauseRect.Contains(screen)) return true;
             if (practicing && run.Editable && !showAchievements && PracticeRect.Contains(screen)) return true;
-            if (TopRect.Contains(screen)) return true;
-            if (DockButton(Dock.Upgrade).Contains(screen) || DockButton(Dock.Bounty).Contains(screen) || DockButton(Dock.Gamble).Contains(screen)) return true;
-            if (OverTickets(screen)) return true;
-            return dock != Dock.None && DockPanel(dock).Contains(screen);
+            return TopRect.Contains(screen);
         }
 
         // 안내·기록 한 줄: 명식판 바로 위
@@ -783,8 +898,8 @@ namespace Cheonmyeongrok
             // 바탕은 글자 길이에 딱 맞게(좌우 여백 14)
             text.fontSize = 13;
             text.fontStyle = FontStyle.Normal;
-            float width = Mathf.Min(Width - 40, text.CalcSize(new GUIContent(message)).x + 28);
-            var bar = new Rect(BoardRect.center.x - width / 2, BoardRect.y - 36, width, 28);
+            float width = Mathf.Min(FieldScreen.width - 40, text.CalcSize(new GUIContent(message)).x + 28);
+            var bar = new Rect(FieldScreen.center.x - width / 2, FieldScreen.yMax - 40, width, 28);
             Fill(bar, new Color(.02f, .03f, .05f, .82f * alpha), 14);
             Color tone = warn ? Warn : Gold;
             Label(bar, message, 13, new Color(tone.r, tone.g, tone.b, alpha), TextAnchor.MiddleCenter);
@@ -1201,7 +1316,7 @@ namespace Cheonmyeongrok
         Rect CombosPanel(Rect area)
         {
             float want = ComboHead + ComboTabRecipes(comboTab).Count() * (RecipeHeight + ComboRowGap) + 4 + ComboFoot;
-            float max = (DockButton(Dock.Upgrade).y - 8 - (area.y + 56)) / ComboScale;
+            float max = (area.yMax - 8 - (area.y + 56)) / ComboScale;
             return new Rect(area.x + 10, area.y + 56, 392, Mathf.Min(want, max));
         }
         // 조합표는 ComboScale배로 줄여 그린다(2026-12-24 사용자 요청: 조금 작게). 배치는 원래 크기로 계산하고 왼쪽 위를 기준으로 줄인다.
@@ -1430,7 +1545,7 @@ namespace Cheonmyeongrok
         // ── 전장 위 정보줄: 성문·소울·정수·처치·총 라운드 + 라운드 띠(지난·이번·다음 라운드, 보스 라운드는 숫자 밑 해골) ──
         void DrawHud(Rect area)
         {
-            float cx = area.center.x;
+            float cx = area.x + HudCenter;
             // 라이프는 재화와 헷갈리지 않게 맨 왼쪽 따로 붉은 칸(2026-12-15 사용자 요청): ♥ + 남은 개수, 아래 라이프 칸(남은 만큼 빨강, 잃은 칸은 어둡게)
             const float gateWidth = HudGateWidth, gateGap = HudGateGap, barWidth = HudBarWidth;
             float left = cx - (gateWidth + gateGap + barWidth) / 2;
@@ -1446,9 +1561,9 @@ namespace Cheonmyeongrok
             var bar = new Rect(gateBox.xMax + gateGap, area.y + 8, barWidth, 40);
             Fill(bar, new Color(.06f, .08f, .12f, .92f), 10);
             Outline(bar, new Color(.92f, .79f, .51f, .35f), 1.5f, 10);
-            int total = run.EncounterCount(data);
-            // 칸 순서(2026-12-15 사용자 요청): 금전(엽전) 맨 왼쪽 · 정수(보라 보석) · 처치 · 총 라운드(2026-12-17 사용자 요청: "보스까지" 대신)
-            float[] widths = { 136, 120, 128, 160 };   // 소울 칸은 없앰(2026-12-21), 폭 합은 그대로
+            // 칸 순서(2026-12-15 사용자 요청): 금전(엽전) 맨 왼쪽 · 정수(보라 보석) · 총 라운드(2026-12-17 사용자 요청: "보스까지" 대신)
+            // 소울 칸은 없앰(2026-12-21), 처치(이번 라운드 적 수) 칸은 2026-12-26 사용자 요청으로 없앰.
+            float[] widths = { 120, 95, 135 };
             float x = bar.x;
             for (int i = 0; i < widths.Length; i++)
             {
@@ -1460,7 +1575,6 @@ namespace Cheonmyeongrok
                 {
                     case 0: HudGoldCell(cell); break;   // 숫자가 굴러 올라가는 금전 칸
                     case 1: HudCell(cell, 3, run.essence.ToString()); break;
-                    case 2: HudCell(cell, 4, $"{run.defeated}/{total}"); break;
                     default:
                         Label(cell, run.Endless(data) ? "끝없는 길" : $"총 <color=#E9C982>{run.Waves(data)}</color>라운드", 18, Paper, TextAnchor.MiddleCenter, FontStyle.Bold);
                         break;
@@ -3006,7 +3120,6 @@ namespace Cheonmyeongrok
             GUI.color = boardColor;
             DrawSpentBoard(frame);
             GUI.matrix = screen;
-            DrawBoardSide();
             return area.y + BoardScreenHeight;
         }
         // ── 이미 소환한 명식(2026-12-21 사용자 요청): 소환한 뒤 다시 돌리기 전까지(돌리지 않은 채 라운드를 넘긴 명식도) 명식판 불이 꺼지듯
@@ -3037,16 +3150,10 @@ namespace Cheonmyeongrok
         }
 
         // ── 명식판 오른쪽 동그란 버튼: 명식 단계에는 '소환', 전투 중에는 배속(일시정지는 오른쪽 위 ㅣㅣ 버튼) ──
-        static Rect SideCircle
-        {
-            get
-            {
-                Rect slot = BoardScreenSlot(Layout.summon.button);
-                float size = Mathf.Min(slot.width, slot.height);
-                return new Rect(slot.center.x - size / 2, slot.center.y - size / 2, size, size);
-            }
-        }
-        static Rect SpeedCircle => new Rect(BoardRect.xMax + 21, BoardRect.yMax - 78, 60, 60);
+        // 2026-12-26 좌우 분리: 소환 버튼은 명식판 바로 위 줄 오른쪽 끝, 리롤 비용표는 그 바로 위. 전투 중 배속 버튼도 같은 자리.
+        const float SummonSize = 88;
+        static Rect SideCircle => new Rect(BoardRect.xMax - 8 - SummonSize, ActionRowBottom - SummonSize, SummonSize, SummonSize);
+        static Rect SpeedCircle => new Rect(SideCircle.center.x - 34, SideCircle.center.y - 34, 68, 68);
 
         void DrawBoardSide()
         {
@@ -3057,8 +3164,8 @@ namespace Cheonmyeongrok
                 r.position += BombJitter();
                 // 리롤 비용 표: 버튼 바로 위, 돌리기 뒤에만(그때부터 무료 리롤이 주어진다). 무료가 남으면 "무료 n회", 다 쓰면 다음 리롤 정수(모자라면 빨강).
                 int freeLeft = run.FreeRollsLeft(data), cost = run.RollCost(data);
-                // 비용표와 소환 버튼도 같은 조립표 좌표를 화면 배율로 바꿔 쓴다.
-                var tag = BoardScreenSlot(Layout.summon.free);
+                // 비용표는 소환 버튼 바로 위(2026-12-26 좌우 분리).
+                var tag = new Rect(SideCircle.center.x - 46, SideCircle.y - 6 - 28, 92, 28);
                 if (run.spun)
                 {
                     bool paid = freeLeft == 0, poor = paid && run.essence < cost;
@@ -3068,7 +3175,7 @@ namespace Cheonmyeongrok
                     text.fontSize = Size; text.fontStyle = FontStyle.Bold;
                     float hw = text.CalcSize(new GUIContent(head)).x, vw = text.CalcSize(new GUIContent(value)).x, gem = paid ? 16 : 0;
                     float need = hw + 6 + gem + vw + 20;
-                    tag = new Rect(tag.center.x - Mathf.Max(tag.width, need) / 2, tag.y - 10, Mathf.Max(tag.width, need), tag.height);
+                    tag = new Rect(Mathf.Min(tag.center.x - Mathf.Max(tag.width, need) / 2, RightPage.xMax - 6 - Mathf.Max(tag.width, need)), tag.y, Mathf.Max(tag.width, need), tag.height);
                     BoardArt(tag, Layout.files.free);
                     float left = tag.center.x - (hw + 6 + gem + vw) / 2;
                     Label(new Rect(left, tag.y, hw + 4, tag.height), head, Size, Paper, TextAnchor.MiddleLeft, FontStyle.Bold);

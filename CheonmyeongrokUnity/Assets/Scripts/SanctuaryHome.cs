@@ -1139,8 +1139,9 @@ namespace Cheonmyeongrok
 
         // ── 일시정지: 오른쪽 위 ㅣㅣ 버튼 → 가운데 창(계속하기 · 나가기). 원정에서 나가면 포기(기록 삭제), 연습은 저장하고 나간다. ──
         // 2026-12-18 사용자 요청: 일시정지는 한 칸 왼쪽으로, 그 자리(오른쪽 위)에는 업적 버튼
-        static readonly Rect PauseRect = new Rect(Width - 218, 8, 48, 40);
-        static readonly Rect AchievementSlot = new Rect(Width - 162, 8, 48, 40);
+        // 2026-12-26 좌우 분리: 전장 좌표(FieldW) 기준, 오른쪽 끝부터 통계 · 시너지 · 업적 · 일시정지(간격은 예전 그대로).
+        static readonly Rect PauseRect = new Rect(FieldW - 218, 8, 48, 40);
+        static readonly Rect AchievementSlot = new Rect(FieldW - 162, 8, 48, 40);
 
         bool PauseButton(Rect r)
         {
@@ -1671,7 +1672,7 @@ namespace Cheonmyeongrok
         //    오른쪽 위 통계 버튼 바로 아래에 '조합 시너지' 제목을 단 한 창으로 묶어 보인다. 효과가 켜진 줄은 밝게, 아직이면 어둡게. 켜진 줄부터, 많이 모은 순.
         //    줄 = 문양(오행 한자 / 신수 그림) | 위: 이름 · 효과(켜진 단계 금색) / 아래: 단계 묶음 막대 · 모은 수/전체. 창을 누르면 조합 시너지 표를 연다. ──
         // 폭: 일시정지 버튼 왼쪽 끝 ~ 통계 버튼 오른쪽 끝(2026-12-15 사용자 요청: 일시정지 칸 왼쪽을 넘지 않게)
-        static float TrackerWidth => Width - 10 - AchievementSlot.x;
+        static float TrackerWidth => FieldW - 10 - AchievementSlot.x;
         const float TrackerHead = 20, TrackerHeight = 30;
         // 줄 정보: x = 0 오행·1 삼합·2 방합, y = 오행 번호나 조합 번호
         readonly List<Vector2Int> tracked = new List<Vector2Int>();
@@ -1785,8 +1786,8 @@ namespace Cheonmyeongrok
         // 2026-12-18 사용자 요청: 업적 창은 오른쪽(왼쪽 동물을 보면서), 7열, 칸을 조금 크게. 창 왼쪽 끝은 라운드 띠의 가장 왼쪽 칸, 아래 끝은 명식판 바로 위.
         const int AchievementColumns = 5;   // 2026-12-21 사용자 요청: 7열은 눈에 안 들어와 5열(카드를 넓게)
         const float AchievementCardHeight = 136, AchievementGap = 6, AchievementHead = 32;
-        static float AchievementLeft => Width / 2 - 126;
-        static float AchievementPanelWidth => Width - 10 - AchievementLeft;
+        static float AchievementLeft => HudCenter - 150;   // 2026-12-26 좌우 분리: 라운드 띠 왼쪽 끝
+        static float AchievementPanelWidth => FieldW - 10 - AchievementLeft;
         static float AchievementCardWidth => Mathf.Floor((AchievementPanelWidth - AchievementGap - 14) / AchievementColumns - AchievementGap);   // 2026-12-17 사용자 요청: 150 → 132 → 106 → 98×94(8열, 조건 한 줄이라 낮게, 24개가 스크롤 없이 3줄)
         float achievementScroll, achievementDragY, achievementDragFrom;
         bool achievementDragging, achievementMoved;
@@ -1807,7 +1808,7 @@ namespace Cheonmyeongrok
         Rect AchievementsButton(Rect area) => new Rect(area.x + AchievementSlot.x, area.y + AchievementSlot.y, AchievementSlot.width, AchievementSlot.height);
         // 2026-12-21 사용자 요청: 명성 버튼은 맨 위 라이프 칸 바로 왼쪽, 두 줄로 지금 업적 수 · 임무 수만("업적 3" · "임무 2"), 폭은 글자에 맞게 좁게.
         const float FameButtonWidth = 72;
-        Rect FameButton(Rect area) => new Rect(area.center.x - (HudGateWidth + HudGateGap + HudBarWidth) / 2 - 8 - FameButtonWidth, area.y + 8, FameButtonWidth, 40);
+        Rect FameButton(Rect area) => new Rect(area.x + HudLeft - 8 - FameButtonWidth, area.y + 8, FameButtonWidth, 40);
 
         int AchievementRows => (plainAchievements.Length + AchievementColumns - 1) / AchievementColumns;
         float AchievementContent => AchievementRows * (AchievementCardHeight + AchievementGap) + AchievementGap;
@@ -1815,7 +1816,7 @@ namespace Cheonmyeongrok
         Rect AchievementsPanel(Rect area)
         {
             SplitAchievements();
-            float top = area.y + 56, bottom = BoardRect.y - 8;
+            float top = area.y + 56, bottom = area.yMax - 8;
             return new Rect(area.x + AchievementLeft, top, AchievementPanelWidth, Mathf.Min(bottom - top, AchievementHead + AchievementContent + 4));
         }
 
@@ -2264,8 +2265,9 @@ namespace Cheonmyeongrok
             // 자리(2026-12-17 사용자 요청): 정비 때는 소환 버튼 오른쪽(밑에는 소환 부적 버튼이 늘 있다), 전투 중에는 배속 버튼 오른쪽.
             //    맨 아래 칸이 그 자리이고 나머지는 위로 쌓인다. 아래 칸이 사라지면 위 칸들이 부드럽게 내려온다.
             const float w = 240, h = 64, gap = 6;
-            float x = Mathf.Min(run.Editable ? SideCircle.xMax + 12 : SpeedCircle.xMax + 10, Width - 6 - w);
-            float baseY = run.Editable ? SideCircle.center.y - h / 2 : Mathf.Min(SideCircle.yMax + 6, Height - 4 - h);
+            // 2026-12-26 좌우 분리: 오른쪽 쪽, 리롤 비용표 바로 위에서 위로 쌓는다.
+            float x = BoardRect.xMax - w;
+            float baseY = SideCircle.y - 44 - h;
             var keep = GUI.color;
             for (int i = 0; i < toasts.Count; i++)
             {
@@ -2367,7 +2369,7 @@ namespace Cheonmyeongrok
         int ticketTier;        // 열린 칸에서 고른 탭(등급)
         const float TicketButton = 54, TicketCounts = 48;
         bool TicketShown => run != null && run.Editable && !run.FortunePending;
-        static Rect TicketPanel => new Rect(Width / 2 - 206, BoardRect.y - 222, 412, 214);
+        static Rect TicketPanel => new Rect(BoardRect.center.x - 206, PanelBottom - 214, 412, 214);
         static string TicketName(int tier) => $"{TierNames[tier]} 부적";
 
         // 탭으로 보이는 등급: 새끼·성체·왕은 늘, 영수 부적은 가졌을 때만
@@ -2379,7 +2381,7 @@ namespace Cheonmyeongrok
             get
             {
                 float w = TicketButton + 4 + TicketCounts;
-                return new Rect(Mathf.Max(BoardRect.xMax + 8, SideCircle.center.x - w / 2), SideCircle.yMax + 6, w, TicketButton);
+                return new Rect(DockButton(Dock.Bounty).xMax + DockGap, ActionRowBottom - DockSize + (DockSize - TicketButton) / 2, w, TicketButton);   // 2026-12-26: 임무 버튼 오른쪽
             }
         }
 
